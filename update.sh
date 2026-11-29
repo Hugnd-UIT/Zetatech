@@ -86,8 +86,8 @@ update_local(){
 
   if command -v npm >/dev/null 2>&1; then
     info "Rebuilding frontend …"
-    ( cd web && npm ci --ignore-scripts && npm run build:static )
-    rm -rf server/webui/dist && mkdir -p server/webui && cp -r web/out server/webui/dist
+    ( cd client && npm ci --ignore-scripts && npm run build:static )
+    rm -rf server/webui/dist && mkdir -p server/webui && cp -r client/out server/webui/dist
     info "Recompiling the embedded single binary version ${BUILD_VERSION} …"
     CGO_ENABLED=0 go build -tags embedui -trimpath -ldflags "${LDFLAGS}" -o zetatech ./cmd/zetatech
   else

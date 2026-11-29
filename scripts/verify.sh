@@ -135,17 +135,17 @@ if want_web; then
   require_cmd npm
   require_cmd npx
 
-  if [ ! -d web/node_modules ] || [ web/package-lock.json -nt web/node_modules ]; then
+  if [ ! -d client/node_modules ] || [ client/package-lock.json -nt client/node_modules ]; then
     run_step "npm ci" npm --prefix web ci
   fi
-  run_step "tsc --noEmit" bash -c 'cd web && npx tsc --noEmit'
-  run_step "web navigation tests" bash -c 'cd web && npm run test:navigation'
-  run_step "web polling tests" bash -c 'cd web && npm run test:polling'
-  run_step "web replay tests" bash -c 'cd web && npm run test:replay'
-  run_step "web upload tests" bash -c 'cd web && npm run test:upload'
-  run_step "web traffic stream tests" bash -c 'cd web && npm run test:traffic-stream'
+  run_step "tsc --noEmit" bash -c 'cd client && npx tsc --noEmit'
+  run_step "web navigation tests" bash -c 'cd client && npm run test:navigation'
+  run_step "web polling tests" bash -c 'cd client && npm run test:polling'
+  run_step "web replay tests" bash -c 'cd client && npm run test:replay'
+  run_step "web upload tests" bash -c 'cd client && npm run test:upload'
+  run_step "web traffic stream tests" bash -c 'cd client && npm run test:traffic-stream'
   if [ "$FULL" -eq 1 ]; then
-    run_step "web static build" bash -c 'cd web && npm run build:static'
+    run_step "web static build" bash -c 'cd client && npm run build:static'
   fi
 fi
 

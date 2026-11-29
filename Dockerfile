@@ -6,10 +6,10 @@ FROM --platform=$BUILDPLATFORM node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /src/web
 
-COPY web/package.json web/package-lock.json ./
+COPY client/package.json client/package-lock.json ./
 RUN npm ci --ignore-scripts
 
-COPY web/ ./
+COPY client/ ./
 RUN npm run build:static
 
 

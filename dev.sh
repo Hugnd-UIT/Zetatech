@@ -11,7 +11,7 @@ trap cleanup EXIT INT TERM
 
 go run ./cmd/zetatech -addr :8787 -proxy 127.0.0.1:8788 &
 
-( cd web && npm run dev ) &
+( cd client && npm run dev ) &
 
 echo "[dev] backend :8787 / proxy :8788 / frontend http://localhost:5173 (Ctrl-C to exit)"
 wait

@@ -1,7 +1,7 @@
 .git
 **/node_modules
-web/.next
-web/out
+client/.next
+client/out
 server/webui/dist
 /artex
 /data

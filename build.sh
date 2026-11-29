@@ -115,13 +115,13 @@ else
 
   info "Building frontend"
   if [ "${ZETATECH_SKIP_NPM_CI:-0}" != "1" ]; then
-    (cd web && npm ci --ignore-scripts)
+    (cd client && npm ci --ignore-scripts)
   fi
-  (cd web && npm run build:static)
+  (cd client && npm run build:static)
 
   info "Syncing frontend to server/webui/dist"
   mkdir -p server/webui/dist
-  rsync -a --delete web/out/ server/webui/dist/
+  rsync -a --delete client/out/ server/webui/dist/
 fi
 
 compress_binary() {

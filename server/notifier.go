@@ -511,7 +511,7 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 		ToStatus:   snap.ToStatus,
 	}
 	if baseURL != "" {
-		// The detail page route is in web/src/app/(main)/function/findings/detail/page.tsx;
+		// The detail page route is in client/src/app/(main)/function/findings/detail/page.tsx;
 		// it reads the finding id from the `id` query parameter.
 		item.DetailURL = fmt.Sprintf("%s/function/findings/detail?id=%d", baseURL, snap.FindingID)
 	}

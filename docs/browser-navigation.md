@@ -26,21 +26,21 @@ storage. Creation/edit dialogs and filters remain ordinary form state.
 
 ## Regression checks
 
-Run `npm run test:navigation` in `web/` for the history logic. The test is included
+Run `npm run test:navigation` in `client/` for the history logic. The test is included
 in CI and the repository verification script.
 
 For the browser checks, use a Python environment with Playwright and its Chromium
 browser installed, then start the mock frontend:
 
 ```sh
-cd web
+cd client
 NEXT_PUBLIC_MOCK=1 npm run dev -- --hostname 127.0.0.1 --port 18791
 ```
 
 In another terminal:
 
 ```sh
-ZETATECH_TEST_URL=http://127.0.0.1:18791 python3 web/scripts/navigation-browser.py
+ZETATECH_TEST_URL=http://127.0.0.1:18791 python3 client/scripts/navigation-browser.py
 ```
 
 The browser script uses the existing demo fixtures, emits a JSON result and a

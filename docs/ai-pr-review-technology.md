@@ -333,7 +333,7 @@ Do not claim full-program reachability when the call graph is partial. Record `u
 | `traffic/`, `intercept/` | Dynamic verification evidence and HTTP replay |
 | `notify/` | Slack/email alerts for new gated findings |
 | `guard/` | Tool approval and execution boundary |
-| `web/` | New Code Review pages and PR detail views |
+| `client/` | New Code Review pages and PR detail views |
 
 ### 7.12 Phased delivery
 

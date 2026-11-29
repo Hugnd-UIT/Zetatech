@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - run: npm ci
         working-directory: web
       - run: npm run build:static
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: web-dist
-          path: web/out
+          path: client/out
 
   # ② Cross-compile for five platforms (with embedded frontend) + zip packaging
   binaries:
@@ -116,7 +116,7 @@ jobs:
         run: |
           mkdir -p "$SRC/web"
           cp go.mod go.sum "$SRC/"
-          cp web/package-lock.json "$SRC/web/"
+          cp client/package-lock.json "$SRC/web/"
           sbom="dist/artex-${TAG}.cdx.json"
           "$SYFT" scan "dir:$SRC" --source-name artex --source-version "$TAG" -o "cyclonedx-json=$sbom"
           grep -q '"pkg:golang/' "$sbom" || { echo "::error::SBOM has no pkg:golang entries"; exit 1; }
