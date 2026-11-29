@@ -35,7 +35,7 @@ DNS) until the guard restarts cleanly.
 
 ## Operation
 - New engagement: edit `lists/scope-domains.txt` and `lists/scope-cidrs.txt`, then
-  `docker compose -f docker-compose.yml -f docker-compose.egress.yml restart egress-guard`.
+  `docker compose -f docker-compose.yml -f docker-compose.linux.yml restart egress-guard`.
 - Calibrate: `sudo egress-guard/report.sh` (or pass `"48 hours ago"`). Lists flagged
   connections and resolved names outside the allowlist.
 - Turn blocking on: set `EGRESS_MODE=enforce` in `.env` and bring the service up again.
@@ -46,7 +46,7 @@ DNS) until the guard restarts cleanly.
 - **IPv6 is not filtered.** The allowlist is IPv4-only (ipset `hash:ip`/`hash:net`).
   Keep the ARTEX network IPv4-only (do not set `enable_ipv6` on it) — then the
   container has no IPv6 address and the gap is latent. If you do enable IPv6, set
-  `ARTEX_SUBNET6` so `enforce` installs an `ip6tables` deny for it; the guard logs
+  `ZETATECH_SUBNET6` so `enforce` installs an `ip6tables` deny for it; the guard logs
   a warning when IPv6 is left unfiltered.
 - **Traffic to the host/gateway bypasses the filter.** Container→gateway traffic
   goes through the host `INPUT` chain, not `DOCKER-USER` (`FORWARD`), so a proxy

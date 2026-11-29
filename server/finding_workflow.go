@@ -8,10 +8,10 @@ import (
 	"log"
 	"strconv"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/traffic"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 func (s *Server) seedFindingWorkflowTools() {

@@ -10,14 +10,14 @@ import (
 
 func TestLoadTaskUserAgents(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	t.Setenv("ARTEX_CONFIG", path)
+	t.Setenv("ZETATECH_CONFIG", path)
 	cfg, err := Load()
 	if err != nil || len(cfg.TaskUserAgents) != 0 {
 		t.Fatalf("missing file: config = %+v, error = %v", cfg, err)
 	}
 
 	const maxReference = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._"
-	body := `{"task_user_agents":{
+	body := `{"agent-task":{
 		"42":{"reference":"FS-17","origins":["https://SHOP.example.test:443/","http://[2001:db8::1]:8080"]},
 		"43":{"reference":"","origins":["https://shop.example.test"]},
 		"44":{"reference":"` + maxReference + `","origins":["https://shop.example.test"]},
@@ -94,10 +94,10 @@ func TestLoadRejectsInvalidTaskUserAgents(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.json")
-			if err := os.WriteFile(path, []byte(`{"task_user_agents":`+tc.entries+`}`), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte(`{"agent-task":`+tc.entries+`}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("ARTEX_CONFIG", path)
+			t.Setenv("ZETATECH_CONFIG", path)
 			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "task_user_agents") {
 				t.Fatalf("Load() error = %v, want task_user_agents validation error", err)
 			}
@@ -109,13 +109,13 @@ func TestLoadRejectsOldTaskUserAgentsKey(t *testing.T) {
 	for _, body := range []string{
 		`{"assessment_identification":{"42":{"origins":["https://test.example"]}}}`,
 		`{"assessment_identification":null}`,
-		`{"assessment_identification":{},"task_user_agents":{"42":{"origins":["https://test.example"]}}}`,
+		`{"assessment_identification":{},"agent-task":{"42":{"origins":["https://test.example"]}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("ARTEX_CONFIG", path)
+		t.Setenv("ZETATECH_CONFIG", path)
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "assessment_identification was replaced by task_user_agents") {
 			t.Fatalf("Load() error = %v, want task_user_agents migration hint", err)
 		}

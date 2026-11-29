@@ -5,20 +5,20 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/guard"
+	"github.com/Hugnd-UIT/Zetatech/intercept"
+	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	"github.com/Hugnd-UIT/Zetatech/lib/permission"
+	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // Exercise the actual SDK event -> hook -> execution -> result path. No real
 // model or command is used; the probe tool only returns a fixed string.
 func TestCaptureApprovalLifecycle(t *testing.T) {
 	// Known failure with a freshly seeded database (BaaRai/ARTEX#9). Repro:
-	//   ARTEX_PG_DSN=postgres://artex:testpass@localhost:5432/artextest_agent \
+	//   ZETATECH_PG_DSN=postgres://artex:testpass@localhost:5432/artextest_agent \
 	//     go test ./agent -run TestCaptureApprovalLifecycle -count=1 -v
 	// The checks after ListTaskIntercepts / GetInterceptDetail and the
 	// "unexpected review" t.Fatalf below fail before any other test has seeded

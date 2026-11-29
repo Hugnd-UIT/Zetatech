@@ -44,7 +44,7 @@ docker compose logs artex | grep "Setup token"
 Docker Desktop alternative for the troubleshooting card:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.wins.yml up -d --build
 ```
 
 ## Caption style

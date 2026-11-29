@@ -18,7 +18,7 @@ import (
 // marker copied into a fact survives JSON encoding literally, where the
 // neutraliser below finds it.
 const (
-	dataMarkerStem  = "ARTEX_DATA"
+	dataMarkerStem  = "ZETATECH_DATA"
 	dataOpenPrefix  = "[[" + dataMarkerStem + " nonce="
 	dataClosePrefix = "[[END_" + dataMarkerStem + " nonce="
 	dataNonceBytes  = 16

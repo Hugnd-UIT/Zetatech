@@ -16,12 +16,12 @@ encryption settings.
 Set the following server environment and restart ARTEX:
 
 ```dotenv
-ARTEX_ARCHIVE_STORAGE=s3
-ARTEX_ARCHIVE_S3_ENDPOINT=https://s3.us-east-1.amazonaws.com
-ARTEX_ARCHIVE_S3_REGION=us-east-1
-ARTEX_ARCHIVE_S3_BUCKET=your-artex-archives
-ARTEX_ARCHIVE_S3_PREFIX=artex/tasks
-ARTEX_ARCHIVE_S3_SSE=AES256
+ZETATECH_ARCHIVE_STORAGE=s3
+ZETATECH_ARCHIVE_S3_ENDPOINT=https://s3.us-east-1.amazonaws.com
+ZETATECH_ARCHIVE_S3_REGION=us-east-1
+ZETATECH_ARCHIVE_S3_BUCKET=your-artex-archives
+ZETATECH_ARCHIVE_S3_PREFIX=artex/tasks
+ZETATECH_ARCHIVE_S3_SSE=AES256
 ```
 
 With an EC2 instance role, ECS task role or other SDK-supported credential source,
@@ -29,17 +29,17 @@ no archive-specific access keys are needed.
 
 | Variable | Meaning |
 | --- | --- |
-| `ARTEX_ARCHIVE_STORAGE` | `local` (default) or `s3`. |
-| `ARTEX_ARCHIVE_S3_ENDPOINT` | Required HTTPS origin, without bucket/path/query. Loopback HTTP is allowed for local tests. |
-| `ARTEX_ARCHIVE_S3_REGION` | Signing region; defaults to `us-east-1`. |
-| `ARTEX_ARCHIVE_S3_BUCKET` | Required bucket name. |
-| `ARTEX_ARCHIVE_S3_PREFIX` | Object prefix; defaults to `artex/tasks`. |
-| `ARTEX_ARCHIVE_S3_SSE` | `AES256` (default, SSE-S3) or `aws:kms` (SSE-KMS). There is no unencrypted mode. |
-| `ARTEX_ARCHIVE_S3_KMS_KEY_ID` | Optional full KMS key ARN (not an alias or bare key ID); valid only with `aws:kms`. Omit to use the provider's managed KMS key. |
-| `ARTEX_ARCHIVE_S3_ACCESS_KEY_ID` | Optional dedicated credential override; must be supplied with the secret key. |
-| `ARTEX_ARCHIVE_S3_SECRET_ACCESS_KEY` | Secret for the dedicated override. |
-| `ARTEX_ARCHIVE_S3_SESSION_TOKEN` | Optional session token for dedicated temporary credentials. |
-| `ARTEX_ARCHIVE_S3_PATH_STYLE` | `true` for path-style servers; otherwise virtual-hosted addressing is used. |
+| `ZETATECH_ARCHIVE_STORAGE` | `local` (default) or `s3`. |
+| `ZETATECH_ARCHIVE_S3_ENDPOINT` | Required HTTPS origin, without bucket/path/query. Loopback HTTP is allowed for local tests. |
+| `ZETATECH_ARCHIVE_S3_REGION` | Signing region; defaults to `us-east-1`. |
+| `ZETATECH_ARCHIVE_S3_BUCKET` | Required bucket name. |
+| `ZETATECH_ARCHIVE_S3_PREFIX` | Object prefix; defaults to `artex/tasks`. |
+| `ZETATECH_ARCHIVE_S3_SSE` | `AES256` (default, SSE-S3) or `aws:kms` (SSE-KMS). There is no unencrypted mode. |
+| `ZETATECH_ARCHIVE_S3_KMS_KEY_ID` | Optional full KMS key ARN (not an alias or bare key ID); valid only with `aws:kms`. Omit to use the provider's managed KMS key. |
+| `ZETATECH_ARCHIVE_S3_ACCESS_KEY_ID` | Optional dedicated credential override; must be supplied with the secret key. |
+| `ZETATECH_ARCHIVE_S3_SECRET_ACCESS_KEY` | Secret for the dedicated override. |
+| `ZETATECH_ARCHIVE_S3_SESSION_TOKEN` | Optional session token for dedicated temporary credentials. |
+| `ZETATECH_ARCHIVE_S3_PATH_STYLE` | `true` for path-style servers; otherwise virtual-hosted addressing is used. |
 
 An invalid mode or partial credential override fails configuration instead of
 silently falling back to local storage or ambient credentials. Preserve the
@@ -56,7 +56,7 @@ the object. Size and full SHA-256 readback remain mandatory; encryption metadata
 does not replace content verification.
 
 For SSE-KMS, set both the bucket's default encryption and ARTEX to `aws:kms`;
-set `ARTEX_ARCHIVE_S3_KMS_KEY_ID` to the intended key when using a customer-managed
+set `ZETATECH_ARCHIVE_S3_KMS_KEY_ID` to the intended key when using a customer-managed
 key. An explicit `AES256` request takes precedence over a bucket's KMS default,
 so do not leave ARTEX on SSE-S3 when the bucket is intended to use KMS.
 

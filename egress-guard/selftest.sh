@@ -25,7 +25,7 @@ echo "######## TEST 1: happy path (enforce) ########"
 # seed a STALE allowed IP to prove flush at startup
 ipset create artex_allow hash:ip timeout 21600 -exist
 ipset add artex_allow 203.0.113.99 -exist
-export EGRESS_MODE=enforce ARTEX_SUBNET=10.123.0.0/24 ARTEX_GATEWAY=10.123.0.1 UPSTREAM_DNS=1.1.1.1
+export EGRESS_MODE=enforce ZETATECH_SUBNET=10.123.0.0/24 ZETATECH_GATEWAY=10.123.0.1 UPSTREAM_DNS=1.1.1.1
 /usr/local/bin/egress-guard >/tmp/g.log 2>&1 &
 GP=$!
 sleep 3

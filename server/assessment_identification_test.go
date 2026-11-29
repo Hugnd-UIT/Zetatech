@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Hugnd-UIT/Zetatech/config"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/egress"
+	"github.com/Hugnd-UIT/Zetatech/intercept"
+	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 
 const (
@@ -47,7 +47,7 @@ func assessmentTaskContext(t *testing.T, id, reference string, origins ...string
 func TestAssessmentHTTPToolUserAgent(t *testing.T) {
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
-	t.Setenv("ARTEX_TARGET_USER_AGENT", legacyTestUA)
+	t.Setenv("ZETATECH_TARGET_USER_AGENT", legacyTestUA)
 	legacy, ok := egress.ProfileByName("balanced")
 	if !ok {
 		t.Fatal("balanced noise profile unavailable")
@@ -206,15 +206,15 @@ func TestAssessmentStartupScopesCurrentTasks(t *testing.T) {
 	untaggedID := strconv.FormatInt(untagged.ID, 10)
 	futureID := strconv.FormatInt(untagged.ID+1, 10)
 	cfgPath := filepath.Join(t.TempDir(), "config.json")
-	cfg := map[string]any{"task_user_agents": map[string]any{
+	cfg := map[string]any{"agent-task": map[string]any{
 		taggedID: map[string]any{"reference": "FS-17", "origins": []string{"https://shop.example.test"}},
 		futureID: map[string]any{"reference": "future", "origins": []string{"https://shop.example.test"}},
 	}}
 	if err := os.WriteFile(cfgPath, execJSON(t, cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ARTEX_CONFIG", cfgPath)
-	t.Setenv("ARTEX_PG_DSN", dsn)
+	t.Setenv("ZETATECH_CONFIG", cfgPath)
+	t.Setenv("ZETATECH_PG_DSN", dsn)
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
 	m, err := NewManager(t.TempDir(), "")

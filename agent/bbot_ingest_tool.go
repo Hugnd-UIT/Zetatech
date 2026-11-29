@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	acperm "github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
+	acperm "github.com/Hugnd-UIT/Zetatech/lib/permission"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // bbotMaxLineBytes caps one line of a bbot JSONL file, its newline included. A

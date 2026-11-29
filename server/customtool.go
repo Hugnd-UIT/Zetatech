@@ -18,14 +18,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/notify"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/config"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/egress"
+	"github.com/Hugnd-UIT/Zetatech/guard"
+	"github.com/Hugnd-UIT/Zetatech/intercept"
+	"github.com/Hugnd-UIT/Zetatech/notify"
+	"github.com/Hugnd-UIT/Zetatech/lib/permission"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // This file implements the custom tool executor (docs/custom-tool-design.md). tools rows

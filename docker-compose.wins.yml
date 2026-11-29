@@ -1,0 +1,13 @@
+# Docker compose -f docker-compose.yml -f docker-compose.wins.yml up -d --build
+
+services:
+  zetatech:
+    volumes:
+      - data:/app/data
+      - keys:/app/keys
+      - skills:/app/skills
+
+volumes:
+  data:
+  keys:
+  skills:

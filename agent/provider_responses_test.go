@@ -3,7 +3,7 @@ package agent
 import (
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
 // TestConfigFromOpenAIResponses locks the openai-responses format wiring:

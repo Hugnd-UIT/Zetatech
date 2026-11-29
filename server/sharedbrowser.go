@@ -36,7 +36,7 @@ import (
 // and hands it back; the agent continues in the same tab with the same cookies.
 //
 // Security & policy:
-//   - Opt-in only (-shared-browser / ARTEX_SHARED_BROWSER=true; default off).
+//   - Opt-in only (-shared-browser / ZETATECH_SHARED_BROWSER=true; default off).
 //   - Chromium runs as the executor identity (never root) and uses
 //     --remote-debugging-pipe on Unix so it binds no unauthenticated DevTools
 //     TCP port and writes no DevToolsActivePort file for agent Bash to read.
@@ -229,11 +229,11 @@ func certSPKIHash(pemPath string) (string, error) {
 
 // ---------- launch ----------
 
-// findChromium returns a Chromium binary: ARTEX_BROWSER_EXECUTABLE, else the newest
+// findChromium returns a Chromium binary: ZETATECH_BROWSER_EXECUTABLE, else the newest
 // Playwright-installed Chromium under PLAYWRIGHT_BROWSERS_PATH (the image installs
 // it there), else a chromium/chrome on PATH.
 func findChromium() (string, error) {
-	if p := strings.TrimSpace(os.Getenv("ARTEX_BROWSER_EXECUTABLE")); p != "" {
+	if p := strings.TrimSpace(os.Getenv("ZETATECH_BROWSER_EXECUTABLE")); p != "" {
 		return p, nil
 	}
 	roots := []string{}
@@ -292,7 +292,7 @@ func findChromium() (string, error) {
 			return p, nil
 		}
 	}
-	return "", errors.New("no Chromium found: set ARTEX_BROWSER_EXECUTABLE or install Playwright's chromium")
+	return "", errors.New("no Chromium found: set ZETATECH_BROWSER_EXECUTABLE or install Playwright's chromium")
 }
 
 // sharedBrowserArgs builds the hardened Chromium command line:

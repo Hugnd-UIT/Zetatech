@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/evidence"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/evidence"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 func (s *Server) evidenceStore() *evidence.Store {

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/harness"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // countHooks counts the calls a spillHooks forwards.

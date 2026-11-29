@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/sidequestion"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/Hugnd-UIT/Zetatech/sidequestion"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
 func sideFixture(t *testing.T) (*DB, sidequestion.Snapshot) {

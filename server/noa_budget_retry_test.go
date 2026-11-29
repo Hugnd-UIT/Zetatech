@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/norma/harness"
+	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/lib/harness"
 )
 
 // A NOA budget refusal is deterministic: the engine must not rerun the intent,

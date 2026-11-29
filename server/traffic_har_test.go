@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 
 func TestTrafficHAREndpointsRoundTripFilterAndErrors(t *testing.T) {

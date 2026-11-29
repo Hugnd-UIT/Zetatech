@@ -17,7 +17,7 @@ page: ...` in `server/auth.go`).
 From source (no embedded UI):
 
 ```bash
-go run ./cmd/artex                       # backend only, 127.0.0.1:8787
+go run ./cmd/zetatech                       # backend only, 127.0.0.1:8787
 cd web && npm run dev                    # UI on :5173, /api proxied to the backend
 # or: ./dev.sh                           # both, plus the traffic proxy on :8788
 ```
@@ -31,17 +31,17 @@ boundary and trusted proxies. No password or token value is ever logged there.
 
 | Setting | Resolution order | Code |
 | --- | --- | --- |
-| Config file | `ARTEX_CONFIG` → `./config.json` → `config.json` next to the binary | `config.Path` |
-| PostgreSQL DSN | `ARTEX_PG_DSN` → `ARTEX_PG_HOST` / `ARTEX_PG_PORT` / `ARTEX_PG_USER` / `ARTEX_PG_PASSWORD` / `ARTEX_PG_DBNAME` / `ARTEX_PG_SSLMODE` → `database.dsn` → assembled `host/port/user/password/dbname` | `config.PostgresDSN` |
-| Skill directory | `ARTEX_SKILL_DIR` → `skill_dir` → `<binary dir>/skills` | `config.SkillDir` |
-| JWT / secret key directory | `ARTEX_JWT_KEY_DIR` → `<binary dir>` (never the browsable data dir) | `config.KeyDir` |
-| Secret encryption key | `ARTEX_SECRET_KEY` → `<key dir>/secret.key` → newly generated key file | `db.InitSecrets` |
-| Noise profile | `ARTEX_NOISE_PROFILE` (`off` default; `quiet`, `balanced`, `aggressive`), also settable in UI | `egress.ProfileFromEnv` |
-| Untrusted-output boundary | on by default; `ARTEX_UNTRUSTED_BOUNDARY=0\|false\|off\|no` disables it | `agent/untrusted_boundary.go` |
-| Trusted proxies for login rate limit | `ARTEX_TRUSTED_PROXIES` (comma-separated IPs/CIDRs; empty trusts none) | `server.ParseTrustedProxies` |
-| Target user agent | `ARTEX_TARGET_USER_AGENT` (applied by non-`off` noise profiles) | `egress.ProfileByName` |
-| Budgets | `ARTEX_TASK_BUDGET_TOKENS` / `_TURNS`, `ARTEX_INTENT_BUDGET_TOKENS` / `_TURNS` | `agent/budget.go` |
-| Live model judge test | `ARTEX_REVIEW_LIVE_CONFIG` (opt-in integration test only) | `server/intercept_live_test.go` |
+| Config file | `ZETATECH_CONFIG` → `./config.json` → `config.json` next to the binary | `config.Path` |
+| PostgreSQL DSN | `ZETATECH_PG_DSN` → `ZETATECH_PG_HOST` / `ZETATECH_PG_PORT` / `ZETATECH_PG_USER` / `ZETATECH_PG_PASSWORD` / `ZETATECH_PG_DBNAME` / `ZETATECH_PG_SSLMODE` → `database.dsn` → assembled `host/port/user/password/dbname` | `config.PostgresDSN` |
+| Skill directory | `ZETATECH_SKILL_DIR` → `skill_dir` → `<binary dir>/skills` | `config.SkillDir` |
+| JWT / secret key directory | `ZETATECH_JWT_KEY_DIR` → `<binary dir>` (never the browsable data dir) | `config.KeyDir` |
+| Secret encryption key | `ZETATECH_SECRET_KEY` → `<key dir>/secret.key` → newly generated key file | `db.InitSecrets` |
+| Noise profile | `ZETATECH_NOISE_PROFILE` (`off` default; `quiet`, `balanced`, `aggressive`), also settable in UI | `egress.ProfileFromEnv` |
+| Untrusted-output boundary | on by default; `ZETATECH_UNTRUSTED_BOUNDARY=0\|false\|off\|no` disables it | `agent/untrusted_boundary.go` |
+| Trusted proxies for login rate limit | `ZETATECH_TRUSTED_PROXIES` (comma-separated IPs/CIDRs; empty trusts none) | `server.ParseTrustedProxies` |
+| Target user agent | `ZETATECH_TARGET_USER_AGENT` (applied by non-`off` noise profiles) | `egress.ProfileByName` |
+| Budgets | `ZETATECH_TASK_BUDGET_TOKENS` / `_TURNS`, `ZETATECH_INTENT_BUDGET_TOKENS` / `_TURNS` | `agent/budget.go` |
+| Live model judge test | `ZETATECH_REVIEW_LIVE_CONFIG` (opt-in integration test only) | `server/intercept_live_test.go` |
 
 Agent profiles, providers, notifications and other runtime settings live in the database
 and are edited in **System → LLM / Settings / Notify**, not in `config.json`.
@@ -69,7 +69,7 @@ access controls.
 - **`jwt.key`** — signing key for the 7-day HS256 session tokens. Replacing it
   invalidates every existing session; all users must log in again. Existing key files
   are never overwritten by startup (`loadOrCreateJWTKey`).
-- **`secret.key`** (or `ARTEX_SECRET_KEY`) — AES-256-GCM key for API keys, MCP env,
+- **`secret.key`** (or `ZETATECH_SECRET_KEY`) — AES-256-GCM key for API keys, MCP env,
   task credentials and captured auth headers. Startup never overwrites an existing key.
   If it changes, values sealed under the old key cannot be decrypted (the code returns
   an error rather than leaking ciphertext as plaintext). Re-enter those secrets in the
@@ -88,6 +88,6 @@ Plan a short maintenance window for either rotation.
 - `./scripts/backup.sh --help` — backup options.
 
 When Postgres is not configured, database-dependent tests skip themselves; that is
-expected. Set `ARTEX_PG_DSN` to run them. CI uses `go test -p 1 ./...` because test
+expected. Set `ZETATECH_PG_DSN` to run them. CI uses `go test -p 1 ./...` because test
 packages share a Postgres service and use suffixed per-package databases
 (`SuffixTestDatabase`).

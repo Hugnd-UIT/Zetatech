@@ -6,8 +6,8 @@ ARTEX ships an opt-in **Linux-only IPv4 transparent TCP inbound listener** in `t
 
 | Environment Variable | Default | Behavior |
 |---|---|---|
-| `ARTEX_TRANSPARENT_TCP_ENABLED` | unset (off) | Set to `1` / `true` / `on` / `yes` to start the transparent TCP listener on `127.0.0.1:1081` (IPv4 loopback). Explicit `0` / `false` / `off` / `no` forces it off even if `ARTEX_TRANSPARENT_TCP_ADDR` is set. |
-| `ARTEX_TRANSPARENT_TCP_ADDR` | `127.0.0.1:1081` | Explicit IPv4 TCP bind address; setting a non-empty value also enables the listener unless `ARTEX_TRANSPARENT_TCP_ENABLED` is explicitly false. Use `0.0.0.0:1081` only when redirecting traffic from other interfaces (`PREROUTING`) and protect the port with a host firewall. |
+| `ZETATECH_TRANSPARENT_TCP_ENABLED` | unset (off) | Set to `1` / `true` / `on` / `yes` to start the transparent TCP listener on `127.0.0.1:1081` (IPv4 loopback). Explicit `0` / `false` / `off` / `no` forces it off even if `ZETATECH_TRANSPARENT_TCP_ADDR` is set. |
+| `ZETATECH_TRANSPARENT_TCP_ADDR` | `127.0.0.1:1081` | Explicit IPv4 TCP bind address; setting a non-empty value also enables the listener unless `ZETATECH_TRANSPARENT_TCP_ENABLED` is explicitly false. Use `0.0.0.0:1081` only when redirecting traffic from other interfaces (`PREROUTING`) and protect the port with a host firewall. |
 
 - **Flag off**: no transparent TCP listener is started, no firewall rules are touched, and the HTTP MITM proxy is unchanged.
 - **Requires traffic recorder**: the server only starts the transparent TCP listener when the traffic recorder is enabled (inside the traffic proxy block in `server/manager.go`). If traffic capture is disabled, setting these environment variables does not open a listener.
@@ -25,24 +25,24 @@ Install into a dedicated chain so cleanup is atomic:
 
 ```bash
 # Requires root or CAP_NET_ADMIN
-sudo iptables -t nat -N ARTEX_TRANSPARENT
+sudo iptables -t nat -N ZETATECH_TRANSPARENT
 # Never redirect ARTEX's own outbound dials or loopback traffic
-sudo iptables -t nat -A ARTEX_TRANSPARENT -m owner --uid-owner artex -j RETURN
-sudo iptables -t nat -A ARTEX_TRANSPARENT -d 127.0.0.0/8 -j RETURN
+sudo iptables -t nat -A ZETATECH_TRANSPARENT -m owner --uid-owner artex -j RETURN
+sudo iptables -t nat -A ZETATECH_TRANSPARENT -d 127.0.0.0/8 -j RETURN
 # Example: redirect outbound TCP to lab target 198.51.100.0/24 into ARTEX on 127.0.0.1:1081
-sudo iptables -t nat -A ARTEX_TRANSPARENT -p tcp -d 198.51.100.0/24 -j REDIRECT --to-ports 1081
-sudo iptables -t nat -A OUTPUT -p tcp -j ARTEX_TRANSPARENT
+sudo iptables -t nat -A ZETATECH_TRANSPARENT -p tcp -d 198.51.100.0/24 -j REDIRECT --to-ports 1081
+sudo iptables -t nat -A OUTPUT -p tcp -j ZETATECH_TRANSPARENT
 ```
 
 Cleanup (exact removal):
 
 ```bash
-sudo iptables -t nat -D OUTPUT -p tcp -j ARTEX_TRANSPARENT
-sudo iptables -t nat -F ARTEX_TRANSPARENT
-sudo iptables -t nat -X ARTEX_TRANSPARENT
+sudo iptables -t nat -D OUTPUT -p tcp -j ZETATECH_TRANSPARENT
+sudo iptables -t nat -F ZETATECH_TRANSPARENT
+sudo iptables -t nat -X ZETATECH_TRANSPARENT
 ```
 
-*(For traffic arriving on another interface—for example a container or routed VM—bind `ARTEX_TRANSPARENT_TCP_ADDR=0.0.0.0:1081`, attach `ARTEX_TRANSPARENT` to `PREROUTING` instead of `OUTPUT`, and drop direct non-redirected packets to port 1081 at the host firewall.)*
+*(For traffic arriving on another interface—for example a container or routed VM—bind `ZETATECH_TRANSPARENT_TCP_ADDR=0.0.0.0:1081`, attach `ZETATECH_TRANSPARENT` to `PREROUTING` instead of `OUTPUT`, and drop direct non-redirected packets to port 1081 at the host firewall.)*
 
 ### Option 2: `nftables` (IPv4 local `OUTPUT` REDIRECT)
 

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/Hugnd-UIT/Zetatech/llmrec"
+	"github.com/Hugnd-UIT/Zetatech/lib/harness"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
 // stopProvider ends every streamed call with the given stop reason and no content,

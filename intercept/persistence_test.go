@@ -3,7 +3,7 @@ package intercept
 import (
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
 const customToolApproval = `^(?:create_custom_tool|update_custom_tool)$`

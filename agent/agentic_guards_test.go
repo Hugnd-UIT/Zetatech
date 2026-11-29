@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 var (
@@ -22,8 +22,8 @@ var (
 
 func ensureTestSecrets(t *testing.T, d *db.DB) {
 	t.Helper()
-	if os.Getenv("ARTEX_SECRET_KEY") == "" {
-		t.Setenv("ARTEX_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	if os.Getenv("ZETATECH_SECRET_KEY") == "" {
+		t.Setenv("ZETATECH_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	}
 	testSecretsOnce.Do(func() {
 		dir := filepath.Join(os.TempDir(), "artex-agent-test-secrets")

@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/harness"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
 // acceptsRawInput is the assertion norma's harness makes before its schema

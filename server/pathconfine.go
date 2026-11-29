@@ -7,7 +7,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Autumn-27/norma/skill"
+	"github.com/Hugnd-UIT/Zetatech/lib/skill"
 )
 
 var errPathEscape = errors.New("invalid path")

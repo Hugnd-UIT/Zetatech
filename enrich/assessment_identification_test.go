@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
+	"github.com/Hugnd-UIT/Zetatech/config"
+	"github.com/Hugnd-UIT/Zetatech/egress"
+	"github.com/Hugnd-UIT/Zetatech/intercept"
 )
 
 func TestAssessmentEnrichmentUserAgent(t *testing.T) {
@@ -18,7 +18,7 @@ func TestAssessmentEnrichmentUserAgent(t *testing.T) {
 	const legacyUA = "LegacyFixture/1.2"
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
-	t.Setenv("ARTEX_TARGET_USER_AGENT", legacyUA)
+	t.Setenv("ZETATECH_TARGET_USER_AGENT", legacyUA)
 	legacy, ok := egress.ProfileByName("balanced")
 	if !ok {
 		t.Fatal("balanced noise profile unavailable")

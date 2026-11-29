@@ -116,9 +116,9 @@ receive what agents write about the target.
   only the scheme and host of the API address). Changing the API address requires entering the
   token again, so a stored token is never sent to a new host. The API address must use `https`:
   the token travels in the URL path, and the replies are the updates the bot acts on. Plain `http`
-  is accepted only with `ARTEX_NOTIFY_ALLOW_LOCAL=1`, for a local test server.
+  is accepted only with `ZETATECH_NOTIFY_ALLOW_LOCAL=1`, for a local test server.
 - **Same network guard as notifications.** Calls refuse loopback and link-local addresses (including
-  cloud metadata) unless `ARTEX_NOTIFY_ALLOW_LOCAL=1`, and never follow a cross-host redirect.
+  cloud metadata) unless `ZETATECH_NOTIFY_ALLOW_LOCAL=1`, and never follow a cross-host redirect.
 - **No replays.** The update cursor is committed before a batch is acted on, so a crash loses a
   batch rather than running it twice. Messages older than two minutes when they reach ARTEX (for
   example a backlog queued while ARTEX was down) are dropped and logged instead of executed.

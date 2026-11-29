@@ -8,12 +8,12 @@ import (
 	"log"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/llm"
-	acperm "github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	acperm "github.com/Hugnd-UIT/Zetatech/lib/permission"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/transcript"
 )
 
 // goalsDefaultTmpl is the built-in EDITABLE body (section [A]) of the goals-decomposer

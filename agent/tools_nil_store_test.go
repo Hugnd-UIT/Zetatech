@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	actool "github.com/Autumn-27/norma/tool"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // The server-level ToolSet behind buildDomainReg carries a nil ExplorationStore,

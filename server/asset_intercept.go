@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
 // --- asset intercept rule CRUD ---

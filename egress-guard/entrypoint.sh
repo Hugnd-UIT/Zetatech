@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # egress-guard entrypoint.
 #   EGRESS_MODE           monitor (default: log only) | enforce (log + reject) | off (DNS only)
-#   ARTEX_SUBNET          the ARTEX docker network (must match docker-compose.yml)
-#   ARTEX_GATEWAY         bridge gateway IP; dnsmasq listens here
-#   ARTEX_SUBNET6         optional IPv6 subnet; when set, enforce also drops its egress
+#   ZETATECH_SUBNET          the ARTEX docker network (must match docker-compose.yml)
+#   ZETATECH_GATEWAY         bridge gateway IP; dnsmasq listens here
+#   ZETATECH_SUBNET6         optional IPv6 subnet; when set, enforce also drops its egress
 #   EGRESS_FILTER_GATEWAY 1 = in enforce, also drop non-DNS traffic from the subnet to the
 #                         host/gateway (closes the host-proxy bypass). Off by default because
 #                         it edits the host INPUT chain. See README "Known gaps".
@@ -18,9 +18,9 @@
 set -Eeuo pipefail   # -E so the ERR trap fires for failures inside functions (apply_rules)
 
 MODE="${EGRESS_MODE:-monitor}"
-SUBNET="${ARTEX_SUBNET:?ARTEX_SUBNET required}"
-GW="${ARTEX_GATEWAY:?ARTEX_GATEWAY required}"
-SUBNET6="${ARTEX_SUBNET6:-}"
+SUBNET="${ZETATECH_SUBNET:?ZETATECH_SUBNET required}"
+GW="${ZETATECH_GATEWAY:?ZETATECH_GATEWAY required}"
+SUBNET6="${ZETATECH_SUBNET6:-}"
 FILTER_GW="${EGRESS_FILTER_GATEWAY:-0}"
 TIMEOUT="${IPSET_TIMEOUT:-21600}"
 LISTS=/etc/egress-guard
@@ -59,7 +59,7 @@ bootstrap_deny() {
     $IP6T -I DOCKER-USER 1 -s "$SUBNET6" -m comment --comment "$BOOT_CMT" -j DROP 2>/dev/null \
       || log "WARN: ip6tables unavailable; IPv6 egress NOT filtered"
   elif command -v "$IP6T" >/dev/null 2>&1; then
-    log "WARN: ARTEX_SUBNET6 unset; IPv6 egress is NOT filtered (keep the ARTEX network IPv4-only)"
+    log "WARN: ZETATECH_SUBNET6 unset; IPv6 egress is NOT filtered (keep the ARTEX network IPv4-only)"
   fi
 }
 

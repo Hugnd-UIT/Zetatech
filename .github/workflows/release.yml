@@ -53,19 +53,19 @@ jobs:
           path: server/webui/dist
       - name: Build and package with build.sh
         env:
-          ARTEX_TARGET_OS: ${{ matrix.goos }}
-          ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
-          ARTEX_BUILD_VERSION: ${{ github.ref_name }}
-          ARTEX_SKIP_FRONTEND: "1"
-          ARTEX_SKIP_NPM_CI: "1"
+          ZETATECH_TARGET_OS: ${{ matrix.goos }}
+          ZETATECH_TARGET_ARCH: ${{ matrix.goarch }}
+          ZETATECH_BUILD_VERSION: ${{ github.ref_name }}
+          ZETATECH_SKIP_FRONTEND: "1"
+          ZETATECH_SKIP_NPM_CI: "1"
           # UPX self-extracting ELF binaries crash on some Linux kernels, virtualization
           # setups, and security policies. Releases use Go linker trimming and zip
           # compression, prioritizing portability.
-          ARTEX_COMPRESS: "0"
-          ARTEX_PACKAGE: "1"
-          ARTEX_PACKAGE_DIR: dist
+          ZETATECH_COMPRESS: "0"
+          ZETATECH_PACKAGE: "1"
+          ZETATECH_PACKAGE_DIR: dist
         run: |
-          ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
+          ./build.sh --target "${ZETATECH_TARGET_OS}/${ZETATECH_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: dist/artex-linux-amd64/artex -h
@@ -197,8 +197,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ARTEX_VERSION=${{ github.ref_name }}
-            ARTEX_REVISION=${{ github.sha }}
+            ZETATECH_VERSION=${{ github.ref_name }}
+            ZETATECH_REVISION=${{ github.sha }}
           provenance: true
           sbom: true
           cache-from: type=gha

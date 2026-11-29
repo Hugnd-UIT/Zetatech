@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/sidequestion"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/sidequestion"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	"github.com/Hugnd-UIT/Zetatech/lib/transcript"
 )
 
 type sideAgentProvider struct {

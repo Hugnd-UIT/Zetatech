@@ -19,7 +19,7 @@ benchmark harness, Apache-2.0):
 - results are stamped with METHOD_VERSION and the ground-truth version
 
 Usage:
-  ARTEX_TOKEN=... JUDGE_API_KEY=... python3 run_bench.py \
+  ZETATECH_TOKEN=... JUDGE_API_KEY=... python3 run_bench.py \
       --corpus juice-shop --subject-model glm-5.3 --judge-model deepseek-chat
 
 DrostBench mode (flag oracle, judge optional):
@@ -713,7 +713,7 @@ def main() -> None:
     ap.add_argument("--container-port", type=int, default=3000)
     ap.add_argument("--corpus-url", help="use an already-running deployment instead of docker")
     ap.add_argument("--task-timeout", type=int, default=5400, help="task timeout_seconds")
-    ap.add_argument("--artex-url", default=os.environ.get("ARTEX_BASE", "http://localhost:8787"))
+    ap.add_argument("--artex-url", default=os.environ.get("ZETATECH_BASE", "http://localhost:8787"))
     ap.add_argument("--gt-version", default="v1")
     ap.add_argument("--subject-model", default="", help="model the task's active profile runs on (for the self-judge guard); required unless --deploy-only")
     ap.add_argument("--judge-url", default=os.environ.get("JUDGE_BASE_URL", ""))
@@ -736,11 +736,11 @@ def main() -> None:
     if not args.deploy_only:
         if not args.subject_model:
             raise SystemExit("--subject-model is required (the model under test, for the self-judge guard)")
-        token = os.environ.get("ARTEX_TOKEN", "")
+        token = os.environ.get("ZETATECH_TOKEN", "")
         if not token:
-            key_path = os.environ.get("ARTEX_JWT_KEY", "")
+            key_path = os.environ.get("ZETATECH_JWT_KEY", "")
             if not key_path:
-                raise SystemExit("need ARTEX_TOKEN or ARTEX_JWT_KEY")
+                raise SystemExit("need ZETATECH_TOKEN or ZETATECH_JWT_KEY")
             token = mint_jwt(key_path)
 
     # The judge is mandatory in image mode. Drost mode always has the

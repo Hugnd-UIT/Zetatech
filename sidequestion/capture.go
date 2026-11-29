@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/Hugnd-UIT/Zetatech/lib/harness"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
 type Parent struct {

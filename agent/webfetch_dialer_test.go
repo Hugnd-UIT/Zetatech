@@ -15,10 +15,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/guard"
+	"github.com/Hugnd-UIT/Zetatech/intercept"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // Step 2.1: the WebFetch tool of every agent kind connects through the pinned

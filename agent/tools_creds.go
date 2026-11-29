@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Autumn-27/artex/db"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // Task credential tools (#3): a per-task record of test accounts. User-declared

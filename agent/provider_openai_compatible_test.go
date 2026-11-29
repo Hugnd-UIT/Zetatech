@@ -3,7 +3,7 @@ package agent
 import (
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
 // TestConfigFromOpenAICompatibleBaseURL locks the base-URL handling the

@@ -11,8 +11,8 @@ import (
 func clearPGComponentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"ARTEX_PG_HOST", "ARTEX_PG_PORT", "ARTEX_PG_USER", "ARTEX_PG_PASSWORD",
-		"ARTEX_PG_DBNAME", "ARTEX_PG_SSLMODE",
+		"ZETATECH_PG_HOST", "ZETATECH_PG_PORT", "ZETATECH_PG_USER", "ZETATECH_PG_PASSWORD",
+		"ZETATECH_PG_DBNAME", "ZETATECH_PG_SSLMODE",
 	} {
 		t.Setenv(k, "")
 	}
@@ -22,11 +22,11 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.json")
 	os.WriteFile(cfgPath, []byte(`{"database":{"host":"10.1.2.3","port":6000,"user":"u","password":"p","dbname":"d","sslmode":"require"}}`), 0o644)
-	t.Setenv("ARTEX_CONFIG", cfgPath)
+	t.Setenv("ZETATECH_CONFIG", cfgPath)
 	clearPGComponentEnv(t)
 
 	// no env DSN → built from config file fields
-	t.Setenv("ARTEX_PG_DSN", "")
+	t.Setenv("ZETATECH_PG_DSN", "")
 	got, _, err := PostgresDSN()
 	want := "postgres://u:p@10.1.2.3:6000/d?sslmode=require"
 	if err != nil || got != want {
@@ -34,21 +34,21 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 	}
 
 	// env wins over config file
-	t.Setenv("ARTEX_PG_DSN", "postgres://envwins/x")
+	t.Setenv("ZETATECH_PG_DSN", "postgres://envwins/x")
 	if got, _, err := PostgresDSN(); err != nil || got != "postgres://envwins/x" {
 		t.Fatalf("env should win, got %q err %v", got, err)
 	}
 
 	// no env, no file → error (no built-in default)
-	t.Setenv("ARTEX_PG_DSN", "")
-	t.Setenv("ARTEX_CONFIG", filepath.Join(dir, "nope.json"))
+	t.Setenv("ZETATECH_PG_DSN", "")
+	t.Setenv("ZETATECH_CONFIG", filepath.Join(dir, "nope.json"))
 	if got, _, err := PostgresDSN(); err == nil {
 		t.Fatalf("missing config should error, got %q", got)
 	}
 
 	// full dsn in config file is used verbatim
 	os.WriteFile(cfgPath, []byte(`{"database":{"dsn":"postgres://full/dsn"}}`), 0o644)
-	t.Setenv("ARTEX_CONFIG", cfgPath)
+	t.Setenv("ZETATECH_CONFIG", cfgPath)
 	if got, _, err := PostgresDSN(); err != nil || got != "postgres://full/dsn" {
 		t.Fatalf("file dsn verbatim, got %q err %v", got, err)
 	}
@@ -56,21 +56,21 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 
 func TestPostgresDSNEncodesComponentPassword(t *testing.T) {
 	clearPGComponentEnv(t)
-	t.Setenv("ARTEX_PG_DSN", "")
-	t.Setenv("ARTEX_CONFIG", filepath.Join(t.TempDir(), "nope.json"))
+	t.Setenv("ZETATECH_PG_DSN", "")
+	t.Setenv("ZETATECH_CONFIG", filepath.Join(t.TempDir(), "nope.json"))
 	const password = "p/ss w@rd?#%"
-	t.Setenv("ARTEX_PG_HOST", "postgres")
-	t.Setenv("ARTEX_PG_PORT", "5432")
-	t.Setenv("ARTEX_PG_USER", "artex")
-	t.Setenv("ARTEX_PG_PASSWORD", password)
-	t.Setenv("ARTEX_PG_DBNAME", "artex")
-	t.Setenv("ARTEX_PG_SSLMODE", "disable")
+	t.Setenv("ZETATECH_PG_HOST", "postgres")
+	t.Setenv("ZETATECH_PG_PORT", "5432")
+	t.Setenv("ZETATECH_PG_USER", "artex")
+	t.Setenv("ZETATECH_PG_PASSWORD", password)
+	t.Setenv("ZETATECH_PG_DBNAME", "artex")
+	t.Setenv("ZETATECH_PG_SSLMODE", "disable")
 
 	got, source, err := PostgresDSN()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(source, "ARTEX_PG_HOST") {
+	if !strings.Contains(source, "ZETATECH_PG_HOST") {
 		t.Fatalf("source %q", source)
 	}
 	u, err := url.Parse(got)
@@ -89,14 +89,14 @@ func TestPostgresDSNEncodesComponentPassword(t *testing.T) {
 	}
 
 	// An explicit URL is not rewritten, even when the component password is set.
-	t.Setenv("ARTEX_PG_DSN", "postgres://already/set")
+	t.Setenv("ZETATECH_PG_DSN", "postgres://already/set")
 	if got, _, err = PostgresDSN(); err != nil || got != "postgres://already/set" {
 		t.Fatalf("explicit DSN got %q err %v", got, err)
 	}
 
-	t.Setenv("ARTEX_PG_DSN", "")
-	t.Setenv("ARTEX_PG_PORT", "nope")
-	if _, _, err = PostgresDSN(); err == nil || !strings.Contains(err.Error(), "ARTEX_PG_PORT") {
+	t.Setenv("ZETATECH_PG_DSN", "")
+	t.Setenv("ZETATECH_PG_PORT", "nope")
+	if _, _, err = PostgresDSN(); err == nil || !strings.Contains(err.Error(), "ZETATECH_PG_PORT") {
 		t.Fatalf("bad port: %v", err)
 	}
 }
@@ -127,11 +127,11 @@ func TestRedactMasksEveryDSNPasswordForm(t *testing.T) {
 func TestMalformedConfigIsAnError(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.json")
 	// What install.sh used to write for a password containing a double quote.
-	os.WriteFile(cfgPath, []byte(`{"database":{"host":"h","password":"a"b","dbname":"d"},"skill_dir":"/s"}`), 0o644)
-	t.Setenv("ARTEX_CONFIG", cfgPath)
-	t.Setenv("ARTEX_PG_DSN", "")
+	os.WriteFile(cfgPath, []byte(`{"database":{"host":"h","password":"a"b","dbname":"d"},"skill":"/s"}`), 0o644)
+	t.Setenv("ZETATECH_CONFIG", cfgPath)
+	t.Setenv("ZETATECH_PG_DSN", "")
 	clearPGComponentEnv(t)
-	t.Setenv("ARTEX_SKILL_DIR", "")
+	t.Setenv("ZETATECH_SKILL_DIR", "")
 
 	if _, _, err := PostgresDSN(); err == nil || !strings.Contains(err.Error(), "parse config file") {
 		t.Fatalf("PostgresDSN: want a parse error, got %v", err)

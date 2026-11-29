@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // deferredSystem builds an agent's system-prompt segments and cache boundary from
