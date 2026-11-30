@@ -120,7 +120,7 @@ func ExitTool(c *Controller, approve Approver) tool.CoreTool {
 			}
 			if approved {
 				c.approve()
-				return tool.Text("The user approved the plan. Plan mode is now exited â€” implement the approved plan:\n\n" + in.Plan), nil
+				return tool.Text("The user approved the plan. Plan mode is now exited — implement the approved plan:\n\n" + in.Plan), nil
 			}
 			msg := "The user did NOT approve the plan."
 			if feedback != "" {

@@ -304,9 +304,9 @@ CREATE INDEX IF NOT EXISTS idx_act_tool_call ON activity(exploration_id, tool_us
   WHERE kind IN ('tool_use', 'tool_result');
 -- Main/Plan history pages filter by worker (both carry NULL node_id, so idx_act_node
 CREATE INDEX IF NOT EXISTS idx_act_worker ON activity(exploration_id, worker, id);
--- Main-session pages filter by segment on top of worker='mainagent'; this partial
+-- Main-session pages filter by segment on top of worker='manager'; this partial index covers active queries.
 CREATE INDEX IF NOT EXISTS idx_act_main_seg ON activity(exploration_id, main_seg, id)
-    WHERE worker='mainagent';
+    WHERE worker='manager';
 -- Task-list polls aggregate result usage and find the latest event repeatedly.
 CREATE INDEX IF NOT EXISTS idx_act_result_usage ON activity(exploration_id)
     INCLUDE (input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)

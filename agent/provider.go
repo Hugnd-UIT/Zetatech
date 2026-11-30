@@ -509,7 +509,7 @@ func clipBody(s string) string {
 
 	const limit = 4096
 	if len(s) > limit {
-		return s[:limit] + fmt.Sprintf("â€¦(truncated, %d bytes total)", len(s))
+		return s[:limit] + fmt.Sprintf("…(truncated, %d bytes total)", len(s))
 	}
 
 	return s
@@ -534,7 +534,7 @@ func TestConnection(ctx context.Context, cfg Config) (time.Duration, string, err
 
 	reply, err := agent.Run(ctx, agent.Options{
 		Provider:               probe,
-		SystemPrompt:           []string{"You are a connection test. Just output the two characters OK â€” no thinking, no explanation, nothing else."},
+		SystemPrompt:           []string{"You are a connection test. Just output the two characters OK — no thinking, no explanation, nothing else."},
 		Tools:                  []tool.CoreTool{},
 		PermissionMode:         permission.ModeBypass,
 		MaxTurns:               1,

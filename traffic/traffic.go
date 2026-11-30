@@ -1,4 +1,4 @@
-// Package traffic implements the request-recording subsystem (docs Ã‚Â§10): an embedded go-mitmproxy proxy whose addon....
+// Package traffic implements the request-recording subsystem (docs §10): an embedded go-mitmproxy proxy whose addon....
 package traffic
 
 import (
@@ -1380,7 +1380,7 @@ func assembleRaw(head string, body []byte, blob sql.NullString, total int) strin
 	b.WriteByte('\n')
 	b.Write(body)
 	if blob.Valid && blob.String != "" {
-		fmt.Fprintf(&b, "\nÃ¢â‚¬Â¦[truncated] @blob sha256:%s (len=%d)", blob.String, total)
+		fmt.Fprintf(&b, "\n…[truncated] @blob sha256:%s (len=%d)", blob.String, total)
 	}
 	return b.String()
 }
@@ -2388,7 +2388,7 @@ func (t *Traffic) Tools() []tool.CoreTool {
 
 	blob := tool.Build(tool.Spec{
 		Name:        "traffic_blob",
-		Description: "Read oversized request/response bodies in segments. Anything traffic_get shows as 'Ã¢â‚¬Â¦[truncated] @blob sha256:<hash>' lives here; pass that hash in to fetch the full content. Returns at most 8KB per call; use offset to keep reading further (the result reports the total length). Suited to browsing backup files, source-code leaks, large JSON exports, and other responses beyond the inline threshold.",
+		Description: "Read oversized request/response bodies in segments. Anything traffic_get shows as '…[truncated] @blob sha256:<hash>' lives here; pass that hash in to fetch the full content. Returns at most 8KB per call; use offset to keep reading further (the result reports the total length). Suited to browsing backup files, source-code leaks, large JSON exports, and other responses beyond the inline threshold.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -2427,12 +2427,12 @@ func (t *Traffic) Tools() []tool.CoreTool {
 
 	messages := tool.Build(tool.Spec{
 		Name:        "traffic_messages",
-		Description: "List the messages of one captured WebSocket or SSE (Server-Sent Events) record in order: direction (c2s clientÃ¢â€ â€™server, s2c serverÃ¢â€ â€™client), type (text/binary/event, or meta when the recorder dropped messages past its limits), size and a preview of at most 1KB (binary as hex). A payload stored as a blob carries its hash; read the rest with traffic_blob. Set direction to c2s or s2c to list only one side of the conversation (the meta row is kept). Returns 20 messages by default, at most 50; use offset to page.",
+		Description: "List the messages of one captured WebSocket or SSE (Server-Sent Events) record in order: direction (c2s client→server, s2c server→client), type (text/binary/event, or meta when the recorder dropped messages past its limits), size and a preview of at most 1KB (binary as hex). A payload stored as a blob carries its hash; read the rest with traffic_blob. Set direction to c2s or s2c to list only one side of the conversation (the meta row is kept). Returns 20 messages by default, at most 50; use offset to page.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"id":        map[string]any{"type": "string", "description": "the record id from traffic_search (a WebSocket status-101 or SSE record)"},
-				"direction": map[string]any{"type": "string", "enum": []any{"c2s", "s2c"}, "description": "only messages in this direction: c2s (clientÃ¢â€ â€™server) or s2c (serverÃ¢â€ â€™client); omit for both"},
+				"direction": map[string]any{"type": "string", "enum": []any{"c2s", "s2c"}, "description": "only messages in this direction: c2s (client→server) or s2c (server→client); omit for both"},
 				"offset":    map[string]any{"type": "integer", "description": "number of messages to skip within the (filtered) list, default 0"},
 				"limit":     map[string]any{"type": "integer", "description": "messages to return, default 20, max 50"},
 			},

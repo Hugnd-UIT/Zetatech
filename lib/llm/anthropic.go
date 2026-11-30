@@ -86,11 +86,11 @@ func buildAnthropicSystem(req CompletionRequest) []anthropicSystemBlock {
 	}
 	b := req.DynamicBoundary
 	if b <= 0 {
-		// No boundary set â†’ no cache breakpoint.
+		// No boundary set → no cache breakpoint.
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System)}}
 	}
 	if b >= len(req.System) {
-		// Boundary at/after the end â†’ the whole system prompt is static; cache it all in one block (an all-static prompt shou....
+		// Boundary at/after the end → the whole system prompt is static; cache it all in one block (an all-static prompt shou....
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System), CacheControl: map[string]any{"type": "ephemeral"}}}
 	}
 	return []anthropicSystemBlock{
@@ -256,7 +256,7 @@ func parseAnthropicFrame(data string) (StreamEvent, bool, error) {
 	switch f.Type {
 	case "message_start":
 		if f.Message.Usage != nil {
-			// Anthropic reports the full input side (input + cache read/creation) in BOTH message_start and message_delta â€” the t....
+			// Anthropic reports the full input side (input + cache read/creation) in BOTH message_start and message_delta — the t....
 			u := f.Message.Usage.norm()
 			u.OutputTokens = 0
 			return StreamEvent{Type: SEMessageStart, Usage: u}, true, nil
@@ -347,7 +347,7 @@ func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 			}
 		}
 		if len(content) == 0 {
-			continue // empty content array is rejected by Anthropic â€” drop it
+			continue // empty content array is rejected by Anthropic — drop it
 		}
 		content = stripThoughtSignatures(content)
 		if len(content) == len(m.Content) && sameBacking(content, m.Content) {

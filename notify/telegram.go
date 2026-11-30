@@ -124,7 +124,7 @@ func telegramHTML(m Message) (string, int) {
 	}
 	it := m.Items[0]
 	if it.IsStatusChange() {
-		b.WriteString(fmt.Sprintf("\n<b>Status change</b>: %s â†’ %s",
+		b.WriteString(fmt.Sprintf("\n<b>Status change</b>: %s → %s",
 			telegramEscape(StatusLabel(it.FromStatus)), telegramEscape(StatusLabel(it.ToStatus))))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -148,19 +148,19 @@ const telegramReservedRunes = 160
 // telegramBatchLine renders one entry of a digest (unescaped; the caller escapes it uniformly).
 func telegramBatchLine(it Item, idx int, lim Limits) string {
 	if a := assetLine(it.Assets, lim.AssetsShown); a != "" {
-		return fmt.Sprintf("%d. %s Â· %s â€” %s", idx, SeverityLabel(it.Severity), it.Title(), a)
+		return fmt.Sprintf("%d. %s · %s — %s", idx, SeverityLabel(it.Severity), it.Title(), a)
 	}
-	return fmt.Sprintf("%d. %s Â· %s", idx, SeverityLabel(it.Severity), it.Title())
+	return fmt.Sprintf("%d. %s · %s", idx, SeverityLabel(it.Severity), it.Title())
 }
 
 // telegramBatchTitle renders the title line of a digest message.
 func telegramBatchTitle(m Message, items []Item, total int) string {
-	title := fmt.Sprintf("Vulnerability digest Â· %d total", total)
+	title := fmt.Sprintf("Vulnerability digest · %d total", total)
 	if extra := total - len(items); extra > 0 {
 		title += fmt.Sprintf(" (showing the first %d, %d more in the next message)", len(items), extra)
 	}
 	if m.WindowMinutes > 0 {
-		title = fmt.Sprintf("Last %d min Â· %s", m.WindowMinutes, title)
+		title = fmt.Sprintf("Last %d min · %s", m.WindowMinutes, title)
 	}
 	return title
 }

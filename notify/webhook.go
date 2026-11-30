@@ -199,7 +199,7 @@ func newWebhookTemplateData(m Message) webhookTemplateData {
 			ToStatus:      it.ToStatus,
 		}
 		if it.IsStatusChange() {
-			wi.StatusLabel = StatusLabel(it.FromStatus) + " â†’ " + StatusLabel(it.ToStatus)
+			wi.StatusLabel = StatusLabel(it.FromStatus) + " → " + StatusLabel(it.ToStatus)
 		}
 		d.Items = append(d.Items, wi)
 	}

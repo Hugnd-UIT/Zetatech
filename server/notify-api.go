@@ -207,7 +207,7 @@ func (s *Server) notifyCreateChannel(w http.ResponseWriter, r *http.Request) {
 		ch.Mode = *req.Mode
 	}
 	if req.RatePerMin != nil {
-		// Use the explicitly given value as-is â€” including 0, which means "no rate limit" and is a valid configuration.
+		// Use the explicitly given value as-is — including 0, which means "no rate limit" and is a valid configuration.
 		if *req.RatePerMin < 0 {
 			writeErr(w, 400, "rate limit must not be negative")
 			return
@@ -409,7 +409,7 @@ func (s *Server) notifyTestChannel(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	// The test message is a single entry, so the delivered count is not needed here (for a single message the channel lengt....
 	if _, err := channel.Send(r.Context(), cfg, msg); err != nil {
-		// Return the channel's raw error to the user as-is â€” it is their only clue when debugging the configuration.
+		// Return the channel's raw error to the user as-is — it is their only clue when debugging the configuration.
 		writeErr(w, 502, err.Error())
 		return
 	}
@@ -424,7 +424,7 @@ func notifyTestMessage(baseURL string) notify.Message {
 	return notify.Message{
 		Items: []notify.Item{{
 			FindingID: 0,
-			Name:      "Test message Â· channel configuration OK",
+			Name:      "Test message · channel configuration OK",
 			VulnClass: "Connectivity test",
 			Severity:  "low",
 			Summary:   "This is a test message for an ZETATECH notification channel; receiving it means the channel is configured correctly.",

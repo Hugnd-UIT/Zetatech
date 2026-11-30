@@ -179,9 +179,9 @@ func feishuButton(label, url string) map[string]any {
 
 // feishuItemLines renders the lark_md body of a single vulnerability.
 func feishuItemLines(it Item, lim Limits) string {
-	out := fmt.Sprintf("**%s Â· %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	out := fmt.Sprintf("**%s · %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if it.IsStatusChange() {
-		out += fmt.Sprintf("\n**Status change**: %s â†’ %s",
+		out += fmt.Sprintf("\n**Status change**: %s → %s",
 			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -200,9 +200,9 @@ func feishuItemLines(it Item, lim Limits) string {
 
 // feishuBatchLine renders one entry of a digest card.
 func feishuBatchLine(it Item, index int, lim Limits) string {
-	line := fmt.Sprintf("**%d. %s Â· %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	line := fmt.Sprintf("**%d. %s · %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if a := assetLine(it.Assets, lim.AssetsShown); a != "" {
-		line += " â€” " + markdownText(a, 0)
+		line += " — " + markdownText(a, 0)
 	}
 	return line
 }

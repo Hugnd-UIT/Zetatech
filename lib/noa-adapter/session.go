@@ -30,7 +30,7 @@ type Options struct {
 }
 
 // ErrNoArchiveDir is returned when ArchiveBaseDir is empty.
-var ErrNoArchiveDir = errors.New("noaadapter: ArchiveBaseDir is required â€” compression must not run without a durable place for the originals")
+var ErrNoArchiveDir = errors.New("noaadapter: ArchiveBaseDir is required — compression must not run without a durable place for the originals")
 
 // Session is the state the compactor and the Compress tool share.
 type Session struct {
@@ -103,7 +103,7 @@ func newSession(o Options) (*Session, error) {
 	st, err := s.store.Load(o.SessionID, root)
 	if err != nil {
 		// A damaged state file is recoverable: blocks can be replayed from the transcript.
-		s.warn("state: " + err.Error() + " â€” starting from an empty state")
+		s.warn("state: " + err.Error() + " — starting from an empty state")
 		st = noa.CreateInitialState(o.SessionID, root)
 	}
 	if len(st.Blocks) == 0 && len(o.ParentSessionIDs) > 0 {
@@ -190,7 +190,7 @@ func (s *Session) View(msgs []llm.Message) []llm.Message {
 			out = Reassemble(view, msgs, sc, opts)
 		}
 	}
-	// lastView is what the model's refs will be resolved against, so it must be the array the model actually sees â€” nudge....
+	// lastView is what the model's refs will be resolved against, so it must be the array the model actually sees — nudge....
 	s.lastView = view
 
 	s.lastSentTokens = estimateMessages(out)

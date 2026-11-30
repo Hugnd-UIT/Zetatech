@@ -187,7 +187,7 @@ func customToolSchema(keyDesc string) map[string]any {
 		"key":         strParam(keyDesc),
 		"description": strParam("description shown to the model"),
 		"kind":        strParam("shell | command | script (Python only) | http. shell = a bash environment declaration (merely tells the model this tool can be called directly in bash, no exec/schema needed); the other three require exec"),
-		"exec":        map[string]any{"type": "object", "description": "execution spec (not needed for the shell kind): commandÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢{command}; scriptÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢{code}; httpÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢{method,url,headers,body,proxy,use_recording_proxy}"},
+		"exec":        map[string]any{"type": "object", "description": "execution spec (not needed for the shell kind): command→{command}; script→{code}; http→{method,url,headers,body,proxy,use_recording_proxy}"},
 		"schema":      map[string]any{"type": "object", "description": "parameter JSON-Schema (optional for shell/command/script; required for http and must contain properties)"},
 		"agents":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "agent keys to bind (optional)"},
 		"deferred":    map[string]any{"type": "boolean", "description": "whether to defer (no effect for the shell kind; enable only for rarely used command/script/http tools)"},

@@ -260,7 +260,7 @@ func (u orUsage) norm() Usage {
 	}
 }
 
-// parseResponsesResponse decodes a non-streaming /v1/responses body into the neutral Message: output message text â†’ t....
+// parseResponsesResponse decodes a non-streaming /v1/responses body into the neutral Message: output message text → t....
 func parseResponsesResponse(raw []byte) (Message, string, Usage, error) {
 	var r struct {
 		Output []struct {

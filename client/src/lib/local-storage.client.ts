@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 export function setLocalStorageValue(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);

@@ -21,11 +21,11 @@ const (
 	// Allow multipart headers and boundaries in addition to the file data.
 	chatUploadMultipartOverhead = 1 << 20 // 1 MiB
 	chatUploadLimitMessage      = "files exceed the 512 MiB upload limit"
-	// maxUploadNameTries bounds the name-1, name-2, â€¦ search.
+	// maxUploadNameTries bounds the name-1, name-2, … search.
 	maxUploadNameTries = 10000
 )
 
-// safeChatID guards the {id} path segment against traversal â€” task ids are numeric, session ids are alnum/_/- ; anyth....
+// safeChatID guards the {id} path segment against traversal — task ids are numeric, session ids are alnum/_/- ; anyth....
 var safeChatID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // chatAttachment is one uploaded file as the frontend + agent see it.
@@ -125,7 +125,7 @@ func (s *Server) chatUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"attachments": out})
 }
 
-// uniqueUploadPath returns dir/name, or dir/name-1, dir/name-2â€¦ when it already exists, so re-uploading the same file....
+// uniqueUploadPath returns dir/name, or dir/name-1, dir/name-2… when it already exists, so re-uploading the same file....
 func uniqueUploadPath(dir, name string) (string, error) {
 	if dest, ok, err := uploadPathFree(filepath.Join(dir, name)); err != nil || ok {
 		return dest, err

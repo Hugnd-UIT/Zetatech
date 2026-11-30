@@ -74,7 +74,7 @@ type oaStreamOpts struct {
 	IncludeUsage bool `json:"include_usage"`
 }
 
-// toOpenAIMessages flattens the unified model into OpenAI's role-based format: assistant tool_use â†’ tool_calls; user-....
+// toOpenAIMessages flattens the unified model into OpenAI's role-based format: assistant tool_use → tool_calls; user-....
 func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 	out := make([]oaMessage, 0, len(msgs)+1)
 	if system != "" {
@@ -113,7 +113,7 @@ func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 			}
 			// OpenAI requires every assistant message to carry content or tool_calls; Content's omitempty would otherwise serialize....
 			if om.Content == "" && len(om.ToolCalls) == 0 {
-				om.Content = "â€¦"
+				om.Content = "…"
 			}
 			out = append(out, om)
 		case RoleUser:
@@ -165,7 +165,7 @@ func sanitizeOpenAIMessages(msgs []oaMessage, thinking bool) []oaMessage {
 		}
 		// An assistant message must carry content or tool_calls; a turn emptied by the drop above would serialize to a bare {"r....
 		if msgs[i].Content == "" && len(msgs[i].ToolCalls) == 0 {
-			msgs[i].Content = "â€¦"
+			msgs[i].Content = "…"
 		}
 	}
 	// Pass 2: drop role:tool messages whose call no longer survives.
@@ -452,7 +452,7 @@ func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "â€¦"
+	return s[:max] + "…"
 }
 
 // pickReasoning returns the thinking text a Chat Completions payload carries, taking the first non-empty field in prior....
@@ -515,7 +515,7 @@ func parseOpenAIFrame(data string, started map[int]bool) (evs []StreamEvent, sto
 		if tc.Function.Arguments != "" {
 			evs = append(evs, StreamEvent{Type: SEToolInputJSON, Text: tc.Function.Arguments})
 		}
-		// Gemini attaches thought_signature to the delta that completes this tool call, after its arguments â€” mirrors how SET....
+		// Gemini attaches thought_signature to the delta that completes this tool call, after its arguments — mirrors how SET....
 		if sig := thoughtSignature(tc); sig != "" {
 			evs = append(evs, StreamEvent{Type: SEToolUseSignature, Text: sig, ToolIndex: tc.Index})
 		}

@@ -104,17 +104,10 @@ func noteLLMCallFailure(taskID string, profileID int64) bool {
 	k := llmFailKey(taskID, profileID)
 	llmFailStreaks.m[k]++
 	if llmFailStreaks.m[k] >= llmFailStreakThreshold {
-		delete(llmFailStreaks.m, k) // armed and consumed â€” next failure starts a fresh streak
+		delete(llmFailStreaks.m, k) // armed and consumed — next failure starts a fresh streak
 		return true
 	}
 	return false
-}
-
-// resetLLMFailStreaksForTest clears every streak; test isolation only (the escalation counter is package-global in-memo....
-func resetLLMFailStreaksForTest() {
-	llmFailStreaks.Lock()
-	llmFailStreaks.m = map[string]int{}
-	llmFailStreaks.Unlock()
 }
 
 func resetLLMFailStreak(taskID string, profileID int64) {
@@ -130,7 +123,7 @@ type taskLLMSelection struct {
 	healthProfileID int64
 	revision        int64
 	provider        llm.Provider
-	// retry holds the retry parameters resolved for the profile selected this time (profile override â†’ global policy â†’....
+	// retry holds the retry parameters resolved for the profile selected this time (profile override → global policy →....
 	retry agent.RetryConfig
 }
 
@@ -168,7 +161,7 @@ func healthIDFor(prov llm.Provider, profileID int64) int64 {
 	return profileID
 }
 
-// currentFor resolves the provider this role runs on, by precedence: Agent binding â†’ task LLM profile chain â†’ globa....
+// currentFor resolves the provider this role runs on, by precedence: Agent binding → task LLM profile chain → globa....
 func (r *taskLLMRuntime) currentFor(ctx context.Context) (taskLLMSelection, error) {
 	taskNum, err := parseTaskID(r.taskID)
 	if err != nil {
@@ -219,7 +212,7 @@ func (r *taskLLMRuntime) currentFor(ctx context.Context) (taskLLMSelection, erro
 	return sel, nil
 }
 
-// activeCfg resolves the task's currently-active LLM config, mirroring current()'s source precedence (agent binding â†’....
+// activeCfg resolves the task's currently-active LLM config, mirroring current()'s source precedence (agent binding →....
 func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 	taskNum, err := parseTaskID(r.taskID)
 	if err != nil {
@@ -317,7 +310,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 			usage   llm.Usage
 			callErr error
 		)
-		// Same-provider safe-window retry: a non-streaming call either succeeds or fails as a whole â€” no partially delivered....
+		// Same-provider safe-window retry: a non-streaming call either succeeds or fails as a whole — no partially delivered....
 		retries, backoffOf := sameProviderRetryPolicy(selection.retry)
 		for attempt := 0; ; attempt++ {
 			msg, sr, usage, callErr = selection.provider.Complete(ctx, req)
@@ -331,7 +324,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 				log.Printf("[task-llm] task %s non-streaming call failed, retrying on the same provider after %v (%d/%d): %v",
 					taskID, backoff, attempt+1, retries, callErr)
 				if sleepCtx(ctx, backoff) {
-					return llm.Message{}, "", total, ctx.Err() // cancelled during backoff â†’ stop
+					return llm.Message{}, "", total, ctx.Err() // cancelled during backoff → stop
 				}
 				continue
 			}
@@ -456,7 +449,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 					log.Printf("[task-llm] task %s pre-commit stream failure, retrying on the same provider after %v (%d/%d): %v",
 						taskID, backoff, attempt+1, retries, streamErr)
 					if sleepCtx(ctx, backoff) {
-						yield(llm.StreamEvent{}, ctx.Err()) // cancelled during backoff â†’ stop
+						yield(llm.StreamEvent{}, ctx.Err()) // cancelled during backoff → stop
 						return
 					}
 					continue
@@ -488,7 +481,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 						yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, chainExhausted: transition.ChainExhausted, cause: streamErr})
 						return
 					}
-					continue // nothing delivered â€” safe to replay on the next profile
+					continue // nothing delivered — safe to replay on the next profile
 				}
 			}
 			// profileID=0 means the explicit chain was cleared while this stable task bundle was still in use.
@@ -546,7 +539,7 @@ func streamEventCommitsOutput(event llm.StreamEvent) bool {
 // The [default] retry count against the same provider within the pre-commit safe window.
 const sameProviderStreamRetries = 2
 
-// sameProviderRetryBackoff is the [default] backoff before retry attempt #attempt (0.5s, 1sâ€¦, capped at 4s) â€” same....
+// sameProviderRetryBackoff is the [default] backoff before retry attempt #attempt (0.5s, 1s…, capped at 4s) — same....
 var sameProviderRetryBackoff = func(attempt int) time.Duration {
 	return min(500*time.Millisecond*(1<<attempt), 4*time.Second)
 }
@@ -621,7 +614,7 @@ func (r *taskLLMRuntime) CompactionWindow() int {
 	return minimum
 }
 
-// agentBindingProvider resolves the profile a role is explicitly bound to (agents.llm_profile_id) â€” the highest-prece....
+// agentBindingProvider resolves the profile a role is explicitly bound to (agents.llm_profile_id) — the highest-prece....
 func (s *Server) agentBindingProvider(agentKey string) (llm.Provider, agent.Config, int64, bool) {
 	id := s.effectiveProfileForAgent(agentKey, nil)
 	if id == nil {
@@ -634,7 +627,7 @@ func (s *Server) agentBindingProvider(agentKey string) (llm.Provider, agent.Conf
 	return s.poolForBinding(*id, prov, cfg), cfg, *id, true
 }
 
-// globalProvider returns the process-wide provider (persisted active profile or environment config) â€” the last resort....
+// globalProvider returns the process-wide provider (persisted active profile or environment config) — the last resort....
 func (s *Server) globalProvider() (llm.Provider, agent.Config, bool) {
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
@@ -724,7 +717,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	pl.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	pl.SetWebSearch(s.webSearchFor("planner"))
 	pl.SetConstraintInject(s.constraintInjectPlanner) // operation-constraint injection into the planner (configurable, on by default)
-	// cold-digest Â§7: background compaction of cold nodes.
+	// cold-digest §7: background compaction of cold nodes.
 	pl.SetCompactor(agent.NewCompactor(plannerRuntime, "task-router"))
 	// RSI shadow mode: select evidence-backed lessons for this task.
 	s.wireTaskLessons(t, wk, pl)

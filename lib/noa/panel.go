@@ -34,7 +34,7 @@ func FormatPanel(in PanelInput) string {
 	r := in.Result
 
 	if len(r.BlocksCreated) == 0 {
-		b.WriteString("â–£ noa | 0 blocks created")
+		b.WriteString("▣ noa | 0 blocks created")
 		if len(r.Errors) > 0 {
 			b.WriteString("\n")
 			for _, e := range r.Errors {
@@ -48,7 +48,7 @@ func FormatPanel(in PanelInput) string {
 	}
 
 	reclaimed := in.BeforeTokens - in.AfterTokens
-	fmt.Fprintf(&b, "â–£ noa | %s â†’ %s tokens (~%s reclaimed)\n",
+	fmt.Fprintf(&b, "▣ noa | %s → %s tokens (~%s reclaimed)\n",
 		FormatTokens(in.BeforeTokens), FormatTokens(in.AfterTokens), FormatTokens(max(reclaimed, 0)))
 
 	covered := map[string]bool{}
@@ -60,10 +60,10 @@ func FormatPanel(in PanelInput) string {
 	for _, blk := range r.BlocksCreated {
 		star := ""
 		if spanHasUncovered(blk, r.State, covered) {
-			// The span contains refs this block did not take â€” usually the protected zone or a higher-tier block.
+			// The span contains refs this block did not take — usually the protected zone or a higher-tier block.
 			star = "*"
 		}
-		fmt.Fprintf(&b, "  %s(T%d)=%sâ€“%s%s â†’ %s\n",
+		fmt.Fprintf(&b, "  %s(T%d)=%s–%s%s → %s\n",
 			blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef, star, blk.ArchivePath)
 	}
 

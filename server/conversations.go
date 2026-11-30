@@ -329,7 +329,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// History page (reverse pagination): no ?since Ã¢â€ â€™ the latest page; ?before=N Ã¢â€ â€™ the page of older steps ending before....
+	// History page (reverse pagination): no ?since → the latest page; ?before=N → the page of older steps ending before....
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 	items, hasMore, err := pg.ConvActivityPage(c.ID, before, convMessageLimit(q.Get("limit"), 200, 200))
 	if err != nil {
@@ -455,7 +455,7 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, 202, map[string]any{"status": "accepted"})
 }
 
-// runConversation runs ONE agent turn on a conversation in a background goroutine (each conversation is independent Ã¢â€ â€™....
+// runConversation runs ONE agent turn on a conversation in a background goroutine (each conversation is independent →....
 func (s *Server) runConversation(c *db.Conversation, msg, busyKey string, userMessage ...string) {
 	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
 	// Only the human-message handler supplies this field, before adding the attachment manifest.
@@ -525,7 +525,7 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 	if ctx.Err() != nil {
 		return
 	}
-	// precedence: the conversation agent's own binding Ã¢â€ â€™ this conversation's pin Ã¢â€ â€™ global.
+	// precedence: the conversation agent's own binding → this conversation's pin → global.
 	ca := s.resolveChatAgent(c)
 	if ca == nil {
 		finishReason = s.chatUnavailableReason()
@@ -643,7 +643,7 @@ func (s *Server) runAndPump(agentKey string, item triggeredRun) {
 	s.queueMu.Unlock()
 }
 
-// nextTriggerRun pops the next run from the agent's queue per the merge mode: parallel / none Ã¢â€ â€™ one head item, no mer....
+// nextTriggerRun pops the next run from the agent's queue per the merge mode: parallel / none → one head item, no mer....
 func (s *Server) nextTriggerRun(agentKey string, cfg triggerBehavior) triggeredRun {
 	q := s.triggerQ[agentKey]
 	if cfg.runMode == "parallel" || cfg.mergeMode == "none" {
@@ -702,14 +702,14 @@ func mergeTriggeredRuns(items []triggeredRun) triggeredRun {
 	var b strings.Builder
 	fmt.Fprintf(&b, "[This conversation merges task #%d's %d trigger events; handle them together]\n", first.taskID, len(items))
 	if h := taskContextHeader(first.taskID, first.taskDesc, first.taskGoal); h != "" {
-		fmt.Fprintf(&b, "%s\n", h) // same task Ã¢â€ â€™ task context appears once
+		fmt.Fprintf(&b, "%s\n", h) // same task → task context appears once
 	}
 	for i, it := range items {
 		fmt.Fprintf(&b, "\nÃ¢â€â‚¬Ã¢â€â‚¬ trigger %d Ã¢â€â‚¬Ã¢â€â‚¬\n%s\n", i+1, it.message)
 	}
 	return triggeredRun{
 		agentKey:   first.agentKey,
-		title:      fmt.Sprintf("Merged triggers Ã‚Â· task#%d Ã‚Â· %d items", first.taskID, len(items)),
+		title:      fmt.Sprintf("Merged triggers Ã‚· task#%d Ã‚· %d items", first.taskID, len(items)),
 		message:    b.String(),
 		taskID:     first.taskID,
 		mergeable:  true,
@@ -748,7 +748,7 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 	for _, tid := range order {
 		g := groups[tid]
 		if h := taskContextHeader(tid, g[0].taskDesc, g[0].taskGoal); h != "" {
-			fmt.Fprintf(&b, "\n%s\n", h) // same task Ã¢â€ â€™ context appears once, even if interleaved
+			fmt.Fprintf(&b, "\n%s\n", h) // same task → context appears once, even if interleaved
 		}
 		for _, it := range g {
 			seq++
@@ -757,7 +757,7 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 	}
 	return triggeredRun{
 		agentKey:   first.agentKey,
-		title:      fmt.Sprintf("Merged triggers Ã‚Â· all Ã‚Â· %d items", len(items)),
+		title:      fmt.Sprintf("Merged triggers Ã‚· all Ã‚· %d items", len(items)),
 		message:    b.String(),
 		taskID:     first.taskID,
 		mergeable:  true,
@@ -797,7 +797,7 @@ func firstLine(s string, max int) string {
 		s = s[:i]
 	}
 	if len([]rune(s)) > max {
-		s = string([]rune(s)[:max]) + "Ã¢â‚¬Â¦"
+		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
 }

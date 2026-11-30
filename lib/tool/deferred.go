@@ -76,7 +76,7 @@ func RenderDeferredToolsBlock(names []string) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("</available-deferred-tools>\n")
-	b.WriteString("IMPORTANT: The tools listed above are deferred â€” they are NOT in your tool list. ")
+	b.WriteString("IMPORTANT: The tools listed above are deferred — they are NOT in your tool list. ")
 	b.WriteString("To use one you MUST first discover it via " + SearchExtraToolsName +
 		" (returns its schema), then invoke it via " + ExecuteExtraToolName + ".\n")
 	b.WriteString("Tool priority: use core tools for core tasks (e.g. bash/curl for HTTP); " +
@@ -165,7 +165,7 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 					if !ok {
 						continue
 					}
-					// normalise __ â†’ space so "scopesentry list_projects" finds "mcp__scopesentry__list_projects".
+					// normalise __ → space so "scopesentry list_projects" finds "mcp__scopesentry__list_projects".
 					haystack := strings.ReplaceAll(
 						strings.ToLower(t.Name()+" "+t.Description()), "__", " ")
 					allMatch := true
@@ -235,7 +235,7 @@ func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
 			}
 			if unlock != nil && !unlock.Has(args.ToolName) {
 				return Errorf("Error: tool " + args.ToolName +
-					" is not unlocked in this session â€” load the skill that provides it first."), nil
+					" is not unlocked in this session — load the skill that provides it first."), nil
 			}
 			params := args.Params
 			if len(params) == 0 {

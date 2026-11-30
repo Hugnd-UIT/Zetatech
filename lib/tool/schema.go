@@ -40,7 +40,7 @@ func validateValue(schema map[string]any, v any, path string) error {
 		for key, val := range m {
 			ps, ok := props[key].(map[string]any)
 			if !ok {
-				continue // unknown property â€” tolerate
+				continue // unknown property — tolerate
 			}
 			if err := validateValue(ps, val, join(path, key)); err != nil {
 				return err

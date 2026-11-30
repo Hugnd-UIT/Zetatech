@@ -85,7 +85,7 @@ func (c dingTalkChannel) Send(ctx context.Context, cfg map[string]any, m Message
 		return 0, fmt.Errorf("failed to parse DingTalk response: %w (%s)", err, snippet(raw))
 	}
 	if res.ErrCode != 0 {
-		// 301000 is signature verification failure, 310000 is keyword mismatch â€” both are configuration errors that retries c....
+		// 301000 is signature verification failure, 310000 is keyword mismatch — both are configuration errors that retries c....
 		return 0, Permanent(fmt.Errorf("DingTalk returned error %d: %s", res.ErrCode, res.ErrMsg))
 	}
 	return kept, nil

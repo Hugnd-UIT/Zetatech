@@ -23,7 +23,7 @@ import (
 // Stream recording (WebSocket and Server-Sent Events).
 
 const (
-	// wsText and wsBinary are the WebSocket data opcodes (RFC 6455 Ã‚Â§5.2), the values go-mitmproxy reports in WebSocketMe....
+	// wsText and wsBinary are the WebSocket data opcodes (RFC 6455 §5.2), the values go-mitmproxy reports in WebSocketMe....
 	wsText   = 1
 	wsBinary = 2
 	// streamPreview caps one message's payload in a StreamMessages row; a longer payload lives in the blob store and the ro....
@@ -247,7 +247,7 @@ func sseEventsSince(sse *proxy.SSEData, st *streamState) []streamRow {
 	return rows
 }
 
-// streamDisplayURL is the URL shown for a WebSocket exchange: httpÃ¢â€ â€™ws and httpsÃ¢â€ â€™wss.
+// streamDisplayURL is the URL shown for a WebSocket exchange: http→ws and https→wss.
 func streamDisplayURL(reqMethod string, reqURL *url.URL, kind string) (method, display, tmpl string) {
 	u := *reqURL
 	method = reqMethod
@@ -611,7 +611,7 @@ func streamToolPreview(m StreamMessage) string {
 		p = truncateUTF8([]byte(p), toolStreamPreview)
 	}
 	if !utf8.ValidString(p) {
-		p = strings.ToValidUTF8(p, "Ã¯Â¿Â½")
+		p = strings.ToValidUTF8(p, "�")
 	}
 	return p
 }

@@ -69,7 +69,7 @@ func runCompress(sess *Session, input json.RawMessage, tc *tool.ToolContext) (to
 		panel += "\n  note: the arguments were malformed and were repaired before parsing; " +
 			"check the call shape if this recurs."
 	}
-	// A panel is not an error even when it reports nothing created â€” the call was well-formed.
+	// A panel is not an error even when it reports nothing created — the call was well-formed.
 	return textResult(panel), nil
 }
 

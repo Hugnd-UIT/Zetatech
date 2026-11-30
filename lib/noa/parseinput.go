@@ -105,7 +105,7 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 
 	res.Ranges = entriesToRanges(entries, res.TopLevelTopic, res.SummaryMaxChars, d)
 	if len(res.Ranges) == 0 && d.InvalidItems > 0 {
-		// Entries were present but none were usable â€” a malformed call.
+		// Entries were present but none were usable — a malformed call.
 		d.Kind = ParseNoValidRanges
 		return res
 	}
@@ -115,7 +115,7 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 	return res
 }
 
-// decodeContent unwraps the content field, which arrives as an array, or â€” from providers without strict tool support....
+// decodeContent unwraps the content field, which arrives as an array, or — from providers without strict tool support....
 func decodeContent(rawContent any, d *CompressParseDiagnostics) ([]map[string]any, CompressParseKind) {
 	switch v := rawContent.(type) {
 	case []any:

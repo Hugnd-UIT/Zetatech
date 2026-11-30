@@ -82,11 +82,11 @@ func qualityBullets(q Quality, alwaysProof bool) string {
 	var b strings.Builder
 	// A failed lookup is not an absence: say the fields could not be read, and say nothing else.
 	if q.Unavailable {
-		b.WriteString("- **Verification**: unknown (quality lookup failed â€” proof strength unavailable)\n\n")
+		b.WriteString("- **Verification**: unknown (quality lookup failed — proof strength unavailable)\n\n")
 		return b.String()
 	}
 	if q.Missing {
-		b.WriteString("- **Verification**: not assessed (no finding record â€” quality fields unavailable)\n\n")
+		b.WriteString("- **Verification**: not assessed (no finding record — quality fields unavailable)\n\n")
 		return b.String()
 	}
 	if q.RecordID > 0 {
@@ -109,7 +109,7 @@ func qualityBullets(q Quality, alwaysProof bool) string {
 	return b.String()
 }
 
-// qualityNarrative renders the two prose attestations, each only when it was actually written â€” an absent one produce....
+// qualityNarrative renders the two prose attestations, each only when it was actually written — an absent one produce....
 func qualityNarrative(q Quality) string {
 	if q.Missing || q.Unavailable {
 		return ""
@@ -156,7 +156,7 @@ func detailedReportLimit(body, heading string, limit int) string {
 			cut = cut[:len(cut)-1] // never split a rune
 		}
 		cut = strings.TrimSpace(cut)
-		// Rune safety is not enough: a cut inside an open ``` fence would swallow the truncation note â€” and every section aft....
+		// Rune safety is not enough: a cut inside an open ``` fence would swallow the truncation note — and every section aft....
 		if unbalancedFence(cut) {
 			cut += "\n```"
 		}

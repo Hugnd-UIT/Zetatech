@@ -36,5 +36,5 @@ const CompressToolName = "Compress"
 // AlwaysProtectedTools can never be compressed, regardless of configuration.
 var AlwaysProtectedTools = []string{CompressToolName}
 
-// NeverPreserveRecentTools do not occupy a slot in the "most recent N messages" protected zone â€” they are bulky and i....
+// NeverPreserveRecentTools do not occupy a slot in the "most recent N messages" protected zone — they are bulky and i....
 var NeverPreserveRecentTools = []string{"Read", "Grep", "Glob", "Bash", "LS"}

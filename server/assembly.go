@@ -35,7 +35,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]tool.CoreT
 		// --- skills & MCP: Auto is a pure orchestration agent and never receives the Skill meta-tool or MCP execution tools (i....
 		var reg *skill.Registry
 		var closers []io.Closer
-		serverTools := map[string][]string{} // server name Ã¢â€ â€™ its tool names
+		serverTools := map[string][]string{} // server name → its tool names
 		var allNames, globalNames []string
 		globalSet := map[string]bool{}
 		if agentKey != "coordinator" {
@@ -116,7 +116,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]tool.CoreT
 					allNames = append(allNames, t.Name())
 					serverTools[m.Name] = append(serverTools[m.Name], t.Name())
 					if directVisible && !skillGated {
-						// directly visible and not gated Ã¢â€ â€™ available from session start
+						// directly visible and not gated → available from session start
 						globalNames = append(globalNames, t.Name())
 						globalSet[t.Name()] = true
 					}
@@ -168,7 +168,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]tool.CoreT
 				globalNames = append(globalNames, name) // advertised in the deferred block
 				globalSet[name] = true
 				if unlock != nil {
-					unlock.Add(name) // global deferred Ã¢â€ â€™ callable from the start
+					unlock.Add(name) // global deferred → callable from the start
 				}
 			}
 		}
@@ -266,12 +266,12 @@ func wireTools(pg *db.DB, domainReg map[string]tool.CoreTool) {
 		out := tools[:0:0]
 		for _, t := range tools {
 			row, known := byKey[t.Name()]
-			if !known { // MCP/skill/host tool: no row Ã¢â€ â€™ untouched
+			if !known { // MCP/skill/host tool: no row → untouched
 				out = append(out, t)
 				continue
 			}
 			if !row.Enabled || !contains(row.Agents, agentKey) {
-				continue // disabled globally or not bound to this agent Ã¢â€ â€™ drop
+				continue // disabled globally or not bound to this agent → drop
 			}
 			out = append(out, resolve(t, row))
 		}
@@ -333,7 +333,7 @@ func contains(ss []string, v string) bool {
 	return false
 }
 
-// buildDomainReg builds a nameÃ¢â€ â€™CoreTool registry from a server-level ToolSet (real AssetStore, nil ExplorationSt....
+// buildDomainReg builds a name→CoreTool registry from a server-level ToolSet (real AssetStore, nil ExplorationSt....
 func buildDomainReg(as *db.AssetStore) map[string]tool.CoreTool {
 	if as == nil {
 		return nil

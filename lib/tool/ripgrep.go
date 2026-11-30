@@ -43,7 +43,7 @@ func resolveRipgrep() string {
 
 func installRipgrepViaNpm() string {
 	if _, err := exec.LookPath("npm"); err != nil {
-		return "" // no npm â†’ Go fallback
+		return "" // no npm → Go fallback
 	}
 	cmd := exec.Command("npm", "install", "-g", "@vscode/ripgrep")
 	if err := cmd.Run(); err != nil {
@@ -115,7 +115,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		if _, known := rgFileTypes[strings.ToLower(r.typ)]; known {
 			args = append(args, "--type", r.typ)
 		} else {
-			args = append(args, "--glob", "*."+r.typ) // unknown type â†’ extension glob
+			args = append(args, "--glob", "*."+r.typ) // unknown type → extension glob
 		}
 	}
 	// Run inside root so printed paths are root-relative (matching the Go impl).
@@ -134,7 +134,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		if errors.As(err, &ee) && ee.ExitCode() == 1 {
 			return Text("No matches found"), true // rg exit 1 = no matches
 		}
-		return Result{}, false // real failure â†’ Go fallback
+		return Result{}, false // real failure → Go fallback
 	}
 	trimmed := strings.TrimRight(string(out), "\n")
 	if trimmed == "" {
@@ -151,7 +151,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		res += "\n"
 	}
 	if more > 0 {
-		res += fmt.Sprintf("... [%d more result(s) â€” page with offset=%d, or head_limit=0 for all] ...\n", more, r.offset+len(kept))
+		res += fmt.Sprintf("... [%d more result(s) — page with offset=%d, or head_limit=0 for all] ...\n", more, r.offset+len(kept))
 	}
 	return Text(Capture(tc, res)), true
 }

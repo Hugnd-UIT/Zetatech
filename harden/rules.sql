@@ -29,7 +29,7 @@ INSERT INTO intercept_rules(name, enabled, priority, match_target, match_type, p
 INSERT INTO agent_skill_visibility(agent_id, skill_name, enabled)
 SELECT a.id, 'third-party-code-review', true
 FROM agents a
-WHERE a.key IN ('mainagent', 'worker', 'auto', 'pentest', 'retester')
+WHERE a.key IN ('manager', 'worker', 'pentester', 'retester')
 ON CONFLICT (agent_id, skill_name) DO UPDATE SET enabled = true;
 
 COMMIT;

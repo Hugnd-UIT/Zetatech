@@ -37,7 +37,7 @@ type RawUDPCapture struct {
 	Payload       []byte
 }
 
-// parseSOCKS5UDPHeader parses an RFC 1928 Â§7 UDP request header.
+// parseSOCKS5UDPHeader parses an RFC 1928 §7 UDP request header.
 func parseSOCKS5UDPHeader(pkt []byte) (atyp byte, host string, port int, payload []byte, err error) {
 	if len(pkt) < 4 {
 		return 0, "", 0, nil, errSOCKS5UDPShortPacket
@@ -87,7 +87,7 @@ func parseSOCKS5UDPHeader(pkt []byte) (atyp byte, host string, port int, payload
 	return atyp, host, port, pkt[off:], nil
 }
 
-// buildSOCKS5UDPPacket wraps an IPv4 upstream reply datagram in an RFC 1928 Â§7 UDP header (RSV=0x0000, FRAG=0x00, ATYP....
+// buildSOCKS5UDPPacket wraps an IPv4 upstream reply datagram in an RFC 1928 §7 UDP header (RSV=0x0000, FRAG=0x00, ATYP....
 func buildSOCKS5UDPPacket(srcIP net.IP, srcPort int, payload []byte) ([]byte, error) {
 	ip4 := srcIP.To4()
 	if ip4 == nil || srcPort <= 0 || srcPort > 65535 {

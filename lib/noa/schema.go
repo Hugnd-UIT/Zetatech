@@ -2,7 +2,7 @@ package noa
 
 // CompressToolDescription is what the model reads next to the tool's schema.
 const CompressToolDescription = `Replace older conversation ranges with summaries you write. The originals are ` +
-	`archived to disk first. Do NOT call this on your own initiative â€” wait until the context manager asks you to, ` +
+	`archived to disk first. Do NOT call this on your own initiative — wait until the context manager asks you to, ` +
 	`and follow the rules it provides. A summary written without those rules permanently loses information.`
 
 // CompressToolSchema is the tool's JSON Schema.
@@ -41,7 +41,7 @@ func CompressToolSchema() map[string]any {
 			},
 			"summaryMaxChars": map[string]any{
 				"type":        "number",
-				"description": "Raise the per-summary limit above the 20000-char default. Use it when the content genuinely needs more detail â€” do not truncate critical information just to fit.",
+				"description": "Raise the per-summary limit above the 20000-char default. Use it when the content genuinely needs more detail — do not truncate critical information just to fit.",
 			},
 		},
 		"required": []any{"content"},

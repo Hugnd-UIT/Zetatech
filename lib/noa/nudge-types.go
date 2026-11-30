@@ -9,7 +9,7 @@ type RangeInfo struct {
 	// Tokens and Chars size the span; Chars drives the per-batch minimum.
 	Tokens int
 	Chars  int
-	// ToolPct and TextPct are rounded percentages of the span's composition â€” a tool-heavy span is usually the cheapest t....
+	// ToolPct and TextPct are rounded percentages of the span's composition — a tool-heavy span is usually the cheapest t....
 	ToolPct int
 	TextPct int
 	// UserMsgs counts user messages inside the span, surfaced so the model treats intent-bearing spans with more care.
@@ -60,7 +60,7 @@ type NudgeBreakdown struct {
 // NudgeDecision is the structured output of DecideNudge.
 type NudgeDecision struct {
 	ShouldInject bool
-	// Reason carries the decision diagnostics whether or not it injected â€” a suppressed nudge is often the thing being de....
+	// Reason carries the decision diagnostics whether or not it injected — a suppressed nudge is often the thing being de....
 	Reason string
 	// Tier is the tier being asked for; 0 when nothing is injected.
 	Tier         Tier

@@ -14,7 +14,7 @@ import (
 	"github.com/hinshun/vt10x"
 )
 
-// Interactive PTY shell sessions (docs/äº¤äº’å¼shellè®¾è®¡.md).
+// Interactive PTY shell sessions (docs/äº¤äº’å¼shell设计.md).
 
 // Tunables.
 const (
@@ -151,7 +151,7 @@ func nthByte(b []byte, ch byte, n int) int {
 	return -1
 }
 
-// screen renders the vt10x-emulated terminal grid (lazy-init: the emulator is only created â€” and the scrollback repla....
+// screen renders the vt10x-emulated terminal grid (lazy-init: the emulator is only created — and the scrollback repla....
 func (s *ptySession) screen() (grid string, rows, cols, curX, curY int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -356,11 +356,7 @@ func (m *Manager) dispatchWaiter(s *ptySession, quiet, grace, timeout time.Durat
 		from = 0
 	}
 	tail, _, _ := s.readSince(from, 0, 4096, true)
-	status := TaskCompleted
-	if !s.running() {
-		status = TaskCompleted
-	}
-	m.enqueueSessNote(s, KindBash, status, fmt.Sprintf("Interactive session %s (%s): %s. Continue with shell_read(session_id=%q), or end it with shell_close.\n%s",
+	m.enqueueSessNote(s, KindBash, TaskCompleted, fmt.Sprintf("Interactive session %s (%s): %s. Continue with shell_read(session_id=%q), or end it with shell_close.\n%s",
 		s.id, short(s.command), by, s.id, tail))
 }
 

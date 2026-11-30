@@ -142,7 +142,7 @@ func Reassemble(cores []noa.CoreMessage, originals []llm.Message, sc *Sidecar, o
 	for i < len(cores) {
 		c := cores[i]
 
-		// Synthetic messages (summaries, the nudge) have no original to rebuild from â€” they become standalone user messages.
+		// Synthetic messages (summaries, the nudge) have no original to rebuild from — they become standalone user messages.
 		if isSynthetic(c) {
 			out = append(out, llm.Message{
 				Role:    llm.RoleUser,
@@ -264,7 +264,7 @@ func roleToLLM(r noa.Role) llm.Role {
 	return llm.RoleUser
 }
 
-// dropEmpty removes messages with no content, and assistant messages with neither text nor a tool call â€” OpenAI-compa....
+// dropEmpty removes messages with no content, and assistant messages with neither text nor a tool call — OpenAI-compa....
 func dropEmpty(msgs []llm.Message) []llm.Message {
 	out := make([]llm.Message, 0, len(msgs))
 	for _, m := range msgs {

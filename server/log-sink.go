@@ -19,7 +19,7 @@ type LogLine struct {
 	DBID  int64  `json:"db_id,omitempty"` // server_logs.id; 0 for pre-persistence entries
 	TS    string `json:"ts"`
 	Level string `json:"level"` // info | warn | error
-	Tag   string `json:"tag"`   // the leading [tag] (pg / planner / activity / â€¦), if any
+	Tag   string `json:"tag"`   // the leading [tag] (pg / planner / activity / …), if any
 	Text  string `json:"text"`
 }
 
@@ -58,7 +58,7 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 		s.dbCh = ch
 		s.mu.Unlock()
 
-		// Restore last 100 rows from DB â†’ prepend to ring as history context.
+		// Restore last 100 rows from DB → prepend to ring as history context.
 		if logs, err := pg.RecentLogs(100); err == nil && len(logs) > 0 {
 			s.mu.Lock()
 			restored := make([]LogLine, 0, len(logs))
@@ -237,12 +237,12 @@ func splitTag(msg string) (tag, text string) {
 
 func levelOf(msg string) string {
 	low := strings.ToLower(msg)
-	for _, k := range []string{"fatal", "panic", "error", "err:", "failed", "dropped", "refused", "âœ•", "unreachable"} {
+	for _, k := range []string{"fatal", "panic", "error", "err:", "failed", "dropped", "refused", "✕", "unreachable"} {
 		if strings.Contains(low, k) {
 			return "error"
 		}
 	}
-	for _, k := range []string{"warn", "disabled", "disable", "skip", "stopped", "âš ", "retry"} {
+	for _, k := range []string{"warn", "disabled", "disable", "skip", "stopped", "⚠", "retry"} {
 		if strings.Contains(low, k) {
 			return "warn"
 		}

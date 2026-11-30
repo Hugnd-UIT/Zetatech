@@ -348,7 +348,7 @@ func (s *Server) handleSideQuestions(w http.ResponseWriter, r *http.Request, p q
 	}
 	in.Question = strings.TrimSpace(in.Question)
 	if in.Question == "" || len([]rune(in.Question)) > 4000 || !validWorkerMessageRequestID(in.ClientID) {
-		writeErr(w, 400, "question must be 1Ã¢â‚¬â€œ4000 characters with a valid request ID")
+		writeErr(w, 400, "question must be 1–4000 characters with a valid request ID")
 		return
 	}
 	s.side.commands.Lock()

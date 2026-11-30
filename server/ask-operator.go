@@ -70,7 +70,7 @@ func (s *Server) toolAskOperator() tool.CoreTool {
 				// The question releases the CAPTCHA block of this run's browser tools, and a run that was driving the shared browser po....
 				holder, _ := browserRunHolder(ri, "worker")
 				if s.browser.UsedRecentlyBy(holder) {
-					text += " Ã¢â‚¬â€ the page is open in the shared browser: Function Ã¢â€ â€™ Browser, Take over, then Hand back when done"
+					text += " Ã¢â‚¬â€ the page is open in the shared browser: Function → Browser, Take over, then Hand back when done"
 				}
 				s.browser.NoteAsk(holder)
 			}

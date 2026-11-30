@@ -26,7 +26,7 @@ func (s *Server) listGoals(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"goals": goalDTOs(goals)})
 }
 
-// addGoal manually adds one goal: persist it (under the task root's spawns edge) â†’ record a "goal added" trigger to w....
+// addGoal manually adds one goal: persist it (under the task root's spawns edge) → record a "goal added" trigger to w....
 func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -64,7 +64,7 @@ func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 	if of, _ := t.Store.OriginFactID(); of > 0 && id > 0 {
 		_ = t.Store.Link(of, db.RelSpawns, id) // goal descends from the task root (origin fact)
 	}
-	t.NotifyGoal([]string{text}) // record a "human added a goal: â€¦" trigger and wake the planner
+	t.NotifyGoal([]string{text}) // record a "human added a goal: …" trigger and wake the planner
 	s.reviveTask(t)              // pull a completed/paused task back to running
 	node, _ := t.Store.GetNode(id)
 	if node == nil {
@@ -74,7 +74,7 @@ func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, goalDTO(node))
 }
 
-// editGoal manually edits a goal's text (and vulnclass): update the store â†’ record a "user changed the goal from old....
+// editGoal manually edits a goal's text (and vulnclass): update the store → record a "user changed the goal from old....
 func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -129,7 +129,7 @@ func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, goalDTO(updated))
 }
 
-// deleteGoal manually deletes one goal (hard delete, cascades edges/anchors): delete from the store â†’ record a "user....
+// deleteGoal manually deletes one goal (hard delete, cascades edges/anchors): delete from the store → record a "user....
 func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -161,6 +161,6 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	t.NotifyGoalDeleted(text) // record a "human deleted the goal: â€¦" trigger and wake the planner (task not revived)
+	t.NotifyGoalDeleted(text) // record a "human deleted the goal: …" trigger and wake the planner (task not revived)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

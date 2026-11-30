@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Shared browser API (Function â†’ Browser in the web UI).
+// Shared browser API (Function → Browser in the web UI).
 
 func (s *Server) registerSharedBrowserRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/browser/status", s.browserStatus)

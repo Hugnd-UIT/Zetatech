@@ -61,7 +61,7 @@ func (s *Server) wireInterceptReviewer() {
 // closedJudgeMaxTokens bounds the closed-question reply: eight short answers with one evidence line of at most 200 char....
 const closedJudgeMaxTokens = 1536
 
-// judgeProvider resolves the judge profile (0 â†’ active/default) to a provider.
+// judgeProvider resolves the judge profile (0 → active/default) to a provider.
 func (s *Server) judgeProvider(profileID int64) (llm.Provider, int64, error) {
 	if profileID == 0 {
 		if p, err := s.m.pg.ActiveProfile(); err == nil && p != nil {

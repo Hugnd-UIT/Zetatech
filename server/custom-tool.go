@@ -348,7 +348,7 @@ func (s *Server) customTools() ([]tool.CoreTool, error) {
 	out := make([]tool.CoreTool, 0, len(rows))
 	for _, t := range rows {
 		if t.Kind == "shell" {
-			continue // shell hints are handled by ToolResolve Ã¢â€ â€™ Bash description
+			continue // shell hints are handled by ToolResolve → Bash description
 		}
 		out = append(out, s.buildCustomTool(t))
 	}
@@ -387,7 +387,7 @@ func (s *Server) buildCustomTool(t *db.Tool) tool.CoreTool {
 	})
 }
 
-// hasSchemaProps reports whether raw is a JSON-Schema object with Ã¢â€°Â¥1 property.
+// hasSchemaProps reports whether raw is a JSON-Schema object with ≥1 property.
 func hasSchemaProps(raw json.RawMessage) bool {
 	if len(raw) == 0 {
 		return false
@@ -418,7 +418,7 @@ func ensureSchema(raw json.RawMessage) map[string]any {
 	}
 }
 
-// ---------- command: render the command Ã¢â€ â€™ reuse the Bash low-level run ----------
+// ---------- command: render the command → reuse the Bash low-level run ----------
 
 func (s *Server) runCommandTool(ctx context.Context, key string, execRaw json.RawMessage, params map[string]any, tc *tool.ToolContext) (tool.Result, error) {
 	var spec commandExec

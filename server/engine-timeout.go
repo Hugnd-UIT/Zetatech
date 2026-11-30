@@ -12,7 +12,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// Task-level timeout coordinator (see docs/task-timeout-and-settle-design.md Â§4/Â§8.5).
+// Task-level timeout coordinator (see docs/task-timeout-and-settle-design.md §4/§8.5).
 
 const (
 	settleDrainGrace     = 90 * time.Second // upper bound for running workers to finish gracefully; beyond it, hard cancel
@@ -132,7 +132,7 @@ func (e *Engine) stampFirstRun(t *Task) {
 func (e *Engine) clockCtx(base context.Context, t *Task, final bool) context.Context {
 	dl := e.taskDeadline(t)
 	if dl <= 0 && !final {
-		return base // no timeout â†’ unchanged behavior
+		return base // no timeout → unchanged behavior
 	}
 	return agent.WithTaskClock(base, agent.TaskClock{DeadlineUnix: dl, BudgetSeconds: t.TimeoutSeconds, Final: final})
 }
@@ -171,7 +171,7 @@ func (e *Engine) deadlineCoordinator(ctx context.Context, t *Task) {
 		default:
 		}
 		if isTerminalStatus(e.m.TaskStatus(t.ID)) {
-			return // already finished (goals met / failed) â€” nothing to time out
+			return // already finished (goals met / failed) — nothing to time out
 		}
 		dl := e.taskDeadline(t)
 		if dl <= 0 {
@@ -195,7 +195,7 @@ func (e *Engine) deadlineCoordinator(ctx context.Context, t *Task) {
 	}
 }
 
-// settleTask runs the ordered settle sequence once (Â§4 steps â‘ â€“â‘¥).
+// settleTask runs the ordered settle sequence once (§4 steps â‘ –â‘¥).
 func (e *Engine) settleTask(ctx context.Context, t *Task, budget bool) {
 	if !e.markSettling(t.ID) {
 		return
@@ -206,7 +206,7 @@ func (e *Engine) settleTask(ctx context.Context, t *Task, budget bool) {
 		log.Printf("[deadline] task %s reached the timeout limit, entering the settle sequence", t.ID)
 	}
 
-	// â‘£ wait for running workers/planners to drain (running runs enter wrap-up on their own via the clamped MaxDuration);....
+	// ④ wait for running workers/planners to drain (running runs enter wrap-up on their own via the clamped MaxDuration);....
 	hardStop := time.Now().Add(settleDrainGrace)
 	for e.inflightCount(t.ID) > 0 {
 		if time.Now().After(hardStop) {
@@ -220,14 +220,14 @@ func (e *Engine) settleTask(ctx context.Context, t *Task, budget bool) {
 		}
 	}
 
-	// â‘¤ one final planner round (task-timeout words, final goal judgment, no new intents).
+	// ⑤ one final planner round (task-timeout words, final goal judgment, no new intents).
 	met := e.runFinalPlannerRound(ctx, t, budget)
 	if !e.beginTaskOperation(t.ID) {
 		return
 	}
 	defer e.decInflight(t.ID)
 
-	// â‘¥ set the terminal state (guarded): met â†’ done (completed); otherwise timeout.
+	// ⑥ set the terminal state (guarded): met → done (completed); otherwise timeout.
 	status := "timeout"
 	if met {
 		status = "done"
@@ -280,7 +280,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool)
 	defer e.decInflight(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
 	e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-		Summary: fmt.Sprintf("%s Â· final judgment (round %d)", label, e.nextPlannerRound(t.ID))})
+		Summary: fmt.Sprintf("%s · final judgment (round %d)", label, e.nextPlannerRound(t.ID))})
 	tTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	// The final round judges, it does not explore: a gated call never waits here.
 	fctx = e.plannerGateContext(fctx, t, 0)

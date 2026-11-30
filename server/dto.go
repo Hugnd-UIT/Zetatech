@@ -184,7 +184,7 @@ func trafficDTOs(ex []traffic.ExchangeMeta) []TrafficExchangeDTO {
 	return out
 }
 
-// ---- TaskNode (frontend "TaskNode") â€” frontier, intents, exploration graph nodes ----
+// ---- TaskNode (frontend "TaskNode") — frontier, intents, exploration graph nodes ----
 
 type TaskNodeDTO struct {
 	ID           string `json:"id"`
@@ -217,7 +217,7 @@ func taskNodeDTO(n *db.Node) TaskNodeDTO {
 	return d
 }
 
-// GoalDTO is a goal node with its payload unpacked into text/vulnclass â€” the shape the overview "Goal Management" UI....
+// GoalDTO is a goal node with its payload unpacked into text/vulnclass — the shape the overview "Goal Management" UI....
 type GoalDTO struct {
 	ID        string `json:"id"`
 	Text      string `json:"text"`
@@ -268,7 +268,7 @@ func taskNodeDTOs(in []*db.Node) []TaskNodeDTO {
 	return out
 }
 
-// ---- Edge (frontend "Edge") â€” exploration edges and asset edges ----
+// ---- Edge (frontend "Edge") — exploration edges and asset edges ----
 
 type EdgeDTO struct {
 	Src string `json:"src"`
@@ -324,7 +324,7 @@ type FindingDTO struct {
 	ConfidenceRationale   string                     `json:"confidence_rationale,omitempty"` // why the conclusion holds; optional
 
 	ID          string `json:"id"`
-	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id â€” the handle for status updates
+	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
 	VulnClass   string `json:"vulnclass"`
 	Name        string `json:"name,omitempty"` // vulnerability name; the frontend falls back to displaying vulnclass when empty
 	Severity    string `json:"severity"`       // critical | high | medium | low
@@ -544,7 +544,7 @@ func activityDTOs(in []db.Activity) []ActivityDTO {
 	return out
 }
 
-// ---- Agent (frontend "Agent") â€” string id ----
+// ---- Agent (frontend "Agent") — string id ----
 
 type AgentDTO struct {
 	ID               string `json:"id"`
@@ -563,7 +563,7 @@ type AgentDTO struct {
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
-	// binding counts (populated only by the list endpoint) â€” shown on agent cards.
+	// binding counts (populated only by the list endpoint) — shown on agent cards.
 	McpCount   int `json:"mcp_count"`
 	SkillCount int `json:"skill_count"`
 	ToolCount  int `json:"tool_count"`
@@ -597,7 +597,7 @@ func agentDTOs(in []*db.Agent) []AgentDTO {
 	return out
 }
 
-// ---- LLMProfile (frontend "LLMProfile") â€” string id ----
+// ---- LLMProfile (frontend "LLMProfile") — string id ----
 
 type LLMProfileDTO struct {
 	ID              string  `json:"id"`

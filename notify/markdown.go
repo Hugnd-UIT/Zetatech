@@ -44,7 +44,7 @@ func markdownText(s string, maxRunes int) string {
 // markdownTitle returns the message title (the title bar of IM platforms / card title); its content is the **unescaped....
 func markdownTitle(m Message) string {
 	if m.Batch {
-		return fmt.Sprintf("Vulnerability digest Â· %d total", len(m.Items))
+		return fmt.Sprintf("Vulnerability digest · %d total", len(m.Items))
 	}
 	if len(m.Items) == 0 {
 		return "Vulnerability notification"
@@ -108,7 +108,7 @@ func markdownBatchIntro(m Message, items []Item, total int) string {
 		}
 	}
 	if len(parts) > 0 {
-		b.WriteString("\n" + strings.Join(parts, " Â· "))
+		b.WriteString("\n" + strings.Join(parts, " · "))
 	}
 	b.WriteString("\n\n")
 	return b.String()
@@ -116,7 +116,7 @@ func markdownBatchIntro(m Message, items []Item, total int) string {
 
 // writeItem renders a single vulnerability item.
 func writeItem(b *strings.Builder, it Item, prefix string, single bool, lim Limits) {
-	line := fmt.Sprintf("%s**%s Â· %s**", prefix, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	line := fmt.Sprintf("%s**%s · %s**", prefix, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if !single {
 		// Digest mode: single-line presentation, with assets and summary compressed and appended.
 		var extras []string
@@ -127,14 +127,14 @@ func writeItem(b *strings.Builder, it Item, prefix string, single bool, lim Limi
 			extras = append(extras, markdownText(it.Summary, 60))
 		}
 		if len(extras) > 0 {
-			line += " â€” " + strings.Join(extras, " Â· ")
+			line += " — " + strings.Join(extras, " · ")
 		}
 		b.WriteString(line + "\n")
 		return
 	}
 	b.WriteString(line + "\n")
 	if it.IsStatusChange() {
-		fmt.Fprintf(b, "**Status change**: %s â†’ %s\n",
+		fmt.Fprintf(b, "**Status change**: %s → %s\n",
 			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {

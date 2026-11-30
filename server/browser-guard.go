@@ -72,7 +72,7 @@ func sharedBrowserMCPArgs(args []string, endpoint string) []string {
 func browserRunHolder(ri agent.RunInfo, agentKey string) (key, label string) {
 	switch {
 	case ri.TaskID != 0 && ri.IntentID != 0:
-		return fmt.Sprintf("t%d/i%d", ri.TaskID, ri.IntentID), fmt.Sprintf("task %d Ã‚Â· intent %d (%s)", ri.TaskID, ri.IntentID, agentKey)
+		return fmt.Sprintf("t%d/i%d", ri.TaskID, ri.IntentID), fmt.Sprintf("task %d Ã‚· intent %d (%s)", ri.TaskID, ri.IntentID, agentKey)
 	case ri.TaskID != 0:
 		return fmt.Sprintf("t%d/%s", ri.TaskID, agentKey), fmt.Sprintf("task %d (%s)", ri.TaskID, agentKey)
 	case ri.SessionID != "":

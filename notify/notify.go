@@ -35,13 +35,13 @@ func SeverityRank(severity string) int { return severityRank[severity] }
 func SeverityLabel(severity string) string {
 	switch severity {
 	case "critical":
-		return "ðŸ”´ Critical"
+		return "🔴 Critical"
 	case "high":
-		return "ðŸŸ  High"
+		return "🟠 High"
 	case "medium":
-		return "ðŸŸ¡ Medium"
+		return "🟡 Medium"
 	case "low":
-		return "ðŸ”µ Low"
+		return "🔵 Low"
 	default:
 		return severity
 	}

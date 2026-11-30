@@ -89,7 +89,7 @@ func (l *loop) execOne(use llm.ContentBlock, emitProgress func(tool.ProgressInfo
 	if err != nil {
 		res = tool.Errorf("Error: " + err.Error())
 	}
-	// Global output cap at the single post-tool choke point: EVERY tool â€” built-in, MCP, custom, host â€” is bounded here....
+	// Global output cap at the single post-tool choke point: EVERY tool — built-in, MCP, custom, host — is bounded here....
 	res = capOutput(tc, res, l.in.UntrustedOutputBoundary)
 
 	if l.in.Hooks != nil {

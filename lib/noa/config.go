@@ -133,7 +133,7 @@ func ValidateConfig(c Config) []string {
 			c.Tiers.Tier3Trigger, c.Tiers.Tier2Trigger)
 	}
 	if c.Tiers.MaxTier != 2 && c.Tiers.MaxTier != 3 {
-		add("Tiers.MaxTier must be 2 or 3, got %d â€” the tier rule prompts only cover up to 3",
+		add("Tiers.MaxTier must be 2 or 3, got %d — the tier rule prompts only cover up to 3",
 			c.Tiers.MaxTier)
 	}
 	if c.Compress.MinSummaryLength >= c.Compress.MaxSummaryLength {

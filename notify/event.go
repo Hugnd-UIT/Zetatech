@@ -27,7 +27,7 @@ type Item struct {
 	Assets []string
 	// DetailURL is the backlink to the vulnerability details; empty means public_base_url is not configured and rendering o....
 	DetailURL string
-	// Only for status-change events; when both are non-empty, rendered as "Pending â†’ Fixed".
+	// Only for status-change events; when both are non-empty, rendered as "Pending → Fixed".
 	FromStatus string
 	ToStatus   string
 }

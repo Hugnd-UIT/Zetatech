@@ -44,7 +44,7 @@ func Capture(tc *ToolContext, s string) string {
 	return truncate(s, max)
 }
 
-// alreadyCaptured reports whether s already carries a marker Capture leaves behind â€” a spill pointer or a head+tail t....
+// alreadyCaptured reports whether s already carries a marker Capture leaves behind — a spill pointer or a head+tail t....
 func alreadyCaptured(s string) bool {
 	return strings.Contains(s, "<persisted-output>") || strings.Contains(s, "characters truncated]")
 }

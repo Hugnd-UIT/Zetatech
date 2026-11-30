@@ -332,11 +332,6 @@ func (s *Store) copy(snapshots []db.TrafficEvidenceSnapshot, dest string) error 
 	return nil
 }
 
-// InstallSnapshots imports archived snapshot blobs from source.
-func (s *Store) InstallSnapshots(ctx context.Context, snapshots []db.TrafficEvidenceSnapshot, source string) error {
-	return s.WithInstalledSnapshots(ctx, snapshots, source, func() error { return nil })
-}
-
 // WithInstalledSnapshots imports blobs from source and runs restore under the evidence lock.
 func (s *Store) WithInstalledSnapshots(ctx context.Context, snapshots []db.TrafficEvidenceSnapshot, source string, restore func() error) error {
 	return s.DB.WithEvidenceTx(ctx, func(*sql.Tx) error {

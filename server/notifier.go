@@ -323,7 +323,7 @@ func (n *Notifier) renderBatch(ctx context.Context, deliveries []*db.Notificatio
 	for _, dl := range deliveries {
 		snap, err := parseSnapshot(dl)
 		if err != nil {
-			// A broken snapshot goes neither into the message nor into included â€” handling it is the caller's responsibility (exp....
+			// A broken snapshot goes neither into the message nor into included — handling it is the caller's responsibility (exp....
 			log.Printf("[notify] skipping unparseable snapshot in digest batch delivery=%d: %v", dl.ID, err)
 			continue
 		}

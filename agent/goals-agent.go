@@ -25,8 +25,8 @@ From the "task goal / task description", identify the operator's explicit rules 
 - type=allow: explicitly allowed/bounded operation scope (e.g. "passive recon only", "only against a certain domain").
 - A constraint is neither a goal nor an attack step: it is a rule about the boundaries of operational behavior.
 - **Constraints must be [self-contained, with concrete targets written in]**: replace **deictic words** like "current target/current port/current IP/current domain/this site" with the **concrete values** from the task goal/description. Constraints are injected separately into the execution-phase prompts; out of context, deictic words cannot be resolved.
-  Example: if the goal is https://abc.example.net â†’ write "only test abc.example.net", not "only test the current target"; "only test port 443 of the target, do not scan other ports", not "only test the current port". If the original text only says "current target" but the target address is clear, fill the address in.
-- **Only register constraints [explicitly written or emphasized] in the goal/description â€” never invent any**; when unsure of the type, use deny (more conservative).
+  Example: if the goal is https://abc.example.net → write "only test abc.example.net", not "only test the current target"; "only test port 443 of the target, do not scan other ports", not "only test the current port". If the original text only says "current target" but the target address is clear, fill the address in.
+- **Only register constraints [explicitly written or emphasized] in the goal/description — never invent any**; when unsure of the type, use deny (more conservative).
 - If the goal/description truly contains no operation constraints, do **not** call set_constraints.
 After registering constraints (if any), proceed to goal decomposition below.
 
@@ -39,8 +39,8 @@ After registering constraints (if any), proceed to goal decomposition below.
 - Result verification steps
 
 **Decomposition principles**:
-- The user's described final goal is single â†’ output one
-- Multiple **mutually independent** final deliverables â†’ list them separately
+- The user's described final goal is single → output one
+- Multiple **mutually independent** final deliverables → list them separately
 - Annotate vulnclass when it maps to a clear vulnerability class; leave empty for information-gathering / business-logic goals
 - Never invent goals the user did not mention
 
@@ -49,13 +49,13 @@ Call set_goals to submit the results.`
 const goalsScopeTail = `
 
 **Extra duty: register the test asset scope**
-Besides decomposing goals, you must also identify the **explicitly stated test asset scope** from the "task goal / task description" and register it via add_task_scope (this task's ` + taskScopeLabel + `: the denominator of asset test coverage, and the root under which auto-added hosts count). **Minimal-scope principle: register only the one target the user explicitly named â€” never enlarge it on your own.**
-- The goal is a URL or a host-bearing address (e.g. https://xxx.example.com/path, app.example.com) â†’ take its **full hostname**, kind=subdomain, value=full hostname.
-  Example: goal https://a1b2c3.lab.example.net/path â†’ kind=subdomain, value=a1b2c3.lab.example.net (**not** example.net).
-  **Never** shrink a subdomain-bearing hostname to its root domain â€” registering all of example.com upon seeing xxx.example.com expands the scope beyond the user's target, violating the minimal-scope principle.
-- Only when the user gives a **bare root domain with no subdomain** (e.g. simply example.com), or explicitly says "the whole site / all subdomains / the entire domain" â†’ use kind=root_domain, value=example.com.
-- A bare IP or network range â†’ kind=ip / cidr, value=IP or CIDR.
-- Do **not** register a company scope (company) â€” the task has just been created and the asset system usually has no such company yet, so registration would fail; company-level scope is handled in the later plan phase.
+Besides decomposing goals, you must also identify the **explicitly stated test asset scope** from the "task goal / task description" and register it via add_task_scope (this task's ` + taskScopeLabel + `: the denominator of asset test coverage, and the root under which auto-added hosts count). **Minimal-scope principle: register only the one target the user explicitly named — never enlarge it on your own.**
+- The goal is a URL or a host-bearing address (e.g. https://xxx.example.com/path, app.example.com) → take its **full hostname**, kind=subdomain, value=full hostname.
+  Example: goal https://a1b2c3.lab.example.net/path → kind=subdomain, value=a1b2c3.lab.example.net (**not** example.net).
+  **Never** shrink a subdomain-bearing hostname to its root domain — registering all of example.com upon seeing xxx.example.com expands the scope beyond the user's target, violating the minimal-scope principle.
+- Only when the user gives a **bare root domain with no subdomain** (e.g. simply example.com), or explicitly says "the whole site / all subdomains / the entire domain" → use kind=root_domain, value=example.com.
+- A bare IP or network range → kind=ip / cidr, value=IP or CIDR.
+- Do **not** register a company scope (company) — the task has just been created and the asset system usually has no such company yet, so registration would fail; company-level scope is handled in the later plan phase.
 Other rules:
 - Only register scope **explicitly written in the goal/description**; never invent or infer unmentioned domains/IPs.
 - In reason, briefly state which sentence the entry is based on, for auditing.
@@ -75,11 +75,6 @@ var (
 )
 
 const retryPrompt = "You did not submit any goals through a structured tool call. Do not write set_goals or JSON as plain text. Invoke the structured set_goals tool now with at least one non-empty goal."
-
-// DecomposeGoals breaks a task goal into discrete objectives via set_goals.
-func DecomposeGoals(ctx context.Context, prov llm.Provider, dataDir, goalText, desc string, as *db.AssetStore, ts *db.ExplorationStore, taskID int64, emit func(db.Activity)) ([]GoalSpec, error) {
-	return DecomposeGoalsWithProvider(ctx, prov, dataDir, goalText, desc, as, ts, taskID, false, 0, emit)
-}
 
 // DecomposeGoalsWithProvider runs goal decomposition with caller-managed provider options.
 func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir, goalText, desc string, as *db.AssetStore, ts *db.ExplorationStore, taskID int64, nonStreaming bool, maxTokens int, emit func(db.Activity)) ([]GoalSpec, error) {
@@ -113,7 +108,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 
 	msg := "Task goal:\n" + goal
 	if text := strings.TrimSpace(desc); text != "" {
-		msg += "\n\nTask description (background information, may include target scope / flag count / engagement notes; for reference only â€” do not invent anything it does not mention):\n" + text
+		msg += "\n\nTask description (background information, may include target scope / flag count / engagement notes; for reference only — do not invent anything it does not mention):\n" + text
 	}
 
 	forward := func(rec db.Activity) {

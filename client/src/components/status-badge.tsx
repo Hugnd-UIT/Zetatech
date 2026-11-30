@@ -33,7 +33,3 @@ export function StatusBadge({
     </span>
   );
 }
-
-export function ToneDot({ tone }: { tone: Tone }) {
-  return <span className={cn("size-2 rounded-full", toneDot[tone])} />;
-}

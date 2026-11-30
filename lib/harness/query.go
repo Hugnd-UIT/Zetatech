@@ -328,7 +328,7 @@ func (l *loop) run() {
 			return
 		}
 
-		// Non-destructive proactive compaction (MicroCompact â†’ AutoCompact).
+		// Non-destructive proactive compaction (MicroCompact → AutoCompact).
 		if l.in.Compactor != nil {
 			l.messages = l.in.Compactor.Pre(l.ctx, l.messages, l.lastInputTokens)
 			l.recordNewBoundary()
@@ -373,7 +373,7 @@ func (l *loop) run() {
 		}
 		toolUses := asst.ToolUses()
 
-		// max_tokens truncation with no tool calls â†’ escalate / resume-recovery.
+		// max_tokens truncation with no tool calls → escalate / resume-recovery.
 		if stopReason == "max_tokens" && len(toolUses) == 0 {
 			if l.handleMaxOutputTokens() {
 				continue
@@ -384,7 +384,7 @@ func (l *loop) run() {
 		}
 
 		if len(toolUses) == 0 {
-			// During the wrap-up phase, a natural stop ends the run with the ORIGINAL budget reason (not "completed") â€” the run w....
+			// During the wrap-up phase, a natural stop ends the run with the ORIGINAL budget reason (not "completed") — the run w....
 			if l.settling {
 				l.finish(l.settleReason, nil, asst.Text())
 				return
@@ -434,12 +434,12 @@ func (l *loop) run() {
 		}
 		// Surface any background-task completions that landed during this turn so the next model round sees them alongside the....
 		l.injectTaskNotifications()
-		// Parent-ctx cancellation (pause / planner kill / shutdown) â†’ real abort, no wrap-up.
+		// Parent-ctx cancellation (pause / planner kill / shutdown) → real abort, no wrap-up.
 		if l.ctx.Err() != nil {
 			l.finish(ReasonAbortedTools, l.ctx.Err(), "")
 			return
 		}
-		// aborted with the parent still alive â‡’ the run's own MaxDuration deadline (on toolCtx) interrupted an in-flight tool.
+		// aborted with the parent still alive ⇒ the run's own MaxDuration deadline (on toolCtx) interrupted an in-flight tool.
 		if aborted {
 			if l.settling {
 				l.finish(l.settleReason, nil, "")
@@ -466,7 +466,7 @@ func (l *loop) run() {
 			l.lastContinue = ContinueNextTurn
 			continue
 		}
-		// Primary budgets are checked HERE, at the turn boundary â€” never mid-stream â€” so a turn is not aborted in flight (t....
+		// Primary budgets are checked HERE, at the turn boundary — never mid-stream — so a turn is not aborted in flight (t....
 		nextTurn := l.turnCount + 1
 		hitTurns := l.in.MaxTurns > 0 && nextTurn > l.in.MaxTurns
 		hitTime := l.in.MaxDuration > 0 && time.Since(l.startTime) >= l.in.MaxDuration
@@ -532,7 +532,7 @@ func filterToolSchemas(schemas []llm.ToolSchema, disabled []string) []llm.ToolSc
 	return out
 }
 
-// handleMaxOutputTokens implements the escalateâ†’recover(3Ã—) flow.
+// handleMaxOutputTokens implements the escalate→recover(3×) flow.
 func (l *loop) handleMaxOutputTokens() bool {
 	if l.in.EscalateMaxTokens && l.maxOutputTokensOverride == 0 {
 		l.maxOutputTokensOverride = escalatedMaxTokens
@@ -541,7 +541,7 @@ func (l *loop) handleMaxOutputTokens() bool {
 	}
 	if l.maxOutputTokensRecoveryCount < maxOutputTokensRecoveryLimit {
 		nudge := llm.UserText(
-			"Output token limit hit. Resume directly â€” no apology, no recap of what you already wrote. Continue exactly where you left off.")
+			"Output token limit hit. Resume directly — no apology, no recap of what you already wrote. Continue exactly where you left off.")
 		l.messages = append(l.messages, nudge)
 		l.record(nudge, llm.Usage{})
 		l.maxOutputTokensRecoveryCount++
@@ -710,7 +710,7 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 			err = e
 			break
 		}
-		// Events that belong INSIDE a tool_use block must not reach finalizeTool below â€” that dispatches the tool and clears....
+		// Events that belong INSIDE a tool_use block must not reach finalizeTool below — that dispatches the tool and clears....
 		if ev.Type == llm.SEToolInputJSON || ev.Type == llm.SEToolUseSignature {
 			if building && ev.Type == llm.SEToolInputJSON {
 				curInput.WriteString(ev.Text)

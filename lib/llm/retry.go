@@ -66,7 +66,7 @@ func isRetryableStatus(code int) bool {
 	return false
 }
 
-// expBackoff is the default retry ladder: 0.5s, 1s, 2s, â€¦ capped at 8s.
+// expBackoff is the default retry ladder: 0.5s, 1s, 2s, … capped at 8s.
 func expBackoff(attempt int) time.Duration {
 	d := 500 * time.Millisecond * (1 << attempt)
 	if d > 8*time.Second {

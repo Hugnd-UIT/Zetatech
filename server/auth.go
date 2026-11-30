@@ -31,7 +31,7 @@ const (
 	jwtTTL            = 7 * 24 * time.Hour
 	keyChars          = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	// The lower bound matches the setup page's frontend validation â€” validation that lives only in the frontend is as goo....
+	// The lower bound matches the setup page's frontend validation — validation that lives only in the frontend is as goo....
 	minPasswordRunes = 12
 	maxPasswordBytes = 72
 
@@ -43,7 +43,7 @@ const errDataSourceUnavailable = "Data source temporarily unavailable, please re
 
 // pwdState values.
 const (
-	pwdUnread int32 = iota
+	_ int32 = iota
 	pwdReady
 	pwdUnreadable
 )
@@ -160,11 +160,6 @@ func samePath(a, b string) bool {
 type sessionClaims struct {
 	Pwd int64 `json:"pwd"`
 	jwt.RegisteredClaims
-}
-
-// signJWT issues a 7-day HS256 token for user ZETATECH at password version 0.
-func signJWT(key []byte) (string, error) {
-	return signJWTVersion(key, 0)
 }
 
 // signJWTVersion issues a 7-day HS256 token bound to a password version.
@@ -350,7 +345,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 	})
 }
 
-// GET /api/auth/status â€” reports whether the admin password has been initialised.
+// GET /api/auth/status — reports whether the admin password has been initialised.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -448,7 +443,7 @@ func (s *Server) checkSetupToken(got string) bool {
 	return s.setupToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(s.setupToken)) == 1
 }
 
-// POST /api/auth/init â€” sets the password for the first time; rejected if already set.
+// POST /api/auth/init — sets the password for the first time; rejected if already set.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -507,7 +502,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
-// POST /api/auth/change-password â€” changes the admin password.
+// POST /api/auth/change-password — changes the admin password.
 func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -586,7 +581,7 @@ func (s *Server) passwordChangeReset(r *http.Request) {
 	s.pwdLimit.reset(pwdLimitTokenPrefix + extractToken(r))
 }
 
-// POST /api/auth/login â€” validates username/password and returns a JWT.
+// POST /api/auth/login — validates username/password and returns a JWT.
 func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

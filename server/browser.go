@@ -110,7 +110,7 @@ type sharedBrowser struct {
 	lastErr      string
 
 	pages    map[string]*sbPage
-	sessions map[string]string // target id â†’ flatten session id
+	sessions map[string]string // target id → flatten session id
 	viewed   string            // target id of the page the live view shows
 	pinned   bool              // the operator picked the viewed tab; do not follow the agent
 	castSess string            // session id the screencast runs on
@@ -122,8 +122,8 @@ type sharedBrowser struct {
 	operator      bool
 	operatorSince time.Time
 	lease         sbLease
-	acks          map[string]time.Time // holder â†’ time of its last ask_operator call
-	captcha       map[string]sbCaptcha // target id â†’ detected human check
+	acks          map[string]time.Time // holder → time of its last ask_operator call
+	captcha       map[string]sbCaptcha // target id → detected human check
 }
 
 func newSharedBrowser(parent context.Context, cfg sharedBrowserConfig) *sharedBrowser {
@@ -164,11 +164,6 @@ func (b *sharedBrowser) operatorActiveLocked(now time.Time) bool {
 		return false
 	}
 	return true
-}
-
-// profileDirFor returns the isolated profile directory for one task or session.
-func (b *sharedBrowser) profileDirFor(scope string) string {
-	return filepath.Join(b.cfg.ProfileDir, sanitizeProfileScope(scope))
 }
 
 // certSPKIHash computes the base64 SHA-256 SubjectPublicKeyInfo hash of a PEM certificate for Chromium's --ignore-certi....
@@ -1040,7 +1035,7 @@ func (b *sharedBrowser) AgentGate(ctx context.Context, holder, label, tool strin
 		return "" // the operator was asked after the check appeared
 	}
 	return fmt.Sprintf("A human check (%s) is on the page %s. Do not try to solve, click through or bypass it. "+
-		"Call ask_operator now with a short question such as \"Please solve the %s in the shared browser (Function â†’ Browser), then reply 'done'\" "+
+		"Call ask_operator now with a short question such as \"Please solve the %s in the shared browser (Function → Browser), then reply 'done'\" "+
 		"and attach a browser screenshot. The operator completes it in the same browser you are driving; after their reply, take a new snapshot and continue. "+
 		"Reading tools (snapshot, screenshot, console, network) still work.", kind, url, kind)
 }
@@ -1113,7 +1108,7 @@ var captchaFrameHosts = []struct {
 }
 
 // humanCheckWording is the wording of human-verification interstitials.
-var humanCheckWording = regexp.MustCompile(`(?i)verify (that )?you('| a)re (a )?human|i('|â€™)?m not a robot|are you a robot|complete the security check|press (&|and) hold|checking (if the site connection is secure|your browser)|our systems have detected unusual traffic|please solve the challenge`)
+var humanCheckWording = regexp.MustCompile(`(?i)verify (that )?you('| a)re (a )?human|i('|’)?m not a robot|are you a robot|complete the security check|press (&|and) hold|checking (if the site connection is secure|your browser)|our systems have detected unusual traffic|please solve the challenge`)
 
 // classifyHumanCheck names the human check a page shows, or "" for none.
 func classifyHumanCheck(pageURL string, frames []string, widget, text string) string {

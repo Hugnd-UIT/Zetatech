@@ -83,9 +83,9 @@ func (s *Server) bridgeTasks(ctx context.Context, req chat.Request) string {
 	}
 	b.WriteString("):")
 	for _, t := range list[:min(len(list), chatBridgeListLimit)] {
-		fmt.Fprintf(&b, "\n#%s %s Â· %s", t.ID, s.resolvedTaskStatus(t), s.bridgeTaskTitle(t, share))
+		fmt.Fprintf(&b, "\n#%s %s · %s", t.ID, s.resolvedTaskStatus(t), s.bridgeTaskTitle(t, share))
 		if f := bridgeSeverityLine(metrics[t.ExpID].Findings, true); f != "" {
-			b.WriteString(" Â· " + f)
+			b.WriteString(" · " + f)
 		}
 		if t.ID == selected {
 			b.WriteString(" (selected)")
@@ -122,10 +122,10 @@ func (s *Server) bridgeTaskSummary(ctx context.Context, req chat.Request, t *Tas
 	fmt.Fprintf(&b, "%s #%s: %s\nStatus: %s", heading, t.ID, s.bridgeTaskTitle(t, s.bridgeShareText(ctx, req.Kind)), s.resolvedTaskStatus(t))
 	if m, err := s.m.PG().TaskListMetrics(t.ExpID); err == nil {
 		if m.Goals.Total > 0 {
-			fmt.Fprintf(&b, " Â· goals %d/%d met", m.Goals.Met, m.Goals.Total)
+			fmt.Fprintf(&b, " · goals %d/%d met", m.Goals.Met, m.Goals.Total)
 		}
 		if m.RunningIntents > 0 {
-			fmt.Fprintf(&b, " Â· %d worker(s) running", m.RunningIntents)
+			fmt.Fprintf(&b, " · %d worker(s) running", m.RunningIntents)
 		}
 		fmt.Fprintf(&b, "\nFindings: %s", bridgeSeverityLine(m.Findings, false))
 	}
@@ -189,7 +189,7 @@ func (s *Server) bridgeFindings(ctx context.Context, req chat.Request) string {
 			title = f.VulnClass
 		}
 		// Agents write finding titles: filter them like any text they write.
-		fmt.Fprintf(&b, "\n[%s] %s Â· %s", strings.ToLower(f.Severity), chat.SafeText(oneLine(title), secrets, chatBridgeTitleRunes), strings.ReplaceAll(f.Status, "_", " "))
+		fmt.Fprintf(&b, "\n[%s] %s · %s", strings.ToLower(f.Severity), chat.SafeText(oneLine(title), secrets, chatBridgeTitleRunes), strings.ReplaceAll(f.Status, "_", " "))
 		if link := s.bridgeFindingLink(f.ID); link != "" {
 			b.WriteString("\n" + link)
 		}

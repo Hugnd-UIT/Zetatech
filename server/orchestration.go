@@ -27,7 +27,7 @@ func jsonResult(v any) (tool.Result, error) {
 	return tool.Text(string(b)), nil
 }
 
-// This file implements the P2 "cross-task orchestration tool set" (docs/benchmark-orchestration Ã‚Â§2 P2).
+// This file implements the P2 "cross-task orchestration tool set" (docs/benchmark-orchestration §2 P2).
 
 // hostTools is the runtime host-tool provider fed to ToolAugment: traffic tools (gated by capture) + cross-task orchest....
 func (s *Server) hostTools() ([]tool.CoreTool, map[string][]string) {
@@ -40,7 +40,7 @@ func (s *Server) hostTools() ([]tool.CoreTool, map[string][]string) {
 		return tools, nil
 	}
 	tools = append(tools, custom...)
-	// deferred custom tools Ã¢â€ â€™ name -> its bound agent keys.
+	// deferred custom tools → name -> its bound agent keys.
 	deferred := map[string][]string{}
 	rows, _ := s.m.pg.ListCustomTools()
 	for _, t := range rows {
@@ -154,9 +154,9 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 		tsx.SetAssetStore(s.m.Assets(), s.m.Assets().Companies())
 	}
 	tsx.SetNotify(t.Notify)                       // generic wake-up (write ops without a dedicated callback go through it; no-op for read tools)
-	tsx.SetResumeTask(func() { s.reviveTask(t) }) // set_goals Ã¢â€ â€™ pulls a completed/paused task back to running
-	tsx.SetNotifyGoal(t.NotifyGoal)               // set_goals Ã¢â€ â€™ records a goal-added trigger and wakes the planner
-	tsx.SetNotifyHint(t.NotifyHint)               // add_hint Ã¢â€ â€™ records an "orchestrator added N strategic hints: ..." entry and wakes the planner
+	tsx.SetResumeTask(func() { s.reviveTask(t) }) // set_goals → pulls a completed/paused task back to running
+	tsx.SetNotifyGoal(t.NotifyGoal)               // set_goals → records a goal-added trigger and wakes the planner
+	tsx.SetNotifyHint(t.NotifyHint)               // add_hint → records an "orchestrator added N strategic hints: ..." entry and wakes the planner
 	return pick(tsx).Call(ctx, inner, nil)
 }
 
@@ -182,7 +182,7 @@ func (s *Server) buildDomainReg() map[string]tool.CoreTool {
 
 func (s *Server) toolListTasks() tool.CoreTool {
 	return roTool("list_tasks",
-		"List all tasks (id/description/goal/status/run duration/parent task/LLM profile). The orchestration agent uses it to keep the big picture, see which tasks have been stuck too long, and which LLM each task uses. Run duration: running = createdÃ¢â€ â€™now, terminal = createdÃ¢â€ â€™last activity (seconds). llm_profile: the profile name used by the task's planner/worker; (active profile) = follows the global active one.",
+		"List all tasks (id/description/goal/status/run duration/parent task/LLM profile). The orchestration agent uses it to keep the big picture, see which tasks have been stuck too long, and which LLM each task uses. Run duration: running = created→now, terminal = created→last activity (seconds). llm_profile: the profile name used by the task's planner/worker; (active profile) = follows the global active one.",
 		objSchema(map[string]any{}),
 		func(context.Context, json.RawMessage) (tool.Result, error) {
 			lastAct, _ := s.m.PG().LastActivityAll()
@@ -255,7 +255,7 @@ func (s *Server) toolSpawnTask() tool.CoreTool {
 			"company_ids":            map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": fmt.Sprintf("optional: ids of companies to link to this task at creation (at most %d). Populates task_scope from the linked companies and makes the task visible in company-filtered views.", db.MaxTaskCompanyCount)},
 			"llm_profile_id":         map[string]any{"type": "integer", "description": "optional: the LLM profile id this subtask's planner/worker uses (see list_llm_profiles); empty inherits the parent task, then falls back to the global active profile"},
 			"timeout_seconds":        map[string]any{"type": "integer", "description": "optional: task-level timeout (seconds). When it fires, a graceful wrap-up runs and the task enters the timeout terminal state; empty or 0 = no time limit"},
-			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "optional: planner heartbeat interval (seconds). When this much time has passed since the last planning round ended/the task started with no trigger in between Ã¢â€ â€™ run one planning round (deadlock backstop + wakes the planner to supervise in-flight workers). Empty or 0 = default 600 (10min);"},
+			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "optional: planner heartbeat interval (seconds). When this much time has passed since the last planning round ended/the task started with no trigger in between → run one planning round (deadlock backstop + wakes the planner to supervise in-flight workers). Empty or 0 = default 600 (10min);"},
 			"seed_first_intent":      map[string]any{"type": "boolean", "description": "optional: pass true to issue one seed intent at creation (content = description + goal) so a worker starts immediately without waiting for the first planner round (Auto should pass true when dispatching a user target/objective); default false (the standard plan-then-execute flow)."},
 		}, "description", "goal"),
 		func(ctx context.Context, in json.RawMessage) (tool.Result, error) {
@@ -394,7 +394,7 @@ func (s *Server) toolListTaskFindings() tool.CoreTool {
 
 func (s *Server) toolAddHint() tool.CoreTool {
 	return wrTool("add_task_hint", "Inject a strategic hint into the given task (that task's planner will read it when generating intents next round).\n"+
-		"Ã¢Ëœâ€¦Batch first: submit several hints at once in the hints array (returns an ids array, same length and order as hints, failed entries id=0); for a single hint, omit hints and pass the top-level text directly.",
+		"Ã¢Ëœ…Batch first: submit several hints at once in the hints array (returns an ids array, same length and order as hints, failed entries id=0); for a single hint, omit hints and pass the top-level text directly.",
 		objSchema(map[string]any{
 			"task_id":      strParam("task id"),
 			"hints":        map[string]any{"type": "array", "description": "[Prefer this] Array of hints; each element has the same fields as the top level (text/asset_ids/traffic_refs).", "items": objSchema(map[string]any{"text": strParam("hint text"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": agent.HintTrafficSchema()})},
@@ -560,8 +560,8 @@ func (s *Server) seedOrchestrationTools() {
 	s.healListTaskCredentialsSchema()
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
-	s.reseedGoalsPrompt()             // goals prompt gains the "extract operation constraints" step Ã¢â€ â€™ old DBs append a new default version (one-time)
-	s.reseedMainAgentPrompt()         // mainagent prompt updated to orchestration-only (no shell/file/HTTP tools) Ã¢â€ â€™ old DBs append a new default version (one-time)
+	s.reseedGoalsPrompt()             // goals prompt gains the "extract operation constraints" step → old DBs append a new default version (one-time)
+	s.reseedMainAgentPrompt()         // mainagent prompt updated to orchestration-only (no shell/file/HTTP tools) → old DBs append a new default version (one-time)
 	s.reseedAutoPrompt()              // auto prompt hardened with explicit spawn_task(seed_first_intent=true) dispatch rules (one-time)
 	s.reseedPlannerPrompt()           // planner prompt: rewrites the "zero intents" justification rules + adds quantitative acceptance checks (one-time)
 	s.reseedWorkerPrompt()            // worker prompt: adds the evidence bar for negative conclusions (one-time)
@@ -698,7 +698,7 @@ func (s *Server) reseedGoalsPrompt() {
 	if tmpl == "" {
 		return
 	}
-	// Fresh DB: seedPrompts already seeded the latest default Ã¢â€ â€™ the current version equals the code default, no duplicate version needed.
+	// Fresh DB: seedPrompts already seeded the latest default → the current version equals the code default, no duplicate version needed.
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -724,7 +724,7 @@ func (s *Server) reseedMainAgentPrompt() {
 	if tmpl == "" {
 		return
 	}
-	// Fresh DB: seedPrompts already seeded the latest default Ã¢â€ â€™ the current version equals the code default, no duplicate version needed.
+	// Fresh DB: seedPrompts already seeded the latest default → the current version equals the code default, no duplicate version needed.
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -775,7 +775,7 @@ func (s *Server) reseedPlannerPrompt() {
 	if tmpl == "" {
 		return
 	}
-	// Fresh DB: seedPrompts already seeded the latest default Ã¢â€ â€™ the current version equals the code default, no duplicate version needed.
+	// Fresh DB: seedPrompts already seeded the latest default → the current version equals the code default, no duplicate version needed.
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -801,7 +801,7 @@ func (s *Server) reseedWorkerPrompt() {
 	if tmpl == "" {
 		return
 	}
-	// Fresh DB: seedPrompts already seeded the latest default Ã¢â€ â€™ the current version equals the code default, no duplicate version needed.
+	// Fresh DB: seedPrompts already seeded the latest default → the current version equals the code default, no duplicate version needed.
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -935,7 +935,7 @@ func (s *Server) seedPlannerListAssetsBinding() {
 
 // seedCompanyScopeRebind changes add_company_scope's default binding ONCE on existing DBs (guarded by a settings flag):....
 func (s *Server) seedCompanyScopeRebind() {
-	const flag = "company_scope_rebind_v1" // workerÃ¢â€ â€™planner default-binding switch
+	const flag = "company_scope_rebind_v1" // worker→planner default-binding switch
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}

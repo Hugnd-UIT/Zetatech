@@ -364,9 +364,6 @@ func (m *Manager) SetWorkers(n int) error {
 	return m.pg.SetSetting(settingWorkers, strconv.Itoa(n))
 }
 
-// Enrich returns the asset auto-completion engine (may be nil if init failed).
-func (m *Manager) Enrich() *enrich.Engine { return m.enrich }
-
 // NewManager connects to PostgreSQL and, if proxyAddr is non-empty, starts the traffic-recording proxy.
 func NewManager(dir, proxyAddr string) (*Manager, error) {
 	cfg, err := config.Load()
@@ -480,7 +477,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 			}()
 		}
 	}
-	// Asset auto-completion engine (Ãƒâ€šÃ‚Â§5): HTTP probes routed through the recording proxy (via m.ProxyAddr, which hon....
+	// Asset auto-completion engine (§5): HTTP probes routed through the recording proxy (via m.ProxyAddr, which hon....
 	m.trafficOn = pg.GetBool(settingTrafficCapture, false)
 	// LLM recording switch (off by default). The recorder reads this flag on every call.
 	m.llmRecOn = pg.GetBool(settingLLMRecord, false)
@@ -793,7 +790,7 @@ func (m *Manager) Assets() *db.AssetStore  { return m.assets }
 func (m *Manager) PG() *db.DB              { return m.pg }
 func (m *Manager) Traffic() *traffic.Traffic { return m.traffic }
 
-// ProxyAddr returns the egress proxy address agents route target traffic through: - capture ON ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ the....
+// ProxyAddr returns the egress proxy address agents route target traffic through: - capture ON ÃƒÂ¢Ã¢â‚¬Â ’ the....
 func (m *Manager) ProxyAddr() string {
 	if m.traffic != nil && m.TrafficEnabled() {
 		return m.traffic.ProxyAddr()
@@ -1763,19 +1760,6 @@ func (s *taskFileDeleteStage) rollback() error {
 	return errors.Join(errs...)
 }
 
-// deleteTaskFiles retains the standalone helper contract used by focused tests.
-func deleteTaskFiles(dataDir, taskID string, explorationID int64) (bool, error) {
-	stage, err := stageTaskFiles(dataDir, taskID, explorationID)
-	if err != nil {
-		return false, err
-	}
-	deleted := stage.deleted
-	if err := stage.commit(); err != nil {
-		return deleted, err
-	}
-	return deleted, nil
-}
-
 func (m *Manager) Task(id string) (*Task, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -1854,7 +1838,7 @@ func (t *Task) NotifyDone(intentID int64) {
 	t.Notify()
 }
 
-// NotifyFinding records that a worker reported a finding on intentID (summary), then wakes the planner ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬....
+// NotifyFinding records that a worker reported a finding on intentID (summary), then wakes the planner Ã¢â‚¬â€....
 func (t *Task) NotifyFinding(intentID int64, summary string) {
 	t.trigMu.Lock()
 	t.pendingTriggers = append(t.pendingTriggers, agent.TriggerEvent{Kind: "finding", IntentID: intentID, Detail: summary})

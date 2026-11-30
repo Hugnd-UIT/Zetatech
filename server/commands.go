@@ -109,7 +109,7 @@ func (s *Server) pgUsageStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"by_profile": byProfile, "daily": daily})
 }
 
-// pgLLMTasks returns distinct recorded tasks with counts, for the page's task picker (pick a task â†’ filter the list,....
+// pgLLMTasks returns distinct recorded tasks with counts, for the page's task picker (pick a task → filter the list,....
 func (s *Server) pgLLMTasks(w http.ResponseWriter, r *http.Request) {
 	tasks, err := s.m.PG().LLMTasks()
 	if err != nil {

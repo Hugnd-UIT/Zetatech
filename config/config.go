@@ -108,7 +108,7 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("parse config file %s: %w", path, err)
 	}
 	if disk.Legacy != nil {
-		return Config{}, fmt.Errorf("parse config file %s: assessment_identification was replaced by task_user_agents. Move each task entry to task_user_agents with its origins list", path)
+		return Config{}, fmt.Errorf("parse config file %s: assessment_identification was replaced by agent-task. Move each task entry to agent-task with its origins list", path)
 	}
 	return disk.Config, nil
 }

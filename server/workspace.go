@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-// Workspace file manager â€” browse / view / edit / download / upload / delete the shared work dir (s.m.dir), where all....
+// Workspace file manager — browse / view / edit / download / upload / delete the shared work dir (s.m.dir), where all....
 
 const (
 	maxWorkspaceRead   = 2 << 20   // 2 MiB: files bigger than this aren't inlined for view/edit (download instead)
@@ -145,7 +145,7 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "entries": out})
 }
 
-// GET /api/workspace/read?path=<rel> â€” inline text for view/edit.
+// GET /api/workspace/read?path=<rel> — inline text for view/edit.
 func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -178,7 +178,7 @@ func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "size": fi.Size(), "binary": false, "content": string(data)})
 }
 
-// POST /api/workspace/write  {path, content} â€” create/overwrite a text file.
+// POST /api/workspace/write  {path, content} — create/overwrite a text file.
 func (s *Server) wsWrite(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Path    string `json:"path"`
@@ -231,7 +231,7 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "path": s.wsRel(abs)})
 }
 
-// DELETE /api/workspace/delete?path=<rel> â€” removes a file or a directory tree (confined to the work dir; the root it....
+// DELETE /api/workspace/delete?path=<rel> — removes a file or a directory tree (confined to the work dir; the root it....
 func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -258,7 +258,7 @@ func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// GET /api/workspace/download?path=<rel> â€” stream a file as an attachment.
+// GET /api/workspace/download?path=<rel> — stream a file as an attachment.
 func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -277,7 +277,7 @@ func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, abs)
 }
 
-// POST /api/workspace/upload?path=<dir> â€” multipart form field "file" (one or more).
+// POST /api/workspace/upload?path=<dir> — multipart form field "file" (one or more).
 func (s *Server) wsUpload(w http.ResponseWriter, r *http.Request) {
 	dir, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {

@@ -38,7 +38,7 @@ func RenderSummaryMessage(b CompressionBlock) CoreMessage {
 	var sb strings.Builder
 	sb.WriteString(SummaryHeader)
 	if b.Topic != "" {
-		sb.WriteString(" â€” ")
+		sb.WriteString(" — ")
 		sb.WriteString(b.Topic)
 	}
 	if s := strings.TrimSpace(b.Summary); s != "" {
@@ -94,7 +94,7 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 	for _, b := range ActiveBlocks(io.State) {
 		insertAt := 0
 		if i, ok := indexOf[SummaryMessageID(b.BlockID)]; ok {
-			// The summary is already in view â€” keep it where it is, so the byte layout stays stable across turns and the prefix c....
+			// The summary is already in view — keep it where it is, so the byte layout stays stable across turns and the prefix c....
 			insertAt = i
 			anchoredSummaryIDs[SummaryMessageID(b.BlockID)] = true
 		} else {
@@ -259,7 +259,7 @@ func keepCompressPairsWhole(msgs []CoreMessage, covered map[string]bool) {
 		cID, okCall := callMsgID[tcid]
 		rID, okResult := resultMsgID[tcid]
 		if !okCall || !okResult {
-			continue // a missing half â€” left to the send guard
+			continue // a missing half — left to the send guard
 		}
 		if covered[cID] != covered[rID] {
 			delete(covered, cID)

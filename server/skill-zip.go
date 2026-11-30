@@ -67,7 +67,7 @@ func newSkillZipReader(buf []byte) (*zip.Reader, error) {
 	return zr, nil
 }
 
-// skillZipEntry pairs a zip entry with its decoded (UTF-8) name â€” f.Name may hold raw GBK bytes, see zipEntryName.
+// skillZipEntry pairs a zip entry with its decoded (UTF-8) name — f.Name may hold raw GBK bytes, see zipEntryName.
 type skillZipEntry struct {
 	f    *zip.File
 	name string

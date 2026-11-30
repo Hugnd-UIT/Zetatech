@@ -1,3 +1,3 @@
 # Engagement scope: target IPs / CIDRs reached directly (no DNS). One per line.
-#   docker compose restart firewall
+#   docker compose restart egress
 # 203.0.113.0/24

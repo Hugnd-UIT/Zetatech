@@ -97,7 +97,7 @@ func truncateBody(s string, tokens int) string {
 	r := []rune(s)
 	head := string(r[:truncateKeepPrefixChars])
 	tail := string(r[len(r)-truncateKeepSuffixChars:])
-	return fmt.Sprintf("%s\n\n...%s â€” original ~%d tokens]...\n\n%s",
+	return fmt.Sprintf("%s\n\n...%s — original ~%d tokens]...\n\n%s",
 		head, TruncationMarker, tokens, tail)
 }
 

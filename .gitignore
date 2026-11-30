@@ -51,16 +51,5 @@ Thumbs.db
 # event logs
 *-events.csv
 
-# bench benchmark related
-/bench/
-/Dockerfile.bench
-/Dockerfile.bench.v2
-
 # scripts/backup.sh output
 backups/
-
-# posture probe raw output
-posture-runs/
-
-# benchmark runner output
-benchmark-results/

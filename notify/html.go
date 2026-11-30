@@ -100,7 +100,7 @@ func htmlItem(it Item, full bool, lim Limits) string {
 	}
 
 	if it.IsStatusChange() {
-		fmt.Fprintf(&b, `<div><b>Status change</b>: %s â†’ %s</div>`,
+		fmt.Fprintf(&b, `<div><b>Status change</b>: %s → %s</div>`,
 			htmlEscape(StatusLabel(it.FromStatus)), htmlEscape(StatusLabel(it.ToStatus)))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {

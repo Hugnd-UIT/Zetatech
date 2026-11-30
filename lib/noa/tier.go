@@ -6,7 +6,7 @@ type TierDecision struct {
 	TargetTier Tier
 	// OutputTier is the new block's tier, one above the target and capped at MaxTier.
 	OutputTier Tier
-	// ConsumedBlockIDs are the blocks this compression absorbs â€” only those at TargetTier.
+	// ConsumedBlockIDs are the blocks this compression absorbs — only those at TargetTier.
 	ConsumedBlockIDs []string
 	// SurvivingBlockIDs are blocks inside the range that are NOT absorbed because they sit above TargetTier.
 	SurvivingBlockIDs []string

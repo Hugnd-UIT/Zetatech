@@ -55,7 +55,7 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
 	if isBinary(data) {
-		return Text(fmt.Sprintf("[binary file %s not shown â€” %d bytes]", in.FilePath, len(data))), nil
+		return Text(fmt.Sprintf("[binary file %s not shown — %d bytes]", in.FilePath, len(data))), nil
 	}
 	lines := strings.Split(string(data), "\n")
 	start := 0
@@ -77,7 +77,7 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	for i := start; i < end; i++ {
 		line := lines[i]
 		if len(line) > maxLineLen {
-			line = line[:maxLineLen] + "â€¦ [line truncated]"
+			line = line[:maxLineLen] + "… [line truncated]"
 		}
 		fmt.Fprintf(&b, "%6d\t%s\n", i+1, line)
 	}
@@ -138,7 +138,7 @@ func NewWrite() CoreTool {
 	return Build(Spec{
 		Name:        "Write",
 		Description: "Writes a file to the local filesystem, creating parent directories and overwriting any existing file. Prefer Edit for modifying existing files.",
-		Prompt:      "Provide the complete file contents â€” Write replaces the whole file.",
+		Prompt:      "Provide the complete file contents — Write replaces the whole file.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

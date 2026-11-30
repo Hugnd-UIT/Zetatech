@@ -165,9 +165,9 @@ func (s *Server) bridgeApprovalPress(ctx context.Context, req chat.Request) chat
 // approvalMessage is the text of a push: fixed wording and identifiers.
 func (s *Server) approvalMessage(p db.ChatBridgePush, share bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Approval needed Â· task #%s\nTool: %s", p.TaskID, oneLine(p.ToolName))
+	fmt.Fprintf(&b, "Approval needed · task #%s\nTool: %s", p.TaskID, oneLine(p.ToolName))
 	if p.AgentName != "" {
-		fmt.Fprintf(&b, " Â· %s", oneLine(p.AgentName))
+		fmt.Fprintf(&b, " · %s", oneLine(p.AgentName))
 	}
 	if p.TargetKey != "" {
 		fmt.Fprintf(&b, "\nTarget: %s", oneLine(p.TargetKey))

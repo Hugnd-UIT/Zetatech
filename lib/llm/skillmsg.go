@@ -8,7 +8,7 @@ const (
 	skillReminderLead = "The following skill was invoked in this session. Continue to follow these guidelines:"
 	skillOpenPrefix   = "<invoked-skill name=\""
 	skillFooter       = "\n</invoked-skill>\n</system-reminder>"
-	skillTruncNote    = "\nâ€¦[skill instructions truncated to save context â€” re-read the skill's base directory for the full text]"
+	skillTruncNote    = "\n…[skill instructions truncated to save context — re-read the skill's base directory for the full text]"
 )
 
 // SkillInvocationMessage builds the independent user message that carries a skill's instructions.

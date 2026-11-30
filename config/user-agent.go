@@ -25,12 +25,12 @@ type TaskUserAgents map[string]AssessmentIdentity
 func (a *TaskUserAgents) UnmarshalJSON(data []byte) error {
 	var entries map[string]AssessmentIdentity
 	if err := json.Unmarshal(data, &entries); err != nil {
-		return fmt.Errorf("task_user_agents: %w", err)
+		return fmt.Errorf("agent-task: %w", err)
 	}
 	for taskID := range entries {
 		id, err := strconv.ParseInt(taskID, 10, 64)
 		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != taskID {
-			return errors.New("task_user_agents task IDs must be positive integers written without a sign or leading zeroes")
+			return errors.New("agent-task task IDs must be positive integers written without a sign or leading zeroes")
 		}
 	}
 	*a = entries

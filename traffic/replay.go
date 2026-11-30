@@ -184,7 +184,7 @@ func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, 
 		return ReplayResult{}, replayInvalid("%d headers, over the limit of %d", len(req.Headers), maxReplayHeaders)
 	}
 
-	// Headers named in Connection are hop-by-hop too (RFC 9110 Â§7.6.1).
+	// Headers named in Connection are hop-by-hop too (RFC 9110 §7.6.1).
 	connectionNamed := map[string]bool{}
 	for _, h := range req.Headers {
 		if http.CanonicalHeaderKey(strings.TrimSpace(h.Name)) != "Connection" {

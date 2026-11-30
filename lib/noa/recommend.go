@@ -27,7 +27,7 @@ func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config
 		if !ok || ref == BlockedRef {
 			continue
 		}
-		// Bulky, inherently re-obtainable output does not occupy a slot in the recency window â€” otherwise a single large Read....
+		// Bulky, inherently re-obtainable output does not occupy a slot in the recency window — otherwise a single large Read....
 		if IsNeverPreserveRecentTool(m) {
 			continue
 		}

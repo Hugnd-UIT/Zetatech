@@ -51,7 +51,7 @@ func (s *TodoStore) set(items []Todo) {
 func (s *TodoStore) Tool() CoreTool {
 	return Build(Spec{
 		Name:        "TodoWrite",
-		Description: "Records and updates a structured todo list for the current task. Use it to plan multi-step work and to mark progress â€” replace the whole list each call, marking exactly one item in_progress while working.",
+		Description: "Records and updates a structured todo list for the current task. Use it to plan multi-step work and to mark progress — replace the whole list each call, marking exactly one item in_progress while working.",
 		Prompt:      "status is one of: pending, in_progress, completed. Keep the list current: mark a task completed as soon as it's done; don't batch completions.",
 		Schema: map[string]any{
 			"type": "object",
@@ -83,7 +83,7 @@ func (s *TodoStore) Tool() CoreTool {
 				return Result{}, err
 			}
 			s.set(in.Todos)
-			// Ack only â€” the list itself is visible in the model's own tool_use input and is re-surfaced on demand via the todo s....
+			// Ack only — the list itself is visible in the model's own tool_use input and is re-surfaced on demand via the todo s....
 			return Text(todoAck), nil
 		},
 	})

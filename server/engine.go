@@ -54,7 +54,7 @@ func preview(s string, n int) string {
 	s = strings.ReplaceAll(s, "\n", " ")
 	r := []rune(s)
 	if len(r) > n {
-		return string(r[:n]) + "Ã¢â‚¬Â¦"
+		return string(r[:n]) + "…"
 	}
 	return string(r)
 }
@@ -73,7 +73,7 @@ func retryableWorkerModelError(reason harness.TerminalReason, err error) bool {
 	return reason == harness.ReasonModelError && !isTaskLLMRuntimeError(err) && !errors.Is(err, agent.ErrNoaBudget)
 }
 
-// Engine drives the event-driven exploration loop with real LLM agents (docs Ã‚Â§4.3/Ã‚Â§4.4): on asset/exploration-gra....
+// Engine drives the event-driven exploration loop with real LLM agents (docs §4.3/§4.4): on asset/exploration-gra....
 type Engine struct {
 	statefulGuardOnce sync.Once
 	statefulGuard     *intercept.StatefulTargetGuard
@@ -341,7 +341,7 @@ func (e *Engine) execContextFor(parent context.Context, taskID string) context.C
 	e.execMu.Lock()
 	defer e.execMu.Unlock()
 	if e.IsPaused(taskID) {
-		// never hand out a live context while paused (guards the claimÃ¢â€ â€™Execute race)
+		// never hand out a live context while paused (guards the claim→Execute race)
 		c, cancel := context.WithCancelCause(parent)
 		cancel(agent.AbortPausedRaceGuard)
 		return c
@@ -532,7 +532,7 @@ type steerHooks struct {
 	nudges *atomic.Int64
 	// limit caps the number of idle-turn reruns; Engine.emptyTurnNudgeLimit() parses it from the "empty response retry count".
 	limit int
-	// label looks like "worker-1 Ã‚Â· #42"; used only for logging.
+	// label looks like "worker-1 Ã‚· #42"; used only for logging.
 	label string
 	// budget meters this intent's run (nil = no budget).
 	budget *agent.IntentMeter
@@ -577,7 +577,7 @@ func (h steerHooks) PostToolUse(ctx context.Context, name string, input, result 
 	}
 }
 
-// Stop adds an "idle turn" rerun layer on top of guard's existing semantics: when the model emitted only thinking Ã¢â‚¬....
+// Stop adds an "idle turn" rerun layer on top of guard's existing semantics: when the model emitted only thinking â€....
 func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []string, string) {
 	var (
 		prevent  bool
@@ -587,7 +587,7 @@ func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []s
 	if h.inner != nil {
 		prevent, blocking, msg = h.inner.Stop(ctx, messages)
 	}
-	// inner has already decided to hard-stop, or is already injecting its own rerun message Ã¢â€ â€™ respect it and add not....
+	// inner has already decided to hard-stop, or is already injecting its own rerun message → respect it and add not....
 	if prevent || len(blocking) > 0 || h.nudges == nil || h.limit <= 0 || !isThinkingOnlyTurn(messages) {
 		return prevent, blocking, msg
 	}
@@ -689,12 +689,6 @@ func (e *Engine) appendActivity(t *Task, r db.Activity) (int64, error) {
 // SetReadiness wires the global "an LLM provider is configured" predicate (read by Ready() / the llm_configured indicator).
 func (e *Engine) SetReadiness(fn func() bool) { e.readiness = fn }
 
-// SetAgentResolver installs a per-task planner/worker resolver (wired by the server).
-func (e *Engine) SetAgentResolver(fn func(t *Task) (*agent.Planner, *agent.Worker)) {
-	e.resolve = fn
-	e.resolveAuthoritative = false
-}
-
 // SetAuthoritativeAgentResolver installs a resolver whose nil result must not fall through to the global provider.
 func (e *Engine) SetAuthoritativeAgentResolver(fn func(t *Task) (*agent.Planner, *agent.Worker)) {
 	e.resolve = fn
@@ -765,7 +759,7 @@ func plannerHeartbeatInterval(t *Task) time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
-// resetPlannerTimer safely re-arms a Timer that may already have fired (the standard StopÃ¢â€ â€™drainÃ¢â€ â€™Reset pattern).
+// resetPlannerTimer safely re-arms a Timer that may already have fired (the standard Stop→drain→Reset pattern).
 func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 	if !timer.Stop() {
 		select {
@@ -830,7 +824,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if e.IsDeleting(t.ID) {
 			return
 		}
-		// terminal task (goals all met Ã¢â€ â€™ done, or failed): the run is over.
+		// terminal task (goals all met → done, or failed): the run is over.
 		if isTerminalStatus(t.lifecycleSnapshot().Status) {
 			return
 		}
@@ -842,7 +836,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open {
 			t.drainTriggers() // discard accumulated done/finding triggers to avoid unbounded growth in long goalless sessions
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
-				// Frontier drained and no running intents Ã¢â€ â€™ settle.
+				// Frontier drained and no running intents → settle.
 				if won, err := e.m.SetTaskStatusGuarded(t.ID, "done", ""); err != nil {
 					log.Printf("[goalless] task %s failed to settle into done: %v", t.ID, err)
 				} else if won {
@@ -852,7 +846,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			}
 			return // the goalless branch never enters planner.Plan
 		}
-		// Run budget (off by default): no worker affordable any more Ã¢â€ â€™ the forced wrap-up (once) instead of a normal round.
+		// Run budget (off by default): no worker affordable any more → the forced wrap-up (once) instead of a normal round.
 		if e.budgetStop(ctx, t) {
 			return
 		}
@@ -866,14 +860,14 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			return
 		}
 		defer e.decInflight(t.ID)
-		e.stampFirstRun(t) // first real planning round Ã¢â€ â€™ stamp first_run_at + compute the deadline (only for tasks with a timeout)
+		e.stampFirstRun(t) // first real planning round → stamp first_run_at + compute the deadline (only for tasks with a timeout)
 		e.touch(t.ID)
 		emit := func(r db.Activity) { e.emitActivity(t, r) }
 		ectx := e.clockCtx(e.execContextFor(ctx, t.ID), t, false) // cancellable by Pause; carries the task deadline
 		if ectx.Err() != nil || e.IsDeleting(t.ID) {
 			return
 		}
-		log.Printf("[planner] task %s planningÃ¢â‚¬Â¦ (trigger: %s)", t.ID, src)
+		log.Printf("[planner] task %s planning… (trigger: %s)", t.ID, src)
 		// round marker: each Plan() is one planner round; emit a boundary so the UI can separate rounds in the transcript (kind....
 		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 			Summary: fmt.Sprintf("Planning round %d", e.nextPlannerRound(t.ID))})
@@ -889,11 +883,11 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			log.Printf("[planner] task %s planning error: %v", t.ID, err)
 		case met:
 			log.Printf("[planner] task %s judged all goals met: %q", t.ID, reason)
-			// All goals met Ã¢â€ â€™ persist the task state as done (the frontend DTO shows this terminal state first).
+			// All goals met → persist the task state as done (the frontend DTO shows this terminal state first).
 			if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 				log.Printf("[planner] task %s failed to persist completion: %v", t.ID, err)
 			}
-			// Task judged complete Ã¢â€ â€™ cancel the running workers at once: whatever their in-flight intents produce no longer....
+			// Task judged complete → cancel the running workers at once: whatever their in-flight intents produce no longer....
 			e.cancelExec(t.ID, agent.AbortGoalMet)
 		default:
 			log.Printf("[planner] task %s planning finished", t.ID)
@@ -1053,7 +1047,7 @@ func (e *Engine) intentWorkContext(ctx context.Context, t *Task) (ectx, workCtx 
 // runIntent executes and fully settles one already-claimed (state=running) intent.
 func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *agent.Worker, intent *db.Node, token, requestID, message string) bool {
 	hasChatMessage := message != ""
-	e.stampFirstRun(t) // first real execution Ã¢â€ â€™ stamp first_run_at + compute the deadline (only for tasks with a timeout)
+	e.stampFirstRun(t) // first real execution → stamp first_run_at + compute the deadline (only for tasks with a timeout)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
 	ectx, workCtx, workCancel, ok := e.intentWorkContext(ctx, t)
@@ -1072,7 +1066,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		a.NodeID, a.Worker = &nid, name
 		emit(a)
 	}
-	label := fmt.Sprintf("%s Ã‚Â· #%d", name, iid)
+	label := fmt.Sprintf("%s Ã‚· #%d", name, iid)
 	workCtx = intercept.WithTaskContext(workCtx, t.ID, label, taskEmit)
 	workCtx = intercept.WithTargetScope(workCtx, t.targetScope(intercept.DefaultTargetWaitBound))
 	if sg := e.statefulGuardForTask(); sg != nil {
@@ -1113,7 +1107,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
 	}
 	e.EndLLMCall(t.ID)
-	// model_error finish Ã¢â€ â€™ a few extra reruns (retry after backoff).
+	// model_error finish → a few extra reruns (retry after backoff).
 	maxRetries, retryBackoff := e.modelErrorRetryPolicy()
 	for attempt := 1; attempt <= maxRetries &&
 		retryableWorkerModelError(reason, err) &&
@@ -1121,7 +1115,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		log.Printf("[worker %s] task %s intent #%d finished with model_error, retrying after %v (%d/%d)",
 			name, t.ID, intent.ID, retryBackoff, attempt, maxRetries)
 		if sleepCtx(workCtx, retryBackoff) {
-			break // cancelled during backoff (kill/pause) Ã¢â€ â€™ handled by the branches below
+			break // cancelled during backoff (kill/pause) → handled by the branches below
 		}
 		e.BeginLLMCall(t.ID)
 		if hasChatMessage {
@@ -1202,7 +1196,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		}
 		return true
 	}
-	// The hard-fallback cancel of task-timeout settlement (not pause, not kill) cancelled this run Ã¢â€ â€™ classify it as....
+	// The hard-fallback cancel of task-timeout settlement (not pause, not kill) cancelled this run → classify it as....
 	if ectx.Err() != nil && e.isSettling(t.ID) {
 		if err := t.Store.SettleIntentClaim(intent.ID, token, "exhausted"); err != nil {
 			log.Printf("[worker %s] task %s intent #%d failed to persist the timeout-settlement state: %v", name, t.ID, intent.ID, err)
@@ -1211,7 +1205,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		e.touch(t.ID)
 		return true
 	}
-	// Task judged complete (done via the regular path) Ã¢â€ â€™ cancelExec above cancelled this run.
+	// Task judged complete (done via the regular path) → cancelExec above cancelled this run.
 	if ectx.Err() != nil && isTerminalStatus(e.m.TaskStatus(t.ID)) {
 		if err := t.Store.SettleIntentClaim(intent.ID, token, "stopped"); err != nil {
 			log.Printf("[worker %s] task %s intent #%d failed to persist the terminal stop: %v", name, t.ID, intent.ID, err)

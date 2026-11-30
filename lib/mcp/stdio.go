@@ -55,13 +55,3 @@ func NewStdioClient(ctx context.Context, server, command string, env map[string]
 	}
 	return c, nil
 }
-
-// newClientWithConn builds a Client over an arbitrary transport (used by tests).
-func newClientWithConn(ctx context.Context, server string, r io.Reader, w io.Writer, closer io.Closer) (*Client, error) {
-	c := &Client{server: server, conn: newConn(r, w), closer: closer}
-	if err := c.initialize(ctx); err != nil {
-		c.Close()
-		return nil, err
-	}
-	return c, nil
-}

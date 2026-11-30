@@ -248,11 +248,11 @@ func (s *Server) FingerprintTarget(ctx context.Context, t *Task, goalURL string)
 		if len(probeExists) > 0 && !anyConsolePath {
 			warnings = append(warnings, fmt.Sprintf("root %s returned JSON (%d) and /login, /signup, /app, /docs are all missing: possible secondary/service vhost; verify the main instance URL", sanitizedURL, resp.StatusCode))
 		} else if strings.Contains(goalLower, "console") {
-			warnings = append(warnings, fmt.Sprintf("root %s returned JSON (%d) while the task goal mentions console â€” verify whether the web console is on another host or path", sanitizedURL, resp.StatusCode))
+			warnings = append(warnings, fmt.Sprintf("root %s returned JSON (%d) while the task goal mentions console — verify whether the web console is on another host or path", sanitizedURL, resp.StatusCode))
 		}
 	}
 	if canonicalHost != "" {
-		warnings = append(warnings, fmt.Sprintf("page references canonical/alternate host %s (task target host is %s) â€” verify vhost alignment", canonicalHost, rootHost))
+		warnings = append(warnings, fmt.Sprintf("page references canonical/alternate host %s (task target host is %s) — verify vhost alignment", canonicalHost, rootHost))
 	}
 
 	fp := &TargetFingerprint{

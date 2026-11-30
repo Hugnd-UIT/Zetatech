@@ -81,7 +81,7 @@ func (r *Registry) Tool() tool.CoreTool {
 	avail := r.listing()
 	return tool.Build(tool.Spec{
 		Name:        "Skill",
-		Description: "Invokes a named skill â€” a reusable procedure â€” and returns its step-by-step instructions for you to follow. Use a skill when the task matches one of the available skills below.",
+		Description: "Invokes a named skill — a reusable procedure — and returns its step-by-step instructions for you to follow. Use a skill when the task matches one of the available skills below.",
 		Prompt:      "Available skills:" + avail,
 		Schema: map[string]any{
 			"type": "object",
@@ -112,7 +112,7 @@ func (r *Registry) Tool() tool.CoreTool {
 			if s.Dir != "" {
 				instructions = strings.ReplaceAll(instructions, "${SKILL_DIR}", s.Dir)
 			}
-			// The skill's body â€” instructions plus any caller-supplied context.
+			// The skill's body — instructions plus any caller-supplied context.
 			body := instructions
 			if strings.TrimSpace(in.Args) != "" {
 				body += "\n\n## Additional context from the caller\n\n" + in.Args
@@ -120,7 +120,7 @@ func (r *Registry) Tool() tool.CoreTool {
 			invocation := llm.SkillInvocationMessage(s.Name, s.Dir, body)
 
 			// The tool_result itself is a short acknowledgement pointing at the injected guidance message.
-			ack := fmt.Sprintf("Skill %q loaded. Its instructions were added to the conversation as a separate guidance message â€” follow them.", s.Name)
+			ack := fmt.Sprintf("Skill %q loaded. Its instructions were added to the conversation as a separate guidance message — follow them.", s.Name)
 			// Host hook: reveal + unlock this skill's MCPs (and any other on-load side effects).
 			if r.OnInvoke != nil {
 				if extra := r.OnInvoke(s); extra != "" {
@@ -153,7 +153,7 @@ func (r *Registry) listing() string {
 			desc = s.WhenToUse
 		}
 		if len(desc) > maxSkillDescChars {
-			desc = desc[:maxSkillDescChars] + "â€¦"
+			desc = desc[:maxSkillDescChars] + "…"
 		}
 		line := "\n- " + s.Name
 		if !namesOnly {
@@ -273,7 +273,7 @@ func (s *stringOrList) UnmarshalYAML(value *yaml.Node) error {
 		}
 		return nil
 	}
-	return nil // unparseable â†’ leave nil rather than fail the whole skill
+	return nil // unparseable → leave nil rather than fail the whole skill
 }
 
 // parseList splits a scalar list value ("a, b" or "[a, b]", quotes optional).

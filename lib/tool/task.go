@@ -210,7 +210,7 @@ func NewManager(sessionID string) (*Manager, error) {
 	}, nil
 }
 
-// cleanStaleSessions removes sibling session directories older than the TTL â€” those belong to sessions that died with....
+// cleanStaleSessions removes sibling session directories older than the TTL — those belong to sessions that died with....
 func cleanStaleSessions(base, current string) {
 	entries, err := os.ReadDir(base)
 	if err != nil {
@@ -600,7 +600,7 @@ func tailFile(path string, maxBytes int) (string, error) {
 	}
 	// Seeking to a byte offset lands mid-rune for any multi-byte output, and this tail goes straight to the model via Manag....
 	tail := string(b)[runeSafeStart(b):]
-	return fmt.Sprintf("[%d KB of earlier output omitted â€” read the output file directly for full output]\n", off/1024) + tail, nil
+	return fmt.Sprintf("[%d KB of earlier output omitted — read the output file directly for full output]\n", off/1024) + tail, nil
 }
 
 // shellCmd returns the platform shell and the argument flags that precede the command string.

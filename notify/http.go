@@ -78,7 +78,7 @@ var httpClient = &http.Client{
 			return errors.New("too many redirects")
 		}
 		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
-			return fmt.Errorf("refusing cross-host redirect (%s â†’ %s)", via[0].URL.Host, req.URL.Host)
+			return fmt.Errorf("refusing cross-host redirect (%s → %s)", via[0].URL.Host, req.URL.Host)
 		}
 		return nil
 	},
@@ -100,7 +100,7 @@ func doJSON(ctx context.Context, method, url string, headers map[string]string, 
 	}
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
-		// Invalid URL â€” most likely the user mistyped the address; a permanent failure.
+		// Invalid URL — most likely the user mistyped the address; a permanent failure.
 		return nil, Permanent(fmt.Errorf("invalid request URL: %s", redactRequestTarget(url)))
 	}
 	if payload != nil {
@@ -111,7 +111,7 @@ func doJSON(ctx context.Context, method, url string, headers map[string]string, 
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		// Connection refused, DNS failure, timeout â€” mostly transient, handed to backoff retries.
+		// Connection refused, DNS failure, timeout — mostly transient, handed to backoff retries.
 		return nil, fmt.Errorf("request failed: %s", redactTransportError(err))
 	}
 	defer resp.Body.Close()
@@ -137,13 +137,13 @@ func snippet(raw []byte) string {
 	return OneLine(string(raw), 200)
 }
 
-// redactRequestTarget compresses a delivery address into "scheme://host/â€¦" for error messages.
+// redactRequestTarget compresses a delivery address into "scheme://host/…" for error messages.
 func redactRequestTarget(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return "(unparseable address)"
 	}
-	return u.Scheme + "://" + u.Host + "/â€¦"
+	return u.Scheme + "://" + u.Host + "/…"
 }
 
 // redactTransportError strips the address from a transport-layer error, keeping only the underlying cause.

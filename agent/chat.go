@@ -66,7 +66,7 @@ func (c *ChatAgent) SetWebSearch(o WebSearchOpts) { c.webSearch = o }
 func (c *ChatAgent) SetGuard(g *guard.Guard) { c.guard = g }
 
 func workSpec(dir string) string {
-	return "\n\n**File output rules**: whenever you need to write a file, write it to the working directory " + dir + " (this is the default CWD â€” relative paths land here, and you may also use this absolute path) â€” do not write to /tmp or other absolute paths."
+	return "\n\n**File output rules**: whenever you need to write a file, write it to the working directory " + dir + " (this is the default CWD — relative paths land here, and you may also use this absolute path) — do not write to /tmp or other absolute paths."
 }
 
 func orchestrator(key string) bool { return key == "coordinator" }

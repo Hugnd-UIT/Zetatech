@@ -9,7 +9,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// --- asset intercept rule CRUD --- Global asset blocklist: exact/fuzzy domainÂ·ipÂ·url + CIDR.
+// --- asset intercept rule CRUD --- Global asset blocklist: exact/fuzzy domain·ip·url + CIDR.
 
 func (s *Server) assetInterceptListRules(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)

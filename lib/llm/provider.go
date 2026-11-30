@@ -63,7 +63,7 @@ type Config struct {
 	Model      string
 	APIVersion string // Anthropic only; default 2023-06-01
 	HTTPClient *http.Client
-	// Proxy, when set, routes all model requests through the given proxy URL â€” "http://", "https://" or "socks5://" (opti....
+	// Proxy, when set, routes all model requests through the given proxy URL — "http://", "https://" or "socks5://" (opti....
 	Proxy string
 	// MaxRetries bounds transient-failure retries on the model request establishment (connection reset / timeout / 429 / 5xx).
 	MaxRetries int
@@ -86,7 +86,7 @@ type Config struct {
 	limiter *rateLimiter // built from RateLimit by NewProvider; shared via the provider
 }
 
-// retries returns the effective retry count (0 â†’ default 3; negative â†’ 0).
+// retries returns the effective retry count (0 → default 3; negative → 0).
 func (c Config) retries() int {
 	if c.MaxRetries == 0 {
 		return 3
@@ -105,7 +105,7 @@ func (c Config) retryDelay(attempt int) time.Duration {
 	return expBackoff(attempt)
 }
 
-// emptyRetries returns the effective empty-response retry count (0 â†’ default emptyResponseRetries; negative â†’ 0).
+// emptyRetries returns the effective empty-response retry count (0 → default emptyResponseRetries; negative → 0).
 func (c Config) emptyRetries() int {
 	if c.EmptyResponseRetries == 0 {
 		return emptyResponseRetries

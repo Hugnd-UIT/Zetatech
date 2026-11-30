@@ -10,7 +10,8 @@ import (
 	"strings"
 )
 
-// webuiDist holds the statically-exported frontend (built with `cd client && npm run build:static`, then copied into se....
+// webuiDist holds the statically-exported frontend copied into server/webui/dist.
+//go:embed all:webui/dist
 var webuiDist embed.FS
 
 // webuiHandler serves the embedded SPA.
@@ -24,7 +25,7 @@ func (s *Server) webuiHandler() http.Handler {
 		if p == "" {
 			p = "index.html"
 		}
-		// 1) exact file (assets: _next/*, favicon.ico, ...) 2) route dir â†’ <p>/index.html (trailingSlash export) 3) <p>.html....
+		// 1) exact file (assets: _next/*, favicon.ico, ...) 2) route dir → <p>/index.html (trailingSlash export) 3) <p>.html....
 		for _, cand := range []string{p, p + "/index.html", p + ".html"} {
 			if serveWebAsset(w, r, root, cand, webuiImmutable(cand)) {
 				return

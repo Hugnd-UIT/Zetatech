@@ -82,7 +82,7 @@ func sizingNodes() []PipelineNode {
 	}
 }
 
-// ProjectedTokenCount measures what this turn's request will actually weigh â€” the only honest input to the pressure l....
+// ProjectedTokenCount measures what this turn's request will actually weigh — the only honest input to the pressure l....
 func ProjectedTokenCount(msgs []CoreMessage, state CompressionState, cfg Config, count TokenCountFn) int {
 	ensureMaps(&state)
 	io := RunPipeline(sizingNodes(), NodeIO{

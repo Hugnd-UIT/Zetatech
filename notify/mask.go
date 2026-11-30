@@ -9,12 +9,12 @@ import (
 // MaskedPrefix is the marker prefix of a masked value.
 const MaskedPrefix = "__masked__"
 
-// MaskedValue generates a masked value: "__masked__" original value too short, no hint given "__masked__:â€¦ab12cd" car....
+// MaskedValue generates a masked value: "__masked__" original value too short, no hint given "__masked__:…ab12cd" car....
 func MaskedValue(secret string) string {
 	if len(secret) <= 6 {
 		return MaskedPrefix
 	}
-	return MaskedPrefix + ":â€¦" + secret[len(secret)-6:]
+	return MaskedPrefix + ":…" + secret[len(secret)-6:]
 }
 
 // IsMasked reports whether a value is a masked value (i.e.

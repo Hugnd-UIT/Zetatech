@@ -28,7 +28,7 @@ type ArchiveRenderInput struct {
 	BlockID   string
 	Tier      Tier
 	SessionID string
-	// CreatedAt is an RFC3339 timestamp supplied by the caller â€” this package does not read the clock.
+	// CreatedAt is an RFC3339 timestamp supplied by the caller — this package does not read the clock.
 	CreatedAt string
 	StartRef  string
 	EndRef    string
@@ -78,7 +78,7 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 	}
 	b.WriteString("---\n\n")
 
-	fmt.Fprintf(&b, "# Archive %s Â· Tier %d Â· %sâ€“%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
+	fmt.Fprintf(&b, "# Archive %s · Tier %d · %s–%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
 	if s := strings.TrimSpace(in.Summary); s != "" {
 		b.WriteString("**Summary** (the version currently in effect in the context):\n\n")
 		for _, line := range strings.Split(s, "\n") {
@@ -108,7 +108,7 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 
 // writeBlockEntry renders an absorbed block: its summary plus both forms of the path to its own archive.
 func writeBlockEntry(b *strings.Builder, blk CompressionBlock) {
-	fmt.Fprintf(b, "## %s Â· Tier %d Â· %sâ€“%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
+	fmt.Fprintf(b, "## %s · Tier %d · %s–%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
 	if blk.Topic != "" {
 		fmt.Fprintf(b, "**%s**\n\n", blk.Topic)
 	}
@@ -141,27 +141,27 @@ func writeMessageEntry(b *strings.Builder, m CoreMessage, ref, level string) {
 	}
 	switch m.ContentType {
 	case CTReasoning:
-		fmt.Fprintf(b, "%s %s Â· %s Â· thinking\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s · %s · thinking\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	case CTToolCall:
-		fmt.Fprintf(b, "%s %s Â· %s Â· tool_use Â· %s\n\n", level, label, m.Role, m.ToolName)
+		fmt.Fprintf(b, "%s %s · %s · tool_use · %s\n\n", level, label, m.Role, m.ToolName)
 		writeFenced(b, m.Text, "json")
 	case CTToolResult:
 		name := m.ToolName
 		if name == "" {
 			name = "tool"
 		}
-		fmt.Fprintf(b, "%s %s Â· tool_result Â· %s\n\n", level, label, name)
+		fmt.Fprintf(b, "%s %s · tool_result · %s\n\n", level, label, name)
 		writeFenced(b, m.Text, "")
 	default:
-		fmt.Fprintf(b, "%s %s Â· %s\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s · %s\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	}
 }
 
-// writeFenced wraps body in a code fence long enough to survive any fence the body itself contains â€” tool output freq....
+// writeFenced wraps body in a code fence long enough to survive any fence the body itself contains — tool output freq....
 func writeFenced(b *strings.Builder, body, lang string) {
 	fence := "```"
 	for strings.Contains(body, fence) {

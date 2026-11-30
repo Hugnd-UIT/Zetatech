@@ -45,7 +45,7 @@ type WebSearchConfig struct {
 	DeepSeekBaseURL string
 	DeepSeekAPIKey  string
 	DeepSeekModel   string
-	// Proxy, when set, routes search requests through this http(s) proxy URL â€” useful when the search endpoint is only re....
+	// Proxy, when set, routes search requests through this http(s) proxy URL — useful when the search endpoint is only re....
 	Proxy string
 	// CACert / InsecureTLS mirror WebFetchConfig: trust a proxy's CA in addition to the system roots (CACert), or skip TLS....
 	CACert      string
@@ -60,7 +60,7 @@ func NewWebSearch(cfg WebSearchConfig) (CoreTool, error) {
 	}
 	return Build(Spec{
 		Name:        "web_search",
-		Description: "Search the web and return a ranked list of results (title, URL, description) â€” metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
+		Description: "Search the web and return a ranked list of results (title, URL, description) — metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -191,7 +191,7 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 	}
 }
 
-// â”€â”€â”€ DuckDuckGo (ddgs) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”....
+// ─── DuckDuckGo (ddgs) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”....
 
 const ddgsEndpoint = "https://html.duckduckgo.com/html/"
 
@@ -209,7 +209,7 @@ func (p *ddgsProvider) Search(ctx context.Context, query string, limit int) ([]S
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	// A browser-like UA â€” the endpoint blocks obviously-automated clients.
+	// A browser-like UA — the endpoint blocks obviously-automated clients.
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
 	req.Header.Set("Referer", "https://html.duckduckgo.com/")
 	resp, err := p.client.Do(req)
@@ -294,7 +294,7 @@ func unwrapDDGHref(href string) string {
 	return ""
 }
 
-// â”€â”€â”€ Brave Search (free tier) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
+// ─── Brave Search (free tier) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
 
 const braveEndpoint = "https://api.search.brave.com/res/v1/web/search"
 
@@ -351,7 +351,7 @@ func (p *braveProvider) Search(ctx context.Context, query string, limit int) ([]
 	return out, nil
 }
 
-// â”€â”€â”€ Tavily Search â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€....
+// ─── Tavily Search ───────────────────────────────....
 
 const tavilyEndpoint = "https://api.tavily.com/search"
 
@@ -501,7 +501,7 @@ func (p *keenableProvider) Search(ctx context.Context, query string, limit int) 
 	return out, nil
 }
 
-// â”€â”€â”€ DeepSeek (server-side web search) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
+// ─── DeepSeek (server-side web search) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
 
 // deepseekMessagesURL normalizes a profile base URL to the messages endpoint, tolerating bases written with or without....
 func deepseekMessagesURL(base string) string {
@@ -578,7 +578,7 @@ func (p *deepseekProvider) Search(ctx context.Context, query string, limit int) 
 // parseDeepSeekStream pulls web_search_tool_result blocks out of the SSE stream.
 func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	sc := bufio.NewScanner(io.LimitReader(r, maxFetchBytes))
-	// A single result frame carries ~10 hits each with a multi-KB encrypted_content payload â€” observed at ~58KB, already....
+	// A single result frame carries ~10 hits each with a multi-KB encrypted_content payload — observed at ~58KB, already....
 	sc.Buffer(make([]byte, 0, 64*1024), maxFetchBytes)
 
 	var out []SearchResult
@@ -650,7 +650,7 @@ func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	return out, nil
 }
 
-// â”€â”€â”€ small helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── small helpers ───────────────────────────────────────────────────────────
 
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {

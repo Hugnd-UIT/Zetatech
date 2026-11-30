@@ -30,25 +30,25 @@ const (
   key facts from it.
 - Verbose command output (build/test logs, git diff, package installs, directory
   listings) where you have already used the information you need.
-- Exploration that led nowhere â€” keep the one-line lesson, compress the rest.
+- Exploration that led nowhere — keep the one-line lesson, compress the rest.
 - Repeated reads of the same file, or repeated status checks, once the decision is
   recorded.
 - Resolved discussion threads where the decision is captured in the summary or in
   code.
 - Intermediate steps of a completed multi-step task, once the final result is
   recorded.
-- A task phase has ended â€” bug found, root cause identified, research sprint
+- A task phase has ended — bug found, root cause identified, research sprint
   wrapped, feature shipped.`
 
 	sectionWhenNotToCompress = `WHEN NOT TO COMPRESS
 
 - Content the current step is actively reading or reasoning about.
-- Important user messages â€” preserve their exact intent, constraints, and
+- Important user messages — preserve their exact intent, constraints, and
   acceptance criteria. If a message in the range must stay verbatim, shrink the
   range to exclude it rather than compressing it.
-- Protected tool outputs â€” these are hard-excluded and will be dropped from your
+- Protected tool outputs — these are hard-excluded and will be dropped from your
   range automatically; you do not need to work around them.
-- The most recent messages and the last user message â€” these sit in a protected
+- The most recent messages and the last user message — these sit in a protected
   zone and cannot be compressed. A range entirely inside that zone is rejected.`
 
 	sectionCompressTool = `THE COMPRESS TOOL
@@ -56,7 +56,7 @@ const (
   Single range:
     Compress({ content: [{ startId: "m00150", endId: "m00220", summary: "..." }] })
 
-  Batch â€” multiple unrelated ranges, each with its own topic and summary
+  Batch — multiple unrelated ranges, each with its own topic and summary
   (preferred: one call does more work and the batch is validated as a unit):
     Compress({ content: [
       { topic: "Auth exploration", startId: "m00150", endId: "m00220", summary: "..." },
@@ -70,7 +70,7 @@ const (
   archive file's metadata. Give each range its own topic when batching.
 
   summaryMaxChars raises the per-summary limit above the 20000-char default. Use it
-  when the content genuinely needs more detail â€” do not truncate critical
+  when the content genuinely needs more detail — do not truncate critical
   information just to fit.`
 
 	sectionMultiTier = `MULTI-TIER COMPRESSION
@@ -98,14 +98,14 @@ Tier 3 is terminal. Compressing tier-3 blocks into another tier-3 block reclaims
 nothing and is rejected unless the range also contains new uncompressed messages.`
 
 	// The closing clause of the efficiency note is deliberate.
-	defaultEfficiencyNote = `This is an efficiency nudge to compress early and keep context lean â€” not an
+	defaultEfficiencyNote = `This is an efficiency nudge to compress early and keep context lean — not an
 overflow warning. A separate, stronger alert will appear if the context is
 actually full.
 
 Pick the ranges below that the current step no longer needs and compress them now,
-in one batched call. If none qualify, continue working â€” this is advisory.`
+in one batched call. If none qualify, continue working — this is advisory.`
 
-	defaultEmergencyHeader = `âš ï¸ Context limit reached â€” compress now. Prioritize consumed tool outputs.`
+	defaultEmergencyHeader = `âš ï¸ Context limit reached — compress now. Prioritize consumed tool outputs.`
 
 	defaultT2Guidance = `Your tier-1 compression summaries have accumulated. Distill them into a single
 denser tier-2 summary. Use block IDs as boundaries (startId and endId as bN).`
@@ -116,7 +116,7 @@ tier-3 ultra-condensed summary. Use block IDs as boundaries (startId and endId a
 
 // truncationNotice tells the model why some tool output looks cut, and what not to do about it.
 func truncationNotice(n int) string {
-	return fmt.Sprintf(`%d tool result(s) were mechanically truncated to keep this request valid â€” look for
+	return fmt.Sprintf(`%d tool result(s) were mechanically truncated to keep this request valid — look for
 "%s". Do NOT re-run those tools: that re-inflates the
 context you are about to overflow. Compress instead. The truncation is applied only
 to what is sent, never to the stored history, so it is undone automatically once
@@ -155,7 +155,7 @@ func renderTierNudge(d NudgeDecision, s NudgeSections, breakdown string, isEmerg
 	voice := VoiceGentle
 	if isEmergency {
 		voice = VoiceEmergency
-		trigger = fmt.Sprintf("[EMERGENCY â€” TIER %d %s] Context limit reached â€” distill NOW into a denser summary to reclaim tokens.",
+		trigger = fmt.Sprintf("[EMERGENCY — TIER %d %s] Context limit reached — distill NOW into a denser summary to reclaim tokens.",
 			d.Tier, word)
 	}
 	guidance := sectionOr(s.T2Guidance, defaultT2Guidance)
@@ -251,7 +251,7 @@ func renderGentleNudge(d NudgeDecision, s NudgeSections, breakdown, blockMap str
 		parts = append(parts, "", blockMap)
 	}
 	parts = append(parts, "",
-		"ðŸ’¡ Compress all ranges in one call (pass multiple content entries: `content: [{...}, {...}]`).")
+		"💡 Compress all ranges in one call (pass multiple content entries: `content: [{...}, {...}]`).")
 	return strings.Join(compact(parts), "\n")
 }
 
@@ -299,7 +299,7 @@ type mergedRange struct {
 // FormatRanges lists what may and may not be compressed, oldest first.
 func FormatRanges(compressible []RangeInfo, protected []ProtectedRange) string {
 	if len(compressible) == 0 && len(protected) == 0 {
-		return "[No specific ranges detected â€” compress any consumed content.]"
+		return "[No specific ranges detected — compress any consumed content.]"
 	}
 	var entries []mergedRange
 	for _, r := range compressible {
@@ -365,19 +365,19 @@ func formatRangeLine(e mergedRange) string {
 		if e.userMsgs > 1 {
 			s = "s"
 		}
-		userNote = fmt.Sprintf(" Â· %d user msg%s", e.userMsgs, s)
+		userNote = fmt.Sprintf(" · %d user msg%s", e.userMsgs, s)
 	}
 	switch {
 	case e.protectedTokens > 0 && e.compressibleTokens == 0:
-		return fmt.Sprintf("  %sâ€“%s  %d msgs  %s [PROTECTED: %s â€” not compressible]%s",
+		return fmt.Sprintf("  %s–%s  %d msgs  %s [PROTECTED: %s — not compressible]%s",
 			e.startRef, e.endRef, e.count, FormatTokens(e.tokens), strings.Join(e.protectedTools, ", "), suffix)
 	case e.protectedTokens > 0 && e.compressibleTokens > 0:
-		return fmt.Sprintf("  %sâ€“%s  %d msgs  %s [%s compressible | %s protected: %s]%s%s",
+		return fmt.Sprintf("  %s–%s  %d msgs  %s [%s compressible | %s protected: %s]%s%s",
 			e.startRef, e.endRef, e.count, FormatTokens(e.tokens),
 			FormatTokens(e.compressibleTokens), FormatTokens(e.protectedTokens),
 			strings.Join(e.protectedTools, ", "), userNote, suffix)
 	default:
-		return fmt.Sprintf("  %sâ€“%s  %d msgs  %s [tool %d%% | text %d%%]%s%s",
+		return fmt.Sprintf("  %s–%s  %d msgs  %s [tool %d%% | text %d%%]%s%s",
 			e.startRef, e.endRef, e.count, FormatTokens(e.tokens), e.toolPct, e.textPct, userNote, suffix)
 	}
 }
@@ -397,20 +397,20 @@ func FormatBlockMap(spans []BlockSpan) string {
 	}
 	items := make([]string, 0, len(shown))
 	for _, s := range shown {
-		item := fmt.Sprintf("%s(T%d)=%sâ€“%s", s.BlockID, s.Tier, s.StartRef, s.EndRef)
+		item := fmt.Sprintf("%s(T%d)=%s–%s", s.BlockID, s.Tier, s.StartRef, s.EndRef)
 		items = append(items, item)
 	}
 	prefix := ""
 	if hidden > 0 {
-		prefix = fmt.Sprintf("â€¦+%d older Â· ", hidden)
+		prefix = fmt.Sprintf("…+%d older · ", hidden)
 	}
-	return fmt.Sprintf("Active blocks (%d): %s%s", len(spans), prefix, strings.Join(items, " Â· "))
+	return fmt.Sprintf("Active blocks (%d): %s%s", len(spans), prefix, strings.Join(items, " · "))
 }
 
 // FormatTierTargetBlocks lists what a tier nudge is asking to consolidate.
 func FormatTierTargetBlocks(blocks []CompressionBlock) string {
 	if len(blocks) == 0 {
-		return "Target blocks: (none â€” no tier blocks found)"
+		return "Target blocks: (none — no tier blocks found)"
 	}
 	lines := make([]string, 0, len(blocks))
 	for _, b := range blocks {
@@ -419,7 +419,7 @@ func FormatTierTargetBlocks(blocks []CompressionBlock) string {
 		if b.Topic != "" {
 			topic = fmt.Sprintf(`  %q`, b.Topic)
 		}
-		lines = append(lines, fmt.Sprintf("  %s  %d msgs  %sâ†’%s%s",
+		lines = append(lines, fmt.Sprintf("  %s  %d msgs  %s→%s%s",
 			b.BlockID, len(b.EffectiveMessageIDs),
 			FormatTokens(b.CompressedTokens), FormatTokens(summaryTokens), topic))
 	}

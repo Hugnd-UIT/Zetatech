@@ -242,7 +242,7 @@ func firstLine(s string, max int) string {
 		s = head
 	}
 	if utf8.RuneCountInString(s) > max {
-		s = string([]rune(s)[:max]) + "Ã¢â‚¬Â¦"
+		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
 }

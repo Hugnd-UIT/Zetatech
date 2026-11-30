@@ -9,7 +9,7 @@ Under an **authorized** engagement, discover as completely as possible: **backen
 
 ---
 
-## Boundaries and prohibitions (agents must read Â· violation means going out of bounds)
+## Boundaries and prohibitions (agents must read · violation means going out of bounds)
 
 This skill **only performs API / parameter-surface reconnaissance**; it is not the vulnerability-hunting or exploitation phase.
 
@@ -26,9 +26,9 @@ This skill **only performs API / parameter-surface reconnaissance**; it is not t
 1. Use `preload.js` / `runtime-harvest.js` to **intercept and stub** bootstrap endpoints such as login, permissions, and menus;
 2. Return mock bodies for business query endpoints that are **structurally correct, carry a success business code, and may have empty data**;
 3. Keep the frontend rendering post-login pages even without a backend or under 401s, thereby triggering more XHR/fetch/WebSocket traffic;
-4. **Empty data, blank tables, and placeholder UI are all expected** â€” do not switch to real login or vulnerability testing over them.
+4. **Empty data, blank tables, and placeholder UI are all expected** — do not switch to real login or vulnerability testing over them.
 
-**In one sentence**: use mocks to pry open frontend routes and component mounting and **record outbound requests only**; what the backend returns does not matter â€” what matters is **which other endpoints the frontend still calls**.
+**In one sentence**: use mocks to pry open frontend routes and component mounting and **record outbound requests only**; what the backend returns does not matter — what matters is **which other endpoints the frontend still calls**.
 
 ### Hard process prohibitions
 
@@ -36,7 +36,7 @@ This skill **only performs API / parameter-surface reconnaissance**; it is not t
 |---|---|
 | grep/curl/Read the main entry `index-*.js` to extract API paths before Phase 1 completes | Run `OUTDIR/harvest-static.py` |
 | Hand-writing harvest replacement scripts such as `extract_apis.py` | Edit `OUTDIR/harvest-static.py` and rerun |
-| Repeating the same grep/command after â‰¥2 failures | Switch strategy: read tool_logs, adjust harvest, consult reference |
+| Repeating the same grep/command after ≥2 failures | Switch strategy: read tool_logs, adjust harvest, consult reference |
 | Skipping gates A/B and running the originals straight from `scripts/` | Copy into OUTDIR and adapt to the target |
 | Real usernames/passwords, OTP, OAuth and other authentication | stub/mock (see above) |
 | Skipping stubs "to get real data" and running privilege-escalation/injection tests | Record outbound only; that is the recon boundary |
@@ -81,9 +81,9 @@ Recon may only be declared complete when all of the following hold:
 
 `scripts/` are reference templates only; it is **forbidden** to run the originals directly and treat the results as final.
 
-**Rule**: read first â†’ adapt to the target â†’ write into `OUTDIR` (e.g. `recon/`) â†’ record `CHANGES.md`; if it does not fit, rewrite per the methodology and borrow only the structure.
+**Rule**: read first → adapt to the target → write into `OUTDIR` (e.g. `recon/`) → record `CHANGES.md`; if it does not fit, rewrite per the methodology and borrow only the structure.
 
-| Gate | When | Reference script â†’ OUTDIR copy | Commonly required edits |
+| Gate | When | Reference script → OUTDIR copy | Commonly required edits |
 |---|---|---|---|
 | **A (static)** | After Phase 0, before the **first** harvest/spider run | `harvest-static.py` / `spider.py` | **Most sites run fine with the default regex**; only adjust the endpoint regex, webpack/Vite `publicPath`, or MPA exclude/cookie when the manifest/dialect does not match |
 | **B (runtime)** | After Phase 2, before running depth/coverage | `runtime-harvest.js` / `preload.js` + `config.json` | Cookie/localStorage keys, neutralized success values, stubs, login regex, API prefix, hash/history routing |
@@ -93,12 +93,12 @@ Recon may only be declared complete when all of the following hold:
 | Step | Required | Prohibited |
 |---|---|---|
 | After Phase 0 | Next Bash command = `python3 OUTDIR/harvest-static.py <URL> OUTDIR` | curl/grep/Read the main entry `index-*.js` (usually >500KB) |
-| Gate A | Copy the script â†’ make small edits as needed â†’ **run immediately** | Hand-extracting APIs first and only then deciding whether to harvest |
+| Gate A | Copy the script → make small edits as needed → **run immediately** | Hand-extracting APIs first and only then deciding whether to harvest |
 | Before Phase 1 completes | Verify outputs with `wc -l`; on 404s fix harvest and retry | Hand-written extract scripts; repeatedly grepping URLs that were never downloaded |
 | From Phase 1b on | grep only `OUTDIR/js/*.js` | Substituting the main bundle for harvest |
 
-- âœ… Copy `harvest-static.py` â†’ (optionally) adjust regex â†’ **run immediately**
-- âŒ curl the main bundle â†’ grep repeatedly â†’ write a throwaway extract â†’ harvest only at the end
+- ✅ Copy `harvest-static.py` → (optionally) adjust regex → **run immediately**
+- âŒ curl the main bundle → grep repeatedly → write a throwaway extract → harvest only at the end
 - **MPA**: after Phase 0 the next Bash command = `python3 OUTDIR/spider.py ...`
 
 ---
@@ -110,7 +110,7 @@ Recon may only be declared complete when all of the following hold:
 | Large files | >100KB `index-*.js` files are **forbidden** to Read/grep into context; batch-process them with OUTDIR scripts |
 | grep output | Must use `\| head -20` or `-m 5`; keep only path summaries in the conversation, do not paste bundle fragments |
 | Verification | Use `wc -l`, `ls \| wc -l`; do not Read whole directories |
-| Regex first probes | Optional, â‰¤1 time, only on â‰¤50KB small chunks or HTML; official static results come from harvest |
+| Regex first probes | Optional, ≤1 time, only on ≤50KB small chunks or HTML; official static results come from harvest |
 | reference | Recipes/templates/troubleshooting live in [reference.md](reference.md); do not inline the full text repeatedly |
 
 ---
@@ -119,51 +119,51 @@ Recon may only be declared complete when all of the following hold:
 
 ```
 Phase 0 classify + OUTDIR
-  â†’ Gate A â†’ Phase 1 harvest (â˜… run immediately â˜…)
-  â†’ Phase 1b parameter reverse engineering
-  â†’ Phase 2 three auth gates â†’ config.json
-  â†’ Gate B â†’ Phase 3 runtime + parameter matrix
-  â†’ Phase 4 permission tree (if needed) â†’ rerun Phase 3
-  â†’ Phase 5 merge report + insert_assets batch-inserts every discovered service and endpoint API asset; never omit a discovered asset when inserting
+  → Gate A → Phase 1 harvest (★ run immediately ★)
+  → Phase 1b parameter reverse engineering
+  → Phase 2 three auth gates → config.json
+  → Gate B → Phase 3 runtime + parameter matrix
+  → Phase 4 permission tree (if needed) → rerun Phase 3
+  → Phase 5 merge report + insert_assets batch-inserts every discovered service and endpoint API asset; never omit a discovered asset when inserting
 ```
 
 Check items off in order; **do not move to the next phase before the previous one completes**.
 
-1. [ ] **Phase 0**: initial SPA/MPA triage; create `OUTDIR` â†’ [Phase 0](#phase-0--classification)
-2. [ ] **Gate A + Phase 1**: copy the script â†’ harvest **immediately** â†’ verify with `wc -l` â†’ [Phase 1](#phase-1--static)
-3. [ ] **Phase 1b**: anchor window expansion + binding layer â†’ `param_candidates.json` â†’ [Phase 1b](#phase-1b--parameter-reverse-engineering)
-4. [ ] **Phase 2**: the three auth gates â†’ `config.json` â†’ [Phase 2](#phase-2--the-three-auth-gates)
-5. [ ] **Gate B**: adjust the runtime scripts â†’ [Phase 3](#phase-3--runtime)
-6. [ ] **Phase 3**: depth / coverage / both; confirm we are inside the shell; parameter trigger matrix â†’ `param_samples.json`
-7. [ ] **Phase 4** (if needed): permission tree â†’ patch stubs â†’ rerun Phase 3 â†’ [Phase 4](#phase-4--permission-tree-restoration)
-8. [ ] **Phase 5**: merge outputs + report + `insert_assets` â†’ [Phase 5](#phase-5--merge-and-report)
+1. [ ] **Phase 0**: initial SPA/MPA triage; create `OUTDIR` → [Phase 0](#phase-0--classification)
+2. [ ] **Gate A + Phase 1**: copy the script → harvest **immediately** → verify with `wc -l` → [Phase 1](#phase-1--static)
+3. [ ] **Phase 1b**: anchor window expansion + binding layer → `param_candidates.json` → [Phase 1b](#phase-1b--parameter-reverse-engineering)
+4. [ ] **Phase 2**: the three auth gates → `config.json` → [Phase 2](#phase-2--the-three-auth-gates)
+5. [ ] **Gate B**: adjust the runtime scripts → [Phase 3](#phase-3--runtime)
+6. [ ] **Phase 3**: depth / coverage / both; confirm we are inside the shell; parameter trigger matrix → `param_samples.json`
+7. [ ] **Phase 4** (if needed): permission tree → patch stubs → rerun Phase 3 → [Phase 4](#phase-4--permission-tree-restoration)
+8. [ ] **Phase 5**: merge outputs + report + `insert_assets` → [Phase 5](#phase-5--merge-and-report)
 
 ---
 
-## Phase 0 â€” Classification
+## Phase 0 — Classification
 
 Fetch the entry HTML and **create `OUTDIR`** (do not modify the skill's `scripts/`):
 
-- **SPA**: empty shell + `<div id=app>` + chunks â†’ Phase 1â€“5
-- **MPA**: SSR + `<form>`, no endpoint bundle â†’ after gate A:
+- **SPA**: empty shell + `<div id=app>` + chunks → Phase 1–5
+- **MPA**: SSR + `<form>`, no endpoint bundle → after gate A:
 
 ```bash
 python3 recon/spider.py <BASE_URL> <OUTDIR> [--cookie "session=..."] [--max 300] [--depth 5] [--exclude "logout|delete|destroy"]
 ```
 
-Produces `forms.txt`, `links.txt`, `api_inline.txt`. For an SPA, if forms â‰ˆ 0 â†’ switch to Phase 1.
+Produces `forms.txt`, `links.txt`, `api_inline.txt`. For an SPA, if forms ≈ 0 → switch to Phase 1.
 
 ---
 
-## Phase 1 â€” Static
+## Phase 1 — Static
 
-Follow [Scripts and gates](#scripts-and-gates) Â· [Tooling and output constraints](#tooling-and-output-constraints).
+Follow [Scripts and gates](#scripts-and-gates) · [Tooling and output constraints](#tooling-and-output-constraints).
 
 ```bash
 python3 recon/harvest-static.py <BASE_URL> <OUTDIR>
 ```
 
-harvest: parse HTML scripts â†’ webpack/Vite manifest â†’ download all lazy chunks â†’ produce `js/`, `api_static.txt`, `routes.txt`, `chunkmap.txt`.
+harvest: parse HTML scripts → webpack/Vite manifest → download all lazy chunks → produce `js/`, `api_static.txt`, `routes.txt`, `chunkmap.txt`.
 
 ```bash
 wc -l OUTDIR/api_static.txt OUTDIR/routes.txt
@@ -171,15 +171,15 @@ ls OUTDIR/js | wc -l
 ```
 
 - chunk count vs manifest: on 404s fix harvest and retry; do not hand-curl chunks one by one
-- Too few entries in `api_static.txt` â†’ loosen the endpoint regex inside OUTDIR and rerun (see reference)
+- Too few entries in `api_static.txt` → loosen the endpoint regex inside OUTDIR and rerun (see reference)
 
-### Phase 1b â€” Parameter reverse engineering
+### Phase 1b — Parameter reverse engineering
 
 Paths come from Phase 1; parameter fields need separate recon. See [Tooling and output constraints](#tooling-and-output-constraints) for grep rules.
 
-**Completion bar**: for every important endpoint you can answer â€” field names, transport location, type inference, required or not, sample values, confidence.
+**Completion bar**: for every important endpoint you can answer — field names, transport location, type inference, required or not, sample values, confidence.
 
-#### 1b.0 â€” Transport shapes
+#### 1b.0 — Transport shapes
 
 | Shape | Where parameters live | Look first statically |
 |---|---|---|
@@ -192,7 +192,7 @@ Paths come from Phase 1; parameter fields need separate recon. See [Tooling and 
 
 Output: annotate each endpoint with `transport: query|json|form|graphql|encrypted`.
 
-#### 1b.1 â€” Anchor window expansion
+#### 1b.1 — Anchor window expansion
 
 Anchor on a known path and widen the window to find the payload-assembly object:
 
@@ -212,25 +212,25 @@ grep -rhoaE '(params|data|body|payload)\s*:\s*\{' OUTDIR/js/*.js | head -20
 
 Type leftovers: `yup`/`zod`/rules, `Form.Item name=`, embedded Swagger.
 
-â†’ `param_candidates.json`:`{ path, fields[], source: "static-callsite", confidence }`
+→ `param_candidates.json`:`{ path, fields[], source: "static-callsite", confidence }`
 
-#### 1b.2 â€” Binding layer
+#### 1b.2 — Binding layer
 
 ```
-Form field â†’ onFinish/handleSubmit â†’ transform â†’ API payload
+Form field → onFinish/handleSubmit → transform → API payload
 ```
 
 | Binding source | Technique |
 |---|---|
-| Form submit | Follow submit â†’ transform â†’ API |
-| Table search | `getFieldsValue()` â†’ `params` |
+| Form submit | Follow submit → transform → API |
+| Table search | `getFieldsValue()` → `params` |
 | Route | `:id` / `?tab=` |
 | Interceptor | Global `tenantId`, pagination, sign |
-| Enum select | `options` â†’ API enum values |
+| Enum select | `options` → API enum values |
 
 Use the DevTools call stack to walk up from `fetch`/`XHR.send` to the payload-assembly function.
 
-#### 1b.3 â€” Three payload-assembly questions (â‰  Phase 2's three auth gates)
+#### 1b.3 — Three payload-assembly questions (≠ Phase 2's three auth gates)
 
 | Question | What to answer |
 |---|---|
@@ -240,13 +240,13 @@ Use the DevTools call stack to walk up from `fetch`/`XHR.send` to the payload-as
 
 The interceptor gate (Phase 2) is also where globally injected fields get read (Authorization, `X-Tenant-Id`, sign).
 
-#### 1b.4 â€” Connecting to Phase 3
+#### 1b.4 — Connecting to Phase 3
 
 Candidate fields come from the static/binding layers; **required/optional/conditional dependencies** need the Phase 3 parameter matrix + diff + Phase 5 error-driven inference.
 
 ---
 
-## Phase 2 â€” The three auth gates
+## Phase 2 — The three auth gates
 
 grep in `OUTDIR/js/` (with `head`) and write the findings into `config.json` (recipes in reference):
 
@@ -256,11 +256,11 @@ grep in `OUTDIR/js/` (with `head`) and write the findings into `config.json` (re
 | **Interceptor gate** | What triggers a redirect to `/login`? | `response_code`, `errno`, axios interceptor |
 | **Content gate** | Where do menus/permissions come from? | `menu`, `permission`, `role`, `acl`, `routes` |
 
-Never treat a localStorage key name as a credential â€” confirm it from chunks/the request chain.
+Never treat a localStorage key name as a credential — confirm it from chunks/the request chain.
 
 **Exit = gate B**: land the conclusions in `config.json` and edit `OUTDIR/runtime-harvest.js` / `preload.js`.
 
-### Phase 2b â€” API observation (optional)
+### Phase 2b — API observation (optional)
 
 Use the OUTDIR copy of `preload.js` to confirm session key names, Authorization, and nested API URLs:
 
@@ -276,9 +276,9 @@ Every coverage round exports: `__API_RECON_LOG__`, `__API_RECON_DETAIL__`, `__AP
 
 ---
 
-## Phase 3 â€” Runtime
+## Phase 3 — Runtime
 
-Gate B must have passed; follow [Boundaries and prohibitions](#boundaries-and-prohibitions-agents-must-read--violation-means-going-out-of-bounds) Â· the credential-free mock strategy.
+Gate B must have passed; follow [Boundaries and prohibitions](#boundaries-and-prohibitions-agents-must-read--violation-means-going-out-of-bounds) · the credential-free mock strategy.
 
 Set `"runtimeMode": "depth" | "coverage" | "both"` in `config.json` (template in reference).
 
@@ -287,7 +287,7 @@ Set `"runtimeMode": "depth" | "coverage" | "both"` in `config.json` (template in
 | Layer | Scope | Purpose |
 |---|---|---|
 | L1 precise | auth/permissions/bootstrap stubs | Pass first-screen auth |
-| L2 negative fix-up | All JSON responses | Not-logged-in code â†’ success |
+| L2 negative fix-up | All JSON responses | Not-logged-in code → success |
 | L3 fallback | `/api` etc. not matched by L1 | Empty success body to pry open the UI |
 
 - **depth**: fake auth + `forward` to patch business codes + `stubs`; iterate `routes` (hash/history); produce `runtime_api.json`
@@ -300,14 +300,14 @@ cd recon && npm install
 node runtime-harvest.js config.json
 ```
 
-### 3b â€” Coverage dynamic enumeration (mandatory)
+### 3b — Coverage dynamic enumeration (mandatory)
 
-1. Main nav/sidebar â€” click each item, wait 1â€“3s for the network
-2. Tabs â€” `role=tab`, `.ant-tabs-tab`
-3. Tables â€” first-row view/edit/detail
-4. Toolbars â€” export, filter, create (**avoid irreversible deletes**)
-5. On entering each module â€” merge APIs/routes
-6. SPA â€” controlled `pushState` for paths not covered by `routes.txt` (forbidden for MPA)
+1. Main nav/sidebar — click each item, wait 1–3s for the network
+2. Tabs — `role=tab`, `.ant-tabs-tab`
+3. Tables — first-row view/edit/detail
+4. Toolbars — export, filter, create (**avoid irreversible deletes**)
+5. On entering each module — merge APIs/routes
+6. SPA — controlled `pushState` for paths not covered by `routes.txt` (forbidden for MPA)
 
 **Parameter trigger matrix** (mandatory): record once per operation type per module and **diff the multiple samples**:
 
@@ -319,7 +319,7 @@ node runtime-harvest.js config.json
 | Create/edit | Full entity |
 | Bulk/export/sort | `ids[]`, `exportType`, `sortField` |
 
-**Under stubs the outbound body/headers are still real** â€” the request is the source of truth. Recording â†’ `scan_raw.json`, `param_samples.json`, `api_detail.json`.
+**Under stubs the outbound body/headers are still real** — the request is the source of truth. Recording → `scan_raw.json`, `param_samples.json`, `api_detail.json`.
 
 - **Vue**: `neutralizeVueRouter: true` + document-start preload
 - **React**: `routes.txt` + sidebar clicks + `pushState`
@@ -327,9 +327,9 @@ node runtime-harvest.js config.json
 
 ---
 
-## Phase 4 â€” Permission tree restoration
+## Phase 4 — Permission tree restoration
 
-**Trigger**: blank module pages / only bootstrap (e.g. locale) per route â†’ the content gate has not passed.
+**Trigger**: blank module pages / only bootstrap (e.g. locale) per route → the content gate has not passed.
 
 | Symptom | Meaning |
 |---|---|
@@ -343,7 +343,7 @@ grep -rhoaE '"/api[^"]*(permission|perm|role|menu|acl)[^"]*"' OUTDIR/js/*.js | s
 grep -rhoaE 'userRouteAuth|getResultTree|routeMap|routeLink|menuList|authList' OUTDIR/js/*.js | head -20
 ```
 
-Typical chain: `role_permissions` (flat codes) + `permissions/all` (tree) â†’ `getResultTree` â†’ `userRouteAuth[CODE].url`.
+Typical chain: `role_permissions` (flat codes) + `permissions/all` (tree) → `getResultTree` → `userRouteAuth[CODE].url`.
 
 ```bash
 python3 recon/route-map.py recon/js recon/
@@ -358,7 +358,7 @@ After updating `config.json`, **rerun Phase 3**. For large SPAs tune `waitUntil`
 
 ---
 
-## Phase 5 â€” Merge and report
+## Phase 5 — Merge and report
 
 ### Output table
 
@@ -375,11 +375,11 @@ After updating `config.json`, **rerun Phase 3**. For large SPAs tune `waitUntil`
 | `site_map.json` | 5 | Routes, APIs, params, feature points, limitations |
 | **insert_assets** | 5 | Write all service and endpoint assets into the asset store |
 
-### 5b â€” Parameter merging
+### 5b — Parameter merging
 
 Diff from `param_samples.json`; there is **no universal merge script**. Confidence rules are in reference J7 (high/medium/low/awaiting-trigger).
 
-### 5c â€” Error-driven inference
+### 5c — Error-driven inference
 
 Within the authorized scope you may send incomplete requests to read 400s (**this is parameter recon, not vulnerability testing**): `field 'x' is required`, enum errors, etc. Watch for `data` wrapping, `variables`, and pre-encryption `bizData`.
 
@@ -413,8 +413,8 @@ More fields and grep recipes in [reference.md](reference.md).
 - **Framework-agnostic**: webpack/Vite/Angular lazy loading works the same way
 - **Transport**: REST/JSON, GraphQL, WebSocket, SSE; gRPC-web is out of scope
 - **SSR**: client-side fetch is recordable; RSC/Server Actions are not fully enumerable
-- **Blind spots**: JSVMP, WASM, strict HMAC/mTLS â†’ static + note limitations
-- **Parameter blind spots**: conditional coupling, hidden params, WASM payload assembly â†’ "awaiting trigger" / "unreachable"
+- **Blind spots**: JSVMP, WASM, strict HMAC/mTLS → static + note limitations
+- **Parameter blind spots**: conditional coupling, hidden params, WASM payload assembly → "awaiting trigger" / "unreachable"
 - **Static is the safety net**: when runtime is blocked, static can still enumerate endpoints
 
 ---

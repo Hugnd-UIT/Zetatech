@@ -189,7 +189,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		defer s.cfgMu.Unlock()
 		return s.llmOn
 	})
-	// Wire DB-stored prompt templates into the agents (new design plan Ã‚Â§3.3 / Ã‚Â§5a).
+	// Wire DB-stored prompt templates into the agents (new design plan §3.3 / §5a).
 	if m.pg != nil {
 		agent.SetPromptOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
@@ -202,7 +202,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return t, true
 		})
-		// Wire DB-stored wrap-up (settlement) prompts. Empty column Ã¢â€ â€™ built-in default.
+		// Wire DB-stored wrap-up (settlement) prompts. Empty column → built-in default.
 		agent.SetWrapupOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.WrapupPrompt == "" {
@@ -210,7 +210,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.WrapupPrompt, true
 		})
-		// Wire DB-stored wrap-up turn budgets. 0 / missing Ã¢â€ â€™ built-in per-agent default.
+		// Wire DB-stored wrap-up turn budgets. 0 / missing → built-in per-agent default.
 		agent.SetWrapupMaxTurnsOverride(func(key string) (int, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.WrapupMaxTurns <= 0 {
@@ -218,7 +218,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.WrapupMaxTurns, true
 		})
-		// Wire DB-stored TASK-TIMEOUT wrap-up prompt/turns (worker/planner). Empty/0 Ã¢â€ â€™ default.
+		// Wire DB-stored TASK-TIMEOUT wrap-up prompt/turns (worker/planner). Empty/0 → default.
 		agent.SetWrapupTaskTimeoutOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.TaskTimeoutWrapupPrompt == "" {
@@ -517,7 +517,7 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	win := cfg.CompactionWindow()
 	// chat stays the GLOBAL fallback since one ChatAgent serves many agent keys Ã¢â‚¬â€ its per-agent binding is resolved....
 	s.cfgMu.Lock()
-	// chat agent serves MANY custom agents by key Ã¢â€ â€™ it holds the GLOBAL opts (backend/key) and gates Enabled per-con....
+	// chat agent serves MANY custom agents by key → it holds the GLOBAL opts (backend/key) and gates Enabled per-con....
 	s.chatAgent = agent.NewChatAgent(prov, cfg.Model, s.m.dir, tx, win) // chat page runner
 	s.chatAgent.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	s.chatAgent.SetWebSearch(s.m.WebSearchOpts())
@@ -587,13 +587,13 @@ func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
 func (s *Server) chatUnavailableReason() string {
 	if s.m.pg != nil {
 		if profiles, err := s.m.pg.ListProfiles(); err == nil && len(profiles) == 0 {
-			return "No LLM configured yet: go to System Ã¢â€ â€™ LLM Profiles to add one"
+			return "No LLM configured yet: go to System → LLM Profiles to add one"
 		}
 		if active, err := s.m.pg.ActiveProfile(); err == nil && active == nil {
-			return "No active LLM profile: activate one under System Ã¢â€ â€™ LLM Profiles, or pick one for this conversation"
+			return "No active LLM profile: activate one under System → LLM Profiles, or pick one for this conversation"
 		}
 	}
-	return "LLM not ready for chat: check that System Ã¢â€ â€™ LLM Profiles has a usable, activated profile"
+	return "LLM not ready for chat: check that System → LLM Profiles has a usable, activated profile"
 }
 
 // providerForProfile returns a cached provider+cfg for a profile id, so every agent bound/pinned to the same profile sh....
@@ -624,7 +624,7 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 		s.provCacheMu.Unlock()
 		return s.providerForProfile(id)
 	}
-	if e := s.provByProfile[id]; e != nil { // lost the race Ã¢â€ â€™ keep the winner
+	if e := s.provByProfile[id]; e != nil { // lost the race → keep the winner
 		prov, cfg = e.prov, e.cfg
 	} else {
 		s.provByProfile[id] = &provEntry{prov: prov, cfg: cfg}
@@ -655,7 +655,7 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	ca.SetMaxTokens(maxTokensResolver(cfg))
 	ca.SetNoaEnabled(s.m.NoaCompactionEnabled) // experimental: noa context compaction (read per run)
 	s.profMu.Lock()
-	if ex := s.profChatAgents[id]; ex != nil { // lost the race Ã¢â€ â€™ keep the winner
+	if ex := s.profChatAgents[id]; ex != nil { // lost the race → keep the winner
 		ca = ex
 	} else {
 		s.profChatAgents[id] = ca
@@ -1639,7 +1639,7 @@ func truncateReply(s string) string {
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + "Ã¢â‚¬Â¦"
+	return string(r[:max]) + "…"
 }
 
 type createTaskReq struct {
@@ -1996,7 +1996,7 @@ func (s *Server) taskCoverage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "asset store not enabled")
 		return
 	}
-	// Asset coverage off Ã¢â€ â€™ short-circuits {enabled:false}; the frontend hides the coverage card/progress accordingly.
+	// Asset coverage off → short-circuits {enabled:false}; the frontend hides the coverage card/progress accordingly.
 	if !t.CoverageEnabled {
 		writeJSON(w, 200, &db.Coverage{Enabled: false, ByType: []db.CoverageByType{}})
 		return
@@ -2162,11 +2162,11 @@ func (s *Server) frontier(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
-	// No task param Ã¢â€ â€™ the global "Findings" page: read from the standalone findings table (findings survive task del....
+	// No task param → the global "Findings" page: read from the standalone findings table (findings survive task del....
 	q := r.URL.Query()
 	taskParam := q.Get("task")
 	if taskParam == "" {
-		// With page/limit Ã¢â€ â€™ server-side pagination {items,total,...}; without Ã¢â€ â€™ a bare array (for dashboard aggre....
+		// With page/limit → server-side pagination {items,total,...}; without → a bare array (for dashboard aggre....
 		if q.Get("page") == "" && q.Get("limit") == "" {
 			fs, _ := s.m.pg.ListFindingsFiltered(findingFilterFromQuery(q), 500)
 			assets := s.resolveFindingAssets(fs)
@@ -2266,7 +2266,7 @@ func (s *Server) resolveFindingAssets(fs []*db.DBFinding) map[int64]*db.Asset {
 	return s.resolveAssetIDs(ids)
 }
 
-// resolveAssetIDs de-dupes ids and loads their asset rows into an idÃ¢â€ â€™asset map.
+// resolveAssetIDs de-dupes ids and loads their asset rows into an id→asset map.
 func (s *Server) resolveAssetIDs(ids []int64) map[int64]*db.Asset {
 	assets := map[int64]*db.Asset{}
 	seen := map[int64]bool{}
@@ -2525,7 +2525,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !notified && from != *body.Status {
-			log.Printf("[notify] status-change event not registered finding=%d %sÃ¢â€ â€™%s (status was updated)", id, from, *body.Status)
+			log.Printf("[notify] status-change event not registered finding=%d %s→%s (status was updated)", id, from, *body.Status)
 		}
 	}
 	if body.ReportState != nil {
@@ -2712,7 +2712,7 @@ func (s *Server) intents(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	limit := min(atoiDefault(q.Get("limit"), 300), 500)
-	// No paging params Ã¢â€ â€™ preserve the legacy bare-array response so existing callers (and the poll) keep working unc....
+	// No paging params → preserve the legacy bare-array response so existing callers (and the poll) keep working unc....
 	if q.Get("before") == "" && q.Get("page") == "" {
 		in, err := t.Store.ListByKind(db.KindIntent, limit)
 		if err != nil {
@@ -2723,7 +2723,7 @@ func (s *Server) intents(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, taskNodeDTOs(in))
 		return
 	}
-	// Paged form: ?before=<id> (or ?page as a marker) Ã¢â€ â€™ {items, has_more} so the worker session list can reach past....
+	// Paged form: ?before=<id> (or ?page as a marker) → {items, has_more} so the worker session list can reach past....
 	before := int64(atoiDefault(q.Get("before"), 0))
 	in, hasMore, err := taskIntentHistoryPage(t.Store, before, limit, false, 0)
 	if err != nil {
@@ -3060,7 +3060,7 @@ func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad session")
 		return
 	}
-	if filter.Main && filter.MainSeg == nil { // bare "main" Ã¢â€ â€™ the current segment
+	if filter.Main && filter.MainSeg == nil { // bare "main" → the current segment
 		seg, err := t.Store.CurrentMainSeg()
 		if err != nil {
 			writeErr(w, 500, err.Error())
@@ -3438,7 +3438,7 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// getTrafficHosts returns distinct recorded hosts with counts, for the page's target picker (pick a host Ã¢â€ â€™ filte....
+// getTrafficHosts returns distinct recorded hosts with counts, for the page's target picker (pick a host → filte....
 func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3963,7 +3963,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, err.Error())
 			return
 		}
-		changed = true // the provider chain itself changes shape Ã¢â€ â€™ rebuild
+		changed = true // the provider chain itself changes shape → rebuild
 	}
 	if req.LLMPoolBindFallback != nil {
 		if err := s.m.SetLLMPoolBindFallback(*req.LLMPoolBindFallback); err != nil {
@@ -3995,7 +3995,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		changed = true // capture-off egress is baked into agents at build time Ã¢â€ â€™ rebuild
+		changed = true // capture-off egress is baked into agents at build time → rebuild
 	}
 	if req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.KeenableKey != nil || req.WebSearchProxy != nil {
 		// Fill unspecified fields from current state so a partial PUT doesn't reset them.
@@ -4233,7 +4233,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 				s.engine.emitActivity(t, rec)
 			}
 			maTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
-			resume := func() { s.reviveTask(t) } // set_goals added a goal Ã¢â€ â€™ pulls the task back to running
+			resume := func() { s.reviveTask(t) } // set_goals added a goal → pulls the task back to running
 			// Splice the list of [absolute paths] of uploaded attachments into the message sent to the agent; it uses them to open....
 			mainDir := agent.EnsureRunDir(s.m.dir, maTaskID, 0)
 			agentMsg := composeAgentMessage(agentMessage, turn.Attachments, mainDir)
