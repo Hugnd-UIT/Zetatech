@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Hugnd-UIT/Zetatech/traffic/vm"
 	"github.com/Hugnd-UIT/Zetatech/traffic/rewrite"
+	"github.com/Hugnd-UIT/Zetatech/traffic/vm"
 )
 
 // Opt-in kill switch for constrained Go tampering hooks (P4.2).

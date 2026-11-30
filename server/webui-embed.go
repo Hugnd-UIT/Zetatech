@@ -11,6 +11,7 @@ import (
 )
 
 // webuiDist holds the statically-exported frontend copied into server/webui/dist.
+//
 //go:embed all:webui/dist
 var webuiDist embed.FS
 

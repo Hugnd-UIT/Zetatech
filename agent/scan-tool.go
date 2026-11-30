@@ -685,7 +685,9 @@ func (t *ToolSet) ingestScanOutput() tool.CoreTool {
 			},
 			"path": str("path of the output file, relative to your working directory"),
 		}, "format", "path"),
-		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision { return permission.Allowed() },
+		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
+			return permission.Allowed()
+		},
 		Run: func(ctx context.Context, in json.RawMessage, tc *tool.ToolContext) (tool.Result, error) {
 			return t.needExploration(name, func(ctx context.Context, in json.RawMessage) (tool.Result, error) {
 				return t.runScan(ctx, in, tc)

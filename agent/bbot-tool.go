@@ -268,7 +268,9 @@ func (t *ToolSet) ingestBbot() tool.CoreTool {
 		Schema: obj(map[string]any{
 			"path": str("path of the bbot JSONL output file (output.json), relative to your working directory"),
 		}, "path"),
-		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision { return permission.Allowed() },
+		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
+			return permission.Allowed()
+		},
 		Run: func(ctx context.Context, in json.RawMessage, tc *tool.ToolContext) (tool.Result, error) {
 			return t.needExploration(name, func(ctx context.Context, in json.RawMessage) (tool.Result, error) {
 				return t.runBbot(ctx, in, tc)

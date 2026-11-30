@@ -114,8 +114,8 @@ func (s *Server) taskLLMResolutionHandler(w http.ResponseWriter, r *http.Request
 	roles := map[string]taskLLMResolution{}
 	for responseKey, agentKey := range map[string]string{
 		"manager": "manager",
-		"planner":   "planner",
-		"worker":    "worker",
+		"planner": "planner",
+		"worker":  "worker",
 	} {
 		resolved, err := s.resolveTaskRoleLLM(t, agentKey)
 		if err != nil {

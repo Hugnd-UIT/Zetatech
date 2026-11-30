@@ -329,9 +329,11 @@ func idp(desc string) map[string]any {
 func readTool(name, desc string, schema map[string]any, run func(context.Context, json.RawMessage) (tool.Result, error)) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name: name, Description: desc, Schema: schema,
-		ReadOnly:    func(json.RawMessage) bool { return true },
-		Concurrent:  func(json.RawMessage) bool { return true },
-		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision { return permission.Allowed() },
+		ReadOnly:   func(json.RawMessage) bool { return true },
+		Concurrent: func(json.RawMessage) bool { return true },
+		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
+			return permission.Allowed()
+		},
 		Run: func(ctx context.Context, in json.RawMessage, _ *tool.ToolContext) (tool.Result, error) {
 			return run(ctx, in)
 		},
@@ -350,7 +352,9 @@ func writeRawTool(name, desc string, schema map[string]any, run func(context.Con
 func buildWriteTool(name, desc string, schema map[string]any, raw bool, run func(context.Context, json.RawMessage) (tool.Result, error)) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name: name, Description: desc, Schema: schema, RawInput: raw,
-		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision { return permission.Allowed() },
+		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
+			return permission.Allowed()
+		},
 		Run: func(ctx context.Context, in json.RawMessage, _ *tool.ToolContext) (tool.Result, error) {
 			return run(ctx, in)
 		},
@@ -638,15 +642,15 @@ func inheritedMap(m map[string]any, sourceTaskID int64) map[string]any {
 }
 
 const (
-	relTotalRunes      = 48_000
-	relSourceMax    = 8_000
-	relGoalsMax   = 8
-	relHintsMax   = 6
-	relFactsMax   = 12
-	relFindingsMax  = 6
-	relIntentsMax   = 8
-	relScopeMax   = 12
-	relDigestsMax = 6
+	relTotalRunes  = 48_000
+	relSourceMax   = 8_000
+	relGoalsMax    = 8
+	relHintsMax    = 6
+	relFactsMax    = 12
+	relFindingsMax = 6
+	relIntentsMax  = 8
+	relScopeMax    = 12
+	relDigestsMax  = 6
 )
 
 // overviewTextBudget bounds inherited prompt text while preserving a fair slice

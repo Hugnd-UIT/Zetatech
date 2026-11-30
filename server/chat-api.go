@@ -16,16 +16,16 @@ import (
 
 // chatDTO is the external form of a bridge.
 type chatDTO struct {
-	Kind         string           `json:"kind"`
-	Configured   bool             `json:"configured"`
-	Enabled      bool             `json:"enabled"`
-	Config       map[string]any   `json:"config"`
-	AllowedChats []string         `json:"allowed_chats"`
-	AllowedUsers []string         `json:"allowed_users"`
-	ShareText    bool             `json:"share_text"`
-	SecretKeys   []string         `json:"secret_keys"`
-	Status       chatStatus `json:"status"`
-	UpdatedAt    *time.Time       `json:"updated_at,omitempty"`
+	Kind         string         `json:"kind"`
+	Configured   bool           `json:"configured"`
+	Enabled      bool           `json:"enabled"`
+	Config       map[string]any `json:"config"`
+	AllowedChats []string       `json:"allowed_chats"`
+	AllowedUsers []string       `json:"allowed_users"`
+	ShareText    bool           `json:"share_text"`
+	SecretKeys   []string       `json:"secret_keys"`
+	Status       chatStatus     `json:"status"`
+	UpdatedAt    *time.Time     `json:"updated_at,omitempty"`
 }
 
 type chatBridgeRequest struct {

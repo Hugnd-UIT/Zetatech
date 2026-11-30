@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
-	"github.com/Hugnd-UIT/Zetatech/store"
 	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 

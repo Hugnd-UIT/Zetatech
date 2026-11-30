@@ -33,14 +33,14 @@ type Manager struct {
 	maxTokensFn     func() int
 }
 
-func (m *Manager) SetNoaEnabled(fn func() bool)               { m.noaEnabledFn = fn }
-func (m *Manager) SetNonStreaming(fn func() bool)             { m.nonStreamingFn = fn }
-func (m *Manager) nonStreaming() bool                         { return m.nonStreamingFn != nil && m.nonStreamingFn() }
-func (m *Manager) SetMaxTokens(fn func() int)                 { m.maxTokensFn = fn }
+func (m *Manager) SetNoaEnabled(fn func() bool)              { m.noaEnabledFn = fn }
+func (m *Manager) SetNonStreaming(fn func() bool)            { m.nonStreamingFn = fn }
+func (m *Manager) nonStreaming() bool                        { return m.nonStreamingFn != nil && m.nonStreamingFn() }
+func (m *Manager) SetMaxTokens(fn func() int)                { m.maxTokensFn = fn }
 func (m *Manager) SetCompactionWindowResolver(fn func() int) { m.windowFn = fn }
-func (m *Manager) SetProxy(addr, cert string)                 { m.proxyAddr, m.proxyCACert = addr, cert }
-func (m *Manager) SetWebSearch(opts WebSearchOpts)            { m.webSearch = opts }
-func (m *Manager) SetSteerWork(fn func(int64, string) error)  { m.steerWork = fn }
+func (m *Manager) SetProxy(addr, cert string)                { m.proxyAddr, m.proxyCACert = addr, cert }
+func (m *Manager) SetWebSearch(opts WebSearchOpts)           { m.webSearch = opts }
+func (m *Manager) SetSteerWork(fn func(int64, string) error) { m.steerWork = fn }
 
 func (m *Manager) maxTokens() int {
 	if m.maxTokensFn == nil {

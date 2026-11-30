@@ -196,9 +196,9 @@ func (g *Guard) request(ctx context.Context, sc intercept.TargetScope, ev hook.E
 	}
 	t := unpinned[0]
 	return intercept.TargetResult{
-		Code: intercept.TargetApprovalPending,
-		Host: t.Host,
-		Port: t.Port,
+		Code:   intercept.TargetApprovalPending,
+		Host:   t.Host,
+		Port:   t.Port,
 		Reason: fmt.Sprintf("the target is still not covered by a pin after %d approval rounds; its addresses changed again", passes),
 	}, merged
 }

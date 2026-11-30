@@ -31,12 +31,12 @@ const (
 // chatStatus is the live state shown in the UI ("bot online").
 type chatStatus struct {
 	// State is off (disabled or not configured), connecting, online or error.
-	State        string               `json:"state"`
+	State        string         `json:"state"`
 	Bot          *chat.Identity `json:"bot,omitempty"`
-	LastError    string               `json:"last_error,omitempty"`
-	LastErrorAt  *time.Time           `json:"last_error_at,omitempty"`
-	LastPollAt   *time.Time           `json:"last_poll_at,omitempty"`
-	LastUpdateAt *time.Time           `json:"last_update_at,omitempty"`
+	LastError    string         `json:"last_error,omitempty"`
+	LastErrorAt  *time.Time     `json:"last_error_at,omitempty"`
+	LastPollAt   *time.Time     `json:"last_poll_at,omitempty"`
+	LastUpdateAt *time.Time     `json:"last_update_at,omitempty"`
 }
 
 type chatBridgeState struct {

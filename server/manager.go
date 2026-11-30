@@ -24,9 +24,9 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/enrich"
 	"github.com/Hugnd-UIT/Zetatech/guard"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
+	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 	"github.com/Hugnd-UIT/Zetatech/traffic/rewrite"
-	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // Task is one engagement: a description + goal + its own exploration store, sharing the process-wide asset store.
@@ -61,15 +61,15 @@ type Task struct {
 	CompanyIDs        []int64 `json:"company_ids,omitempty"`
 	Status            string  `json:"status"` // persisted lifecycle status (done/failed/timeout are terminal; empty/other is derived from runtime state)
 	// Task-level timeout (see docs/task-timeout-and-settle-design.md). DeadlineAt/FirstRunAt are unix seconds, 0 = unset/not yet run.
-	TimeoutSeconds       int                    `json:"timeout_seconds"`
-	PlanHeartbeatSeconds int                    `json:"plan_heartbeat_seconds"` // planner heartbeat trigger interval (seconds)
-	PlanQuietMode        bool                   `json:"plan_quiet_mode"`        // planner quiet-mode switch (#86), editable mid-run
-	CoverageEnabled      bool                   `json:"coverage_enabled"`       // asset coverage feature switch (fixed at creation, on by default)
-	FirstRunAt           int64                  `json:"first_run_at,omitempty"`
-	DeadlineAt           int64                  `json:"deadline_at,omitempty"`
+	TimeoutSeconds       int                  `json:"timeout_seconds"`
+	PlanHeartbeatSeconds int                  `json:"plan_heartbeat_seconds"` // planner heartbeat trigger interval (seconds)
+	PlanQuietMode        bool                 `json:"plan_quiet_mode"`        // planner quiet-mode switch (#86), editable mid-run
+	CoverageEnabled      bool                 `json:"coverage_enabled"`       // asset coverage feature switch (fixed at creation, on by default)
+	FirstRunAt           int64                `json:"first_run_at,omitempty"`
+	DeadlineAt           int64                `json:"deadline_at,omitempty"`
 	Store                *db.ExplorationStore `json:"-"`
-	Guard                *guard.Guard           `json:"-"`
-	TargetGuard          *guard.Guard           `json:"-"` // planner and main-agent hooks: target gate only
+	Guard                *guard.Guard         `json:"-"`
+	TargetGuard          *guard.Guard         `json:"-"` // planner and main-agent hooks: target gate only
 	notify               chan struct{}
 	lifecycleMu          sync.RWMutex
 	llmMu                sync.RWMutex
@@ -786,8 +786,8 @@ func (m *Manager) HostTools() []tool.CoreTool {
 	return m.traffic.Tools()
 }
 
-func (m *Manager) Assets() *db.AssetStore  { return m.assets }
-func (m *Manager) PG() *db.DB              { return m.pg }
+func (m *Manager) Assets() *db.AssetStore    { return m.assets }
+func (m *Manager) PG() *db.DB                { return m.pg }
 func (m *Manager) Traffic() *traffic.Traffic { return m.traffic }
 
 // ProxyAddr returns the egress proxy address agents route target traffic through: - capture ON ÃƒÂ¢Ã¢â‚¬Â ’ the....

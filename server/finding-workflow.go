@@ -10,8 +10,8 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
 	"github.com/Hugnd-UIT/Zetatech/db"
-	"github.com/Hugnd-UIT/Zetatech/traffic"
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
+	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 
 func (s *Server) seedFindingWorkflowTools() {

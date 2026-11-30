@@ -417,7 +417,7 @@ func chatRequest(raw []byte) ([]byte, bool) {
 		Temperature   *float64        `json:"temperature"`
 		StopSequences []string        `json:"stop_sequences"`
 		System        json.RawMessage `json:"system"`
-		Messages      []anthIn     `json:"messages"`
+		Messages      []anthIn        `json:"messages"`
 		Tools         []struct {
 			Name        string          `json:"name"`
 			Description string          `json:"description"`
