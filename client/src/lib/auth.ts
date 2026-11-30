@@ -1,4 +1,4 @@
-const key = "artex_token";
+const key = "zetatech_token";
 const age = 7 * 24 * 60 * 60;
 
 export interface CurrentUser {

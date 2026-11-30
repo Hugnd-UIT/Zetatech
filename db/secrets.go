@@ -25,7 +25,7 @@ import (
 
 const (
 	secretPrefix  = "enc:v1:"
-	sealedJSONKey = "__artex_enc"
+	sealedJSONKey = "__zetatech_enc"
 	secretKeyEnv  = "ZETATECH_SECRET_KEY"
 	secretKeyFile = "secret.key"
 )
@@ -121,7 +121,7 @@ type secretBox struct{ aead cipher.AEAD }
 var activeSecretBox atomic.Pointer[secretBox]
 
 // trafficTraceDomain separates the rewrite-trace fingerprint key from the
-const trafficTraceDomain = "artex-traffic-trace"
+const trafficTraceDomain = "zetatech-traffic-trace"
 
 var trafficTraceKey atomic.Pointer[[]byte]
 
@@ -174,7 +174,7 @@ func (b *secretBox) decrypt(aad, v string) (string, error) {
 	return string(plain), nil
 }
 
-// sealedJSON returns the ciphertext of a {"__artex_enc":"enc:v1:..."} envelope.
+// sealedJSON returns the ciphertext of a {"__zetatech_enc":"enc:v1:..."} envelope.
 func sealedJSON(raw string) (string, bool) {
 	if !strings.Contains(raw, `"`+sealedJSONKey+`"`) {
 		return "", false

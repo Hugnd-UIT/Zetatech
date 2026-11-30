@@ -37,7 +37,7 @@ const (
 	DefaultHARMaxExportJSONBytes int64 = 31 << 20
 
 	maxHARImportErrors = 50
-	maxArtexIDLen      = 128
+	maxZetatechIDLen      = 128
 )
 
 // ErrInvalidHAR marks a malformed or unsupported HAR document (mapped to HTTP 400).
@@ -77,7 +77,7 @@ type HAREntry struct {
 	Response        HARResponse `json:"response"`
 	Cache           HARCache    `json:"cache"`
 	Timings         HARTimings  `json:"timings"`
-	ArtexExchangeID string      `json:"_artexExchangeId,omitempty"`
+	ZetatechExchangeID string      `json:"_zetatechExchangeId,omitempty"`
 }
 
 type HARRequest struct {
@@ -380,7 +380,7 @@ func parseHAREntry(entry HAREntry) (parsedHARExchange, error) {
 
 	canonicalURL := u.String()
 	id := harExchangeID(ts, method, canonicalURL, entry.Response.Status, reqBody, respBody)
-	if preserved := strings.TrimSpace(entry.ArtexExchangeID); validArtexExchangeID(preserved) {
+	if preserved := strings.TrimSpace(entry.ZetatechExchangeID); validZetatechExchangeID(preserved) {
 		id = preserved
 	}
 	return parsedHARExchange{
@@ -409,8 +409,8 @@ func harExchangeID(ts int64, method, rawURL string, status int, reqBody, respBod
 	return "har-" + hex.EncodeToString(h.Sum(nil))
 }
 
-func validArtexExchangeID(id string) bool {
-	if id == "" || len(id) > maxArtexIDLen {
+func validZetatechExchangeID(id string) bool {
+	if id == "" || len(id) > maxZetatechIDLen {
 		return false
 	}
 	for i := 0; i < len(id); i++ {
@@ -771,7 +771,7 @@ func (t *Traffic) ExportHAR(f PageQuery, opts HARExportOptions) (HAR, HARExportM
 			Response:        harResp,
 			Cache:           HARCache{},
 			Timings:         HARTimings{Send: -1, Wait: -1, Receive: -1},
-			ArtexExchangeID: r.id,
+			ZetatechExchangeID: r.id,
 		}
 
 		entryJSON, err := json.Marshal(entry)
@@ -798,7 +798,7 @@ func (t *Traffic) ExportHAR(f PageQuery, opts HARExportOptions) (HAR, HARExportM
 	doc := HAR{
 		Log: &HARLog{
 			Version:         HARVersion,
-			Creator:         HARCreator{Name: "ARTEX", Version: creatorVer},
+			Creator:         HARCreator{Name: "ZETATECH", Version: creatorVer},
 			Entries:         entries,
 			Truncated:       meta.Truncated,
 			TruncatedReason: meta.TruncatedReason,

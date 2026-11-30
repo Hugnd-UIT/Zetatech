@@ -71,7 +71,7 @@ export function ChangePasswordDialog({
             <DialogTitle>{t("Change password")}</DialogTitle>
             <DialogDescription>
               {before}
-              <b>ARTEX</b>
+              <b>ZETATECH</b>
               {after}
             </DialogDescription>
           </DialogHeader>

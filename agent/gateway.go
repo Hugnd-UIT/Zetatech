@@ -105,7 +105,7 @@ type bedrockGatewayTransport struct {
 }
 
 func (t *bedrockGatewayTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.Path != strings.TrimRight(path(t.baseURL), "/")+"/v1/messages" {
+	if req.URL.Path != strings.TrimRight(urlPath(t.baseURL), "/")+"/v1/messages" {
 		return nil, errors.New("unexpected Bedrock gateway request path")
 	}
 
@@ -994,7 +994,7 @@ func (c *chunker) close() error {
 	return c.finish("end_turn")
 }
 
-func path(raw string) string { u, _ := url.Parse(raw); return u.Path }
+func urlPath(raw string) string { u, _ := url.Parse(raw); return u.Path }
 
 func eventOK(s string) bool {
 	if s == "" {

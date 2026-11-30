@@ -186,7 +186,7 @@ func renderTriggers(events []TriggerEvent, env dataEnvelope, look triggerLookup)
 			}
 		case "hint":
 			label, text := "", strings.Join(ev.Hints, "; ")
-			if ev.HintOrigin == operatorHintOrigin {
+			if ev.HintOrigin == hintOrigin {
 				label = "[operator] "
 			} else {
 				text = "\n" + env.wrap("hints", text) + "\n"
@@ -519,7 +519,7 @@ func (p *Planner) Plan(
 
 	tc := taskClockFrom(ctx)
 	if tc.Final {
-		situational += "\n\n[Task endgame wrap-up (special instruction for this round, overriding the normal planning flow above)]: " + resolveTaskTimeoutWrapup("planner")
+		situational += "\n\n[Task endgame wrap-up (special instruction for this round, overriding the normal planning flow above)]: " + timeoutPrompt("planner")
 	}
 
 	situational += plannerBudgetBlock(ctx)

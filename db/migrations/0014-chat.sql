@@ -1,4 +1,4 @@
--- Inbound chat bridges (issue #5): an operator drives ARTEX from a chat app.
+-- Inbound chat bridges (issue #5): an operator drives ZETATECH from a chat app.
 CREATE TABLE IF NOT EXISTS chat_bridges (
     id             BIGSERIAL PRIMARY KEY,
     kind           TEXT NOT NULL UNIQUE,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS chat_bridge_chats (
 );
 CREATE INDEX IF NOT EXISTS chat_bridge_chats_task_idx ON chat_bridge_chats(task_id);
 
--- Chat bridge (issue #5): what may leave ARTEX as free-form text.
+-- Chat bridge (issue #5): what may leave ZETATECH as free-form text.
 ALTER TABLE chat_bridges ADD COLUMN IF NOT EXISTS share_text BOOLEAN NOT NULL DEFAULT false;
 
 -- Chat bridge, part 3 (issue #5): approval requests pushed to chats with

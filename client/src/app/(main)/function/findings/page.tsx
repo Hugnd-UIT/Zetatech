@@ -79,7 +79,7 @@ import {
 import { setVisibleInterval } from "@/lib/polling";
 import { t } from "@/i18n";
 
-const prefKey = "artex_finding_list_preferences";
+const prefKey = "zetatech_finding_list_preferences";
 
 type View = "flat" | "grouped" | "asset";
 

@@ -162,7 +162,7 @@ type sessionClaims struct {
 	jwt.RegisteredClaims
 }
 
-// signJWT issues a 7-day HS256 token for user ARTEX at password version 0.
+// signJWT issues a 7-day HS256 token for user ZETATECH at password version 0.
 func signJWT(key []byte) (string, error) {
 	return signJWTVersion(key, 0)
 }
@@ -254,18 +254,18 @@ func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
-	if c, err := r.Cookie("artex_token"); err == nil && c.Value != "" {
+	if c, err := r.Cookie("zetatech_token"); err == nil && c.Value != "" {
 		return c.Value
 	}
 	return ""
 }
 
-// cookieAuthenticated reports whether extractToken takes the session from the artex_token cookie.
+// cookieAuthenticated reports whether extractToken takes the session from the zetatech_token cookie.
 func cookieAuthenticated(r *http.Request) bool {
 	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 		return false
 	}
-	c, err := r.Cookie("artex_token")
+	c, err := r.Cookie("zetatech_token")
 	return err == nil && c.Value != ""
 }
 

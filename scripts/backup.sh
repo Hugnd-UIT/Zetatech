@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backup the ARTEX database (and optionally the data directory) with rotation.
+# Backup the ZETATECH database (and optionally the data directory) with rotation.
 #
 # Usage:
 #   scripts/backup.sh [--with-data] [--keep N] [--output-dir DIR]
@@ -12,7 +12,7 @@
 #
 # The database dump runs inside the postgres compose service, so no psql client
 # is needed on the host. Restore:
-#   gunzip -c backups/artex-db-<ts>.sql.gz | docker compose exec -T postgres \
+#   gunzip -c backups/zetatech-db-<ts>.sql.gz | docker compose exec -T postgres \
 #     psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,12 +42,12 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-PGUSER_NAME="${POSTGRES_USER:-artex}"
-PGDATABASE_NAME="${POSTGRES_DB:-artex}"
+PGUSER_NAME="${POSTGRES_USER:-zetatech}"
+PGDATABASE_NAME="${POSTGRES_DB:-zetatech}"
 
 mkdir -p "$OUTPUT_DIR"
 TS=$(date -u +%Y%m%dT%H%M%SZ)
-DB_OUT="$OUTPUT_DIR/artex-db-$TS.sql.gz"
+DB_OUT="$OUTPUT_DIR/zetatech-db-$TS.sql.gz"
 if [ -e "$DB_OUT" ]; then
   echo "refusing to overwrite $DB_OUT" >&2
   exit 1
@@ -62,15 +62,15 @@ gzip -t "$DB_OUT"
 echo "wrote $DB_OUT ($(du -h "$DB_OUT" | cut -f1))"
 
 if [ "$WITH_DATA" -eq 1 ]; then
-  DATA_OUT="$OUTPUT_DIR/artex-data-$TS.tar.gz"
+  DATA_OUT="$OUTPUT_DIR/zetatech-data-$TS.tar.gz"
   # data/ contains files written by the container (root); unreadable ones make
   # tar exit 2. Fail loudly rather than ship a partial archive.
   # Note: with docker-compose.wins.yml, data lives in a named Docker volume
   # rather than host ./data; back it up via:
-  #   docker compose -f docker-compose.yml -f docker-compose.wins.yml cp artex:/app/data ./data
+  #   docker compose -f docker-compose.yml -f docker-compose.wins.yml cp zetatech:/app/data ./data
   # or archive the Compose project's data volume (check names with
   # `docker compose -f docker-compose.yml -f docker-compose.wins.yml config --volumes`):
-  #   docker run --rm -v <project>_data:/from:ro -v "$PWD/backups":/to alpine tar -czf /to/artex-data.tar.gz -C /from .
+  #   docker run --rm -v <project>_data:/from:ro -v "$PWD/backups":/to alpine tar -czf /to/zetatech-data.tar.gz -C /from .
   if ! tar -czf "$DATA_OUT" data 2>"$OUTPUT_DIR/.tar.err"; then
     rm -f "$DATA_OUT"
     echo "data archive failed (run as root so container-written files are readable):" >&2
@@ -88,6 +88,6 @@ prune() {
     rm -f "$old"
   done
 }
-prune 'artex-db-*.sql.gz'
-[ "$WITH_DATA" -eq 1 ] && prune 'artex-data-*.tar.gz'
+prune 'zetatech-db-*.sql.gz'
+[ "$WITH_DATA" -eq 1 ] && prune 'zetatech-data-*.tar.gz'
 echo "backup complete ($KEEP newest kept)"

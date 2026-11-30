@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 )
 
-const ellipsis = "â€¦"
+const ellipsis = "…"
 
 // TruncateBytes truncates s to at most max bytes, guaranteeing the result is valid UTF-8 and no character is cut in half.
 func TruncateBytes(s string, max int) string {

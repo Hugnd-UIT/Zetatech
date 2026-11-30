@@ -8,7 +8,7 @@ import (
 )
 
 // PaceUser is the Basic auth username/password used to mark paced proxy connections.
-const PaceUser = "artex-pace"
+const PaceUser = "zetatech-pace"
 
 // MarkProxyURL attaches the pace marker userinfo to raw when none is set.
 func MarkProxyURL(raw string) string {

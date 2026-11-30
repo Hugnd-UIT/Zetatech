@@ -17,8 +17,8 @@ const (
 	DefaultExecGID = 10001
 )
 
-// execDropArg is the argv marker of the MCP drop shim: artex __artex-exec-drop <uid> <gid> -- <command> <args...>.
-const execDropArg = "__artex-exec-drop"
+// execDropArg is the argv marker of the MCP drop shim: zetatech __zetatech-exec-drop <uid> <gid> -- <command> <args...>.
+const execDropArg = "__zetatech-exec-drop"
 
 // ExecPrivilege is the identity agent processes run under.
 type ExecPrivilege struct {

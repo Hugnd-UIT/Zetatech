@@ -236,7 +236,7 @@ export default function SharedBrowserPage() {
 
   let placeholder: React.ReactNode;
   if (MOCK) {
-    placeholder = <span>{t("The live browser view needs the ARTEX backend.")}</span>;
+    placeholder = <span>{t("The live browser view needs the ZETATECH backend.")}</span>;
   } else if (status.running) {
     placeholder = <span>{t("Waiting for the first frame…")}</span>;
   } else {

@@ -169,7 +169,7 @@ func (p *pendingManager) remove(id int64, ch chan bool) {
 	p.ch[id] = waiters
 }
 
-// Reviewer runs the LLM fallback judge for one tool call and returns its verdict as a Decision (Action âˆˆ allow|ask|de....
+// Reviewer runs the LLM fallback judge for one tool call and returns its verdict as a Decision (Action ∈ allow|ask|de....
 type Reviewer func(ctx context.Context, profileID int64, prompt string, input ReviewInput) (Decision, error)
 
 // Completer runs one model completion for the closed-question judge and returns the raw reply text and the profile it used.
@@ -404,7 +404,7 @@ type Decision struct {
 
 // --- LLM fallback judge ---
 
-// Judge settings keys (stored in the settings KV table). See docs Â§3.
+// Judge settings keys (stored in the settings KV table). See docs §3.
 const (
 	settingJudgeEnabled          = "llm_judge_enabled"
 	settingJudgeProfileID        = "llm_judge_profile_id"
@@ -587,7 +587,7 @@ func judgeWith(ctx context.Context, cfg JudgeConfig, rv Reviewer, cp Completer, 
 	default:
 		out = Decision{ProfileID: out.ProfileID, ModelFallback: true, Action: cfg.FailAction, Message: "model output unparsable, applying failure policy"}
 	}
-	// A model verdict never carries a rule; keep RuleID 0 (â†’ NULL) for history.
+	// A model verdict never carries a rule; keep RuleID 0 (→ NULL) for history.
 	out.RuleID = 0
 	if len(modelInput) > 0 {
 		out.ModelInput = modelInput

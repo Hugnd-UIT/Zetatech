@@ -1388,7 +1388,7 @@ func (e *Engine) emitSweepLoopOperatorHandoff(t *Task, workerName string, intent
 	})
 }
 
-// Hierarchical run budgets (agent/budget.go), off unless an ARTEX_*_BUDGET_* env var is set.
+// Hierarchical run budgets (agent/budget.go), off unless an ZETATECH_*_BUDGET_* env var is set.
 
 // budgetFor returns the task's budget ledger, created on first use from the env; nil when no budget is configured (pass....
 func (e *Engine) budgetFor(taskID string) *agent.BudgetLedger {

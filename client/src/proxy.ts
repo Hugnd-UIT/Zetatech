@@ -7,7 +7,7 @@ export function proxy(request: NextRequest) {
   if (process.env.NEXT_PUBLIC_MOCK === "1") return NextResponse.next();
 
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("artex_token")?.value;
+  const token = request.cookies.get("zetatech_token")?.value;
   const auth = pages.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
   if (!token && !auth) {

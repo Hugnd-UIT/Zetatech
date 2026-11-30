@@ -97,9 +97,7 @@ func normRiskArea(s string) string { return strings.ToLower(NormalizeCoverageFie
 // NormalizeCoverageField folds an agent-reported ledger field to one line: every
 func NormalizeCoverageField(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '
-' || r == '
-' {
+		if unicode.IsControl(r) || r == '\r' || r == '\n' {
 			return ' '
 		}
 		return r

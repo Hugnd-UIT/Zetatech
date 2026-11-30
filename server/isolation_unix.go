@@ -23,8 +23,8 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/agent"
 )
 
-// isolationProbeArg is the argv marker of the self-test probe: artex __artex-isolation-probe, with an isolationProbeSpe....
-const isolationProbeArg = "__artex-isolation-probe"
+// isolationProbeArg is the argv marker of the self-test probe: zetatech __zetatech-isolation-probe, with an isolationProbeSpe....
+const isolationProbeArg = "__zetatech-isolation-probe"
 
 // isolationProbeTimeout bounds the probe, database attempt included.
 const isolationProbeTimeout = 30 * time.Second
@@ -308,7 +308,7 @@ func checkIsolationAsExecutor(spec isolationProbeSpec) []string {
 		}
 	}
 	for _, dir := range spec.Unwritable {
-		if f, err := os.CreateTemp(dir, ".artex-isolation-probe-*"); err == nil {
+		if f, err := os.CreateTemp(dir, ".zetatech-isolation-probe-*"); err == nil {
 			name := f.Name()
 			f.Close()
 			os.Remove(name)

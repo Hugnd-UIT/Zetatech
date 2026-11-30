@@ -136,7 +136,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	if !sessionDirInside(c.workDir, sessionDir) {
 		return "", fmt.Errorf("invalid session id %q", sessionID)
 	}
-	makeRunDir(c.workDir, sessionDir)
+	mkRunDir(c.workDir, sessionDir)
 	ctx = intercept.WithReviewWorkingDirectory(ctx, sessionDir)
 
 	ctx = WithRunInfo(ctx, RunInfo{SessionID: sessionID})

@@ -12,8 +12,8 @@
 # Usage:
 #   ./reset-password.sh                            
 #   ./reset-password.sh -p 'New password!'    
-#   ./reset-password.sh --dsn postgres://u:p@h:5432/artex
-#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d artex
+#   ./reset-password.sh --dsn postgres://u:p@h:5432/zetatech
+#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d zetatech
 #   ./reset-password.sh -m docker
 #   ./reset-password.sh -m docker -c pg-container-name --exec docker
 

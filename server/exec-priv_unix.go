@@ -539,7 +539,7 @@ func InstallBashShim(p ExecPrivilege) error {
 	if self, err = filepath.EvalSymlinks(self); err != nil {
 		return fmt.Errorf("resolve the server binary: %w", err)
 	}
-	dir, err := os.MkdirTemp("", "artex-exec-")
+	dir, err := os.MkdirTemp("", "zetatech-exec-")
 	if err != nil {
 		return fmt.Errorf("create the shim directory: %w", err)
 	}
@@ -675,6 +675,6 @@ func shimExec(target string, argv []string) {
 }
 
 func shimFail(err error) {
-	fmt.Fprintf(os.Stderr, "artex: agent process not started: %v\n", err)
+	fmt.Fprintf(os.Stderr, "zetatech: agent process not started: %v\n", err)
 	os.Exit(126)
 }

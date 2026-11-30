@@ -10,7 +10,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 
-// DTO/serialization layer: each handler emits EXACTLY the frontend's spec shapes (artex/web/src/lib/types.ts).
+// DTO/serialization layer: each handler emits EXACTLY the frontend's spec shapes (zetatech/web/src/lib/types.ts).
 
 func i64s(v int64) string { return strconv.FormatInt(v, 10) }
 

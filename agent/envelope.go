@@ -16,7 +16,7 @@ const (
 	credSource  = "agent"
 )
 
-var neutraliser = strings.NewReplacer(markerStem, "artex-data-marker-removed")
+var neutraliser = strings.NewReplacer(markerStem, "zetatech-data-marker-removed")
 
 var derivedFields = []string{"recent_facts", "finding_list", "cold_digests", "related_tasks"}
 

@@ -68,7 +68,7 @@ jobs:
           ./build.sh --target "${ZETATECH_TARGET_OS}/${ZETATECH_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
-        run: dist/artex-linux-amd64/artex -h
+        run: dist/zetatech-linux-amd64/zetatech -h
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bin-linux-amd64
-          path: dist/artex-linux-amd64/artex
+          path: dist/zetatech-linux-amd64/zetatech
 
   # ③ Collect all zips → create the GitHub Release
   release:
@@ -117,8 +117,8 @@ jobs:
           mkdir -p "$SRC/web"
           cp go.mod go.sum "$SRC/"
           cp client/package-lock.json "$SRC/web/"
-          sbom="dist/artex-${TAG}.cdx.json"
-          "$SYFT" scan "dir:$SRC" --source-name artex --source-version "$TAG" -o "cyclonedx-json=$sbom"
+          sbom="dist/zetatech-${TAG}.cdx.json"
+          "$SYFT" scan "dir:$SRC" --source-name zetatech --source-version "$TAG" -o "cyclonedx-json=$sbom"
           grep -q '"pkg:golang/' "$sbom" || { echo "::error::SBOM has no pkg:golang entries"; exit 1; }
           grep -q '"pkg:npm/' "$sbom" || { echo "::error::SBOM has no pkg:npm entries"; exit 1; }
           echo "SBOM_PATH=$sbom" >> "$GITHUB_ENV"
@@ -131,17 +131,6 @@ jobs:
           path: |
             dist/SHA256SUMS
             ${{ env.SBOM_PATH }}
-      - name: Release body from CHANGELOG.md
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          version="${TAG#v}"
-          if bash scripts/extract-changelog-section.sh "$version" CHANGELOG.md > "$RUNNER_TEMP/release-body.md"; then
-            echo "Release body: CHANGELOG.md section [$version]"
-          else
-            echo "::warning::CHANGELOG.md has no section [$version]; using the generic release body"
-            echo "Release $TAG. See CHANGELOG.md for the list of changes in this release." > "$RUNNER_TEMP/release-body.md"
-          fi
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         if: github.event_name == 'push'
         with:
@@ -149,8 +138,7 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS
             ${{ env.SBOM_PATH }}
-          generate_release_notes: false
-          body_path: ${{ runner.temp }}/release-body.md
+          generate_release_notes: true
 
   # ④ Multi-arch image → push to GitHub Container Registry (and optionally Docker Hub
   #    when DOCKERHUB_ENABLED is set to 'true' alongside DOCKERHUB_IMAGE and

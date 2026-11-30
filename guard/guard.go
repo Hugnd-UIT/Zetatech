@@ -227,12 +227,12 @@ func TargetBlockMessage(res intercept.TargetResult) string {
 		}
 		reason = "target " + target + ": " + reason
 	}
-	return "[ARTEX platform control, not target defense] " + res.Code + ": " + reason + ". " + guidance[res.Code]
+	return "[ZETATECH platform control, not target defense] " + res.Code + ": " + reason + ". " + guidance[res.Code]
 }
 
 // systemMsg frames an intercept block as platform control so the model pivots instead of evading.
 func systemMsg(reason string) string {
-	return "[ARTEX platform control, not target defense] This call was intercepted by the platform. " +
+	return "[ZETATECH platform control, not target defense] This call was intercepted by the platform. " +
 		"Reason: " + capReason(reason) + ". This operation is forbidden."
 }
 

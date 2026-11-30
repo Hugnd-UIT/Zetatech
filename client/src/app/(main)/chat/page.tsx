@@ -69,8 +69,8 @@ import { intlLocale, t } from "@/i18n";
 
 const pageMsg = 200;
 const pageList = 100;
-const keyGroup = "artex.chat.collapsed-agents";
-const keyLast = "artex.chat.last-conversation";
+const keyGroup = "zetatech.chat.collapsed-agents";
+const keyLast = "zetatech.chat.last-conversation";
 
 function isPinned(conv: Conversation): boolean {
   return conv.pinned ?? Boolean(conv.pinned_at);

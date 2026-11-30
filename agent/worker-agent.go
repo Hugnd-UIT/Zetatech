@@ -23,7 +23,7 @@ import (
 )
 
 // KeenableSearchTitle identifies the client application to Keenable search.
-const KeenableSearchTitle = "ARTEX"
+const KeenableSearchTitle = "ZETATECH"
 
 // WebSearchOpts configures the optional web_search tool backend.
 type WebSearchOpts struct {
@@ -420,7 +420,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		},
 	})
 
-	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, nodeSummary(intent)), "worker", base)
+	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, summary(intent)), "worker", base)
 	defer cleanup()
 
 	runDir := ensureRunDir(w.workDir, taskID, intent.ID)

@@ -163,7 +163,7 @@ type ToolSet struct {
 	notifyFinding func(intentID int64, summary string)
 	// resumeTask, if set, revives the task after a graph change that should make a
 	resumeTask func()
-	// notifyGoal, if set, wakes the planner AND records ONE "human added N goals: …"
+	// notifyGoal, if set, wakes the planner AND records ONE "human added N goals: â€¦"
 	notifyGoal func(texts []string)
 	// notifyHint, if set, wakes the planner AND records ONE "<origin> added N strategic
 	notifyHint func(origin string, texts []string)
@@ -197,7 +197,7 @@ type WriteCounts struct {
 	Findings int
 }
 
-// Total is every node persisted this run, regardless of kind — the
+// Total is every node persisted this run, regardless of kind â€” the
 func (w WriteCounts) Total() int { return w.Facts + w.Assets + w.Findings }
 
 // String renders the per-kind breakdown for logs, e.g. "facts=1 assets=25 findings=0".
@@ -282,7 +282,7 @@ func (t *ToolSet) anchorOwner(assetID int64) {
 	}
 }
 
-// pid parses an id that may arrive as a JSON number or string ("" / 0 → 0).
+// pid parses an id that may arrive as a JSON number or string ("" / 0 â†’ 0).
 func pid(raw json.RawMessage) int64 {
 	if len(raw) == 0 {
 		return 0
@@ -399,7 +399,7 @@ func jsonResult(v any) (tool.Result, error) {
 
 func (t *ToolSet) graphOverview() tool.CoreTool {
 	return t.readExpTool("graph_overview",
-		"(Exploration graph) distilled situational summary: asset counts, sites without endpoints, frontier, findings, hints (strategic hints from the human/main agent — must be incorporated when generating intents). Call it first when planning.",
+		"(Exploration graph) distilled situational summary: asset counts, sites without endpoints, frontier, findings, hints (strategic hints from the human/main agent â€” must be incorporated when generating intents). Call it first when planning.",
 		obj(map[string]any{}),
 		func(context.Context, json.RawMessage) (tool.Result, error) {
 			return jsonResult(t.graphOverviewData())
@@ -444,23 +444,23 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	factFrom := map[int64]int64{}
 	for _, e := range edges {
 		switch e.Rel {
-		case db.RelDerivedFrom, db.RelSpawns: // upstream: derived_from (fact/finding/intent→intent) or spawns (origin fact→goal, legacy begin→intent)
+		case db.RelDerivedFrom, db.RelSpawns: // upstream: derived_from (fact/finding/intentâ†’intent) or spawns (origin factâ†’goal, legacy beginâ†’intent)
 			parentsOf[e.To] = append(parentsOf[e.To], e.From)
 		case db.RelYields: // intent --yields--> fact/finding
 			yieldsOf[e.From] = append(yieldsOf[e.From], e.To)
 			factFrom[e.To] = e.From
 		}
 	}
-	// cold-digest §6: members folded into an active digest are shown via cold_digests
+	// cold-digest Â§6: members folded into an active digest are shown via cold_digests
 	covered, _ := t.ts.CoveredMembers()
 	// Render-time hot set (ancestor of a live intent / fact under a live intent).
 	var hotAtRender map[int64]bool
-	if cg, _, err := loadColdGraph(t.ts); err == nil {
+	if cg, _, err := load(t.ts); err == nil {
 		hotAtRender = cg.hotSet()
 	}
 	hidden := func(id int64) bool { _, c := covered[id]; return c && !hotAtRender[id] }
 	const openIntentsCap = 30
-	fr, _ := t.ts.Frontier(openIntentsCap) // priority DESC, id ASC — the top N by priority; the real total is in frontier_open
+	fr, _ := t.ts.Frontier(openIntentsCap) // priority DESC, id ASC â€” the top N by priority; the real total is in frontier_open
 	out["open_intents"] = compactIntents(fr, parentsOf, yieldsOf)
 	all, _ := t.ts.ListByKind(db.KindIntent, 300)
 	var running, recentDone []*db.Node
@@ -470,7 +470,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			running = append(running, n)
 		case "done", "blocked", "exhausted":
 			if hidden(n.ID) {
-				continue // in a cold_digest and still cold — shown via cold_digests (§6.2)
+				continue // in a cold_digest and still cold â€” shown via cold_digests (Â§6.2)
 			}
 			recentDone = append(recentDone, n) // newest first (all is id-DESC); folded ones are dropped, output truncated to the latest N
 		}
@@ -496,10 +496,10 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	if stale := detectStagnation(recentDone, vulnNodes); len(stale) > 0 {
 		out["stagnation_warning"] = map[string]any{
 			"directions":  stale,
-			"instruction": "these directions were dispatched repeatedly with zero findings produced since their first attempt — do NOT re-dispatch the same approach again; open a materially different direction, or judge the goal on the existing evidence instead of grinding",
+			"instruction": "these directions were dispatched repeatedly with zero findings produced since their first attempt â€” do NOT re-dispatch the same approach again; open a materially different direction, or judge the goal on the existing evidence instead of grinding",
 		}
 	}
-	// findings are the task's highest-value output → the overview carries the latest
+	// findings are the task's highest-value output â†’ the overview carries the latest
 	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
 	for _, n := range vulnNodes {
@@ -518,7 +518,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		findingList = append(findingList, m)
 	}
 	out["finding_list"] = findingList
-	// recent_facts: the latest window (≤N) of non-folded facts (factNodes is id-DESC,
+	// recent_facts: the latest window (â‰¤N) of non-folded facts (factNodes is id-DESC,
 	const recentFactsCap = 20
 	recentFacts := make([]map[string]any, 0, recentFactsCap)
 	for _, n := range factNodes {
@@ -532,7 +532,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			continue
 		}
 		if hidden(n.ID) {
-			continue // folded into a digest and still cold — see cold_digests
+			continue // folded into a digest and still cold â€” see cold_digests
 		}
 		m := compactFact(n) // summary capped at summaryMax (#124, F3)
 		if from := factFrom[n.ID]; from > 0 {
@@ -548,16 +548,16 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		recentFacts = append(recentFacts, m)
 	}
 	out["recent_facts"] = recentFacts
-	// recent_done_intents: the latest window (≤N) of non-folded finished intents
+	// recent_done_intents: the latest window (â‰¤N) of non-folded finished intents
 	const recentDoneCap = 12
 	if len(recentDone) > recentDoneCap {
 		recentDone = recentDone[:recentDoneCap]
 	}
 	out["recent_done_intents"] = compactIntents(recentDone, parentsOf, yieldsOf)
-	// cold-digest §6.1: the folded cold region's digest bodies, newest-member first,
+	// cold-digest Â§6.1: the folded cold region's digest bodies, newest-member first,
 	const coldDigestsCap = 15
 	if cds, more := coldDigestsRecent(t.ts, coldDigestsCap); len(cds) > 0 {
-		out["cold_digests"] = cds // [{id, body, member_count}] — read body directly (§6.1)
+		out["cold_digests"] = cds // [{id, body, member_count}] â€” read body directly (Â§6.1)
 		if len(more) > 0 {
 			out["cold_digests_more"] = more // ids of truncated older digests; expand with expand_digest(id)
 		}
@@ -599,7 +599,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 	}
 	out["related_tasks"] = t.relatedTaskOverviews()
-	// coverage: a rough reference for asset test coverage — among the assets inside
+	// coverage: a rough reference for asset test coverage â€” among the assets inside
 	if t.as != nil && t.ts != nil && t.taskID > 0 {
 		{
 			m := map[string]any{}
@@ -608,7 +608,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 					m["denominator"] = cov.Denominator
 					m["tested"] = cov.Tested
 					m["by_type"] = cov.ByType
-					m["note"] = "coverage = asset test coverage (including endpoints and all kinds of related assets), a rough estimate for reference only: includes the current task's and directly related tasks' scopes and fact anchors; related scopes are read-only. Container-type assets/mass enumeration skew it low — don't take it as fully tested; use add_task_scope to extend this task's scope, list_untested_assets to see untested assets [usually no need to call list_untested_assets; just proceed with the task];"
+					m["note"] = "coverage = asset test coverage (including endpoints and all kinds of related assets), a rough estimate for reference only: includes the current task's and directly related tasks' scopes and fact anchors; related scopes are read-only. Container-type assets/mass enumeration skew it low â€” don't take it as fully tested; use add_task_scope to extend this task's scope, list_untested_assets to see untested assets [usually no need to call list_untested_assets; just proceed with the task];"
 					if cov.Denominator == 0 {
 						m["pct"] = nil
 						m["status"] = "scope not anchored"
@@ -626,7 +626,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			}
 		}
 	}
-	// Task credentials (#3): test accounts for this target — user-declared (e.g. a
+	// Task credentials (#3): test accounts for this target â€” user-declared (e.g. a
 	if leases := t.statefulLeaseOverview(); len(leases) > 0 {
 		out["mutation_leases"] = leases
 	}
@@ -700,9 +700,9 @@ func (b *textBudget) take(value any, fieldLimit int) string {
 	if len(runes) > limit {
 		b.truncated = true
 		if limit == 1 {
-			text = "…"
+			text = "â€¦"
 		} else {
-			text = string(runes[:limit-1]) + "…"
+			text = string(runes[:limit-1]) + "â€¦"
 		}
 		runes = []rune(text)
 	}
@@ -752,7 +752,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 	out := make([]map[string]any, 0, len(sources))
 	for _, source := range sources {
 		ts := source.Store
-		// §2 cross-task: render the source task's OWN folded view — fold out the
+		// Â§2 cross-task: render the source task's OWN folded view â€” fold out the
 		hidden := hiddenMembersFor(ts)
 		budget := textBudget{remaining: perSourceTextBudget}
 		item := map[string]any{
@@ -829,7 +829,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 		recentFacts := make([]map[string]any, 0, len(facts))
 		for _, fact := range facts {
 			if hidden(fact.ID) {
-				continue // folded into this source's cold_digests — shown there (§2/§6.2)
+				continue // folded into this source's cold_digests â€” shown there (Â§2/Â§6.2)
 			}
 			m := inheritedMap(compactNode(fact), source.Task.TaskID)
 			m["summary"] = budget.take(m["summary"], 400)
@@ -847,7 +847,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 		item["recent_facts"] = recentFacts
 
 		recentDoneRaw := recentTerminalIntents(ts, relIntentsMax)
-		recentDone := recentDoneRaw[:0] // in-place filter: drop this source's folded intents (§2)
+		recentDone := recentDoneRaw[:0] // in-place filter: drop this source's folded intents (Â§2)
 		for _, intent := range recentDoneRaw {
 			if hidden(intent.ID) {
 				continue
@@ -882,7 +882,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 			}
 		}
 		item["recent_intent_results"] = intentResults
-		// §2 cross-task: the source task's folded cold region, read-only, newest-member
+		// Â§2 cross-task: the source task's folded cold region, read-only, newest-member
 		if cds, more := coldDigestsRecent(ts, relDigestsMax); len(cds) > 0 {
 			for _, cd := range cds {
 				cd["inherited"] = true
@@ -1089,7 +1089,7 @@ func clampToolPage(n int) int {
 }
 
 func (t *ToolSet) listFacts() tool.CoreTool {
-	return t.readExpTool("list_facts", "Page through the [exploration facts/conclusions] of this task and directly related tasks, newest first (compact: id+summary+state+origin+source; origin is the writer, source the declared source of the content; overlong summaries are truncated — full text via node_detail(id)). All parameters optional: limit (default 20, max 100), before (cursor; pass the previous page's next_before for an older page; omit/0 = the newest page), q (filter by summary keyword). Returns {facts, total, has_more, next_before}: total is the filtered count; when has_more=true, keep paging with next_before. Related-task entries carry source_task_id/inherited=true and are read-only. For findings see list_findings.",
+	return t.readExpTool("list_facts", "Page through the [exploration facts/conclusions] of this task and directly related tasks, newest first (compact: id+summary+state+origin+source; origin is the writer, source the declared source of the content; overlong summaries are truncated â€” full text via node_detail(id)). All parameters optional: limit (default 20, max 100), before (cursor; pass the previous page's next_before for an older page; omit/0 = the newest page), q (filter by summary keyword). Returns {facts, total, has_more, next_before}: total is the filtered count; when has_more=true, keep paging with next_before. Related-task entries carry source_task_id/inherited=true and are read-only. For findings see list_findings.",
 		obj(map[string]any{
 			"limit":  intp("number of entries to return, default 20, max 100"),
 			"before": intp("pagination cursor: return only older facts with id below this value; omit or 0 = the newest page"),
@@ -1132,7 +1132,7 @@ const summaryMax = 160
 func compactFact(n *db.Node) map[string]any {
 	m := compactNode(n)
 	if s, ok := m["summary"].(string); ok && len([]rune(s)) > summaryMax {
-		m["summary"] = string([]rune(s)[:summaryMax]) + "…"
+		m["summary"] = string([]rune(s)[:summaryMax]) + "â€¦"
 		m["summary_truncated"] = true
 	}
 	return m
@@ -1253,7 +1253,7 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	// upstream lineage: link each (validated) fact/finding parent → this intent, so
+	// upstream lineage: link each (validated) fact/finding parent â†’ this intent, so
 	for _, parent := range parents {
 		_ = t.ts.Link(parent, db.RelDerivedFrom, id)
 	}
@@ -1267,14 +1267,14 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 }
 
 func (t *ToolSet) addIntent() tool.CoreTool {
-	return t.writeExpTool("add_intent", "Generate [exploration directions] into the frontier and link them into the exploration graph. An intent is an open exploration direction, not a fixed type — describe freely in one summary sentence what to explore/verify/exploit.\n"+
-		"★Batch preferred: put multiple new directions filtered in one round into the intents array in a single submission (saves round trips vs. one call per item). Returns an ids array, same length and order as intents (failed items get id=0, details in errors). For a single intent, omit intents and pass the top-level summary.\n"+
+	return t.writeExpTool("add_intent", "Generate [exploration directions] into the frontier and link them into the exploration graph. An intent is an open exploration direction, not a fixed type â€” describe freely in one summary sentence what to explore/verify/exploit.\n"+
+		"â˜…Batch preferred: put multiple new directions filtered in one round into the intents array in a single submission (saves round trips vs. one call per item). Returns an ids array, same length and order as intents (failed items get id=0, details in errors). For a single intent, omit intents and pass the top-level summary.\n"+
 		"Stateful targets: check mutation_leases / lease_status before dispatching a competing mutating intent on an already-leased host (prefer read-only work, wait, or kill_work if stale).",
 		obj(map[string]any{
 			"intents":        map[string]any{"type": "array", "description": "[Prefer this] array of exploration directions to add, processed in order. Each element has the same fields as the top-level ones below (summary/asset_ids/parent_ids/priority). The returned ids match this array in length and order.", "items": map[string]any{"type": "object"}},
 			"summary":        str("[single] one sentence describing this exploration direction: what to do + why. Just write the direction clearly; asset ids are not required."),
-			"asset_ids":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "the [target asset ids] this direction tests/attacks (**pass whenever possible**, 0/1/many; these are asset ids from list_assets, not exploration node ids): which assets (sites/endpoints/parameters/hosts etc.) this direction targets. Whenever the direction revolves around concrete assets, be sure to pass them — it is the structured marker of 'which targets this exploration hits', used for coverage dedup and linking the intent into the asset lineage. Leave empty only for pure global recon with truly no concrete target assets."},
-			"parent_ids":     map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "upstream anchor ids (optional, 0/1/many): which [confirmed fact/finding] nodes this direction is synthesized from. **Only existing fact/finding node ids may be passed — not intents/goals/hints** — an intent must anchor on confirmed knowledge, finding-driven rather than planned out of thin air. Pass several when multiple facts jointly produce one new intent; leave empty for a top-level brand-new recon direction (it is automatically attached to the task's origin fact)."},
+			"asset_ids":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "the [target asset ids] this direction tests/attacks (**pass whenever possible**, 0/1/many; these are asset ids from list_assets, not exploration node ids): which assets (sites/endpoints/parameters/hosts etc.) this direction targets. Whenever the direction revolves around concrete assets, be sure to pass them â€” it is the structured marker of 'which targets this exploration hits', used for coverage dedup and linking the intent into the asset lineage. Leave empty only for pure global recon with truly no concrete target assets."},
+			"parent_ids":     map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "upstream anchor ids (optional, 0/1/many): which [confirmed fact/finding] nodes this direction is synthesized from. **Only existing fact/finding node ids may be passed â€” not intents/goals/hints** â€” an intent must anchor on confirmed knowledge, finding-driven rather than planned out of thin air. Pass several when multiple facts jointly produce one new intent; leave empty for a top-level brand-new recon direction (it is automatically attached to the task's origin fact)."},
 			"priority":       intp("priority 0-10, default 5"),
 			"hypothesis_id":  idp("optional: hypothesis node id this intent tests"),
 			"new_evidence":   str("required when reopening a closed hypothesis"),
@@ -1308,7 +1308,7 @@ func (t *ToolSet) addIntent() tool.CoreTool {
 				createdAny = true
 			}
 
-			// A human drops an intent directly via the main agent → if the task is done
+			// A human drops an intent directly via the main agent â†’ if the task is done
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
 			}
@@ -1470,7 +1470,7 @@ func (t *ToolSet) proveGoal() tool.CoreTool {
 				if allMet {
 					t.GoalMet = true
 					t.Reason = fmt.Sprintf("all %d goals are met (last triggered by goal %d)", len(goals), goal)
-					return tool.Text(fmt.Sprintf("goal %d marked met; all goals of this task are met — the task is automatically judged complete", goal)), nil
+					return tool.Text(fmt.Sprintf("goal %d marked met; all goals of this task are met â€” the task is automatically judged complete", goal)), nil
 				}
 			}
 			return tool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
@@ -1478,7 +1478,7 @@ func (t *ToolSet) proveGoal() tool.CoreTool {
 }
 
 func (t *ToolSet) goalMet() tool.CoreTool {
-	return t.writeExpTool("goal_met", "[End the entire task immediately] — call only when you are sure [all of the task's goals are truly met and it is complete overall] (note: the task as a [whole]; having met just one goal / one flag / one finding [does not count] — in that case mark that goal with prove_goal). ⚠️ It is NOT for \"ending this planning round\": if there is no new intent to dispatch this round, or you're waiting on worker output, [just end the round — do NOT call this tool] (0 intents is a perfectly normal outcome). Prefer prove_goal to prove goals one by one; goal_met is only a means to skip per-goal proofs and complete the task globally.",
+	return t.writeExpTool("goal_met", "[End the entire task immediately] â€” call only when you are sure [all of the task's goals are truly met and it is complete overall] (note: the task as a [whole]; having met just one goal / one flag / one finding [does not count] â€” in that case mark that goal with prove_goal). âš ï¸ It is NOT for \"ending this planning round\": if there is no new intent to dispatch this round, or you're waiting on worker output, [just end the round â€” do NOT call this tool] (0 intents is a perfectly normal outcome). Prefer prove_goal to prove goals one by one; goal_met is only a means to skip per-goal proofs and complete the task globally.",
 		obj(map[string]any{"reason": str("grounds for completion (must be evidence that the goals are truly met, not a round-ending reason like 'no new directions this round')")}, "reason"),
 		func(_ context.Context, in json.RawMessage) (tool.Result, error) {
 			var a struct{ Reason string }
@@ -1516,7 +1516,7 @@ func (t *ToolSet) addFinding() tool.CoreTool {
 		"intent_id": idp("the current task's intent id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "affected asset ids"},
 		"evidence":         str("evidence/PoC text"),
 		"evidence_hint_id": idp("optional: the hint node ID in this task corresponding to this finding; automatically carries its structured traffic_refs; cannot reference an inherited hint or another finding's hint"),
-		"traffic_refs": map[string]any{"type": "array", "description": "optional; for HTTP/HTTPS findings, first search and verify entry by entry that the requests/responses actually support the finding's conclusion, then fill in real IDs in reproduction order. For TCP and other non-HTTP findings, or when nothing was captured or no exact record is found, omit or pass [] — it does not block reporting; explain why in evidence and provide other verifiable evidence. Don't guess IDs, infer association by domain/time, or re-probe just to pad the packet count. Roles: baseline = normal control / proof = vulnerability proof / verification = supplementary verification / supporting = auxiliary evidence.",
+		"traffic_refs": map[string]any{"type": "array", "description": "optional; for HTTP/HTTPS findings, first search and verify entry by entry that the requests/responses actually support the finding's conclusion, then fill in real IDs in reproduction order. For TCP and other non-HTTP findings, or when nothing was captured or no exact record is found, omit or pass [] â€” it does not block reporting; explain why in evidence and provide other verifiable evidence. Don't guess IDs, infer association by domain/time, or re-probe just to pad the packet count. Roles: baseline = normal control / proof = vulnerability proof / verification = supplementary verification / supporting = auxiliary evidence.",
 			"items": obj(map[string]any{"traffic_id": str("a real traffic ID returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("how this traffic supports the finding's conclusion")}, "traffic_id")},
 		"counterevidence":      str("optional: what you tested that did not work (variants, paths, or bypasses that were blocked or came back negative). Fill it when your confidence is not high; omitting it never blocks reporting."),
 		"confidence_rationale": str("optional: why the conclusion holds (which observation rules out the benign explanation). Fill it when your confidence is not high; omitting it never blocks reporting."),
@@ -1577,7 +1577,7 @@ func (t *ToolSet) addFinding() tool.CoreTool {
 					dup.Fingerprint, dup.FindingID, dup.NodeID, dup.NodeID),
 			}
 			raw, _ := json.Marshal(res)
-			return tool.Text(fmt.Sprintf("finding matched existing finding_id %d (node %d, fingerprint %s) — not registered again\n%s", dup.FindingID, dup.NodeID, dup.Fingerprint, raw)), nil
+			return tool.Text(fmt.Sprintf("finding matched existing finding_id %d (node %d, fingerprint %s) â€” not registered again\n%s", dup.FindingID, dup.NodeID, dup.Fingerprint, raw)), nil
 		} else if ans, ok := t.triageDuplicate(ctx, input); ok && triageDuplicateHit(ans) {
 			res := map[string]any{
 				"duplicate_of_finding_id":      ans.DuplicateOf,
@@ -1590,7 +1590,7 @@ func (t *ToolSet) addFinding() tool.CoreTool {
 					ans.DuplicateOf, ans.DuplicateOfNode, ans.DuplicateOfNode),
 			}
 			raw, _ := json.Marshal(res)
-			return tool.Text(fmt.Sprintf("finding matched to existing finding_id %d (node %d, triage confidence %.2f) — not registered again\n%s", ans.DuplicateOf, ans.DuplicateOfNode, ans.Confidence, raw)), nil
+			return tool.Text(fmt.Sprintf("finding matched to existing finding_id %d (node %d, triage confidence %.2f) â€” not registered again\n%s", ans.DuplicateOf, ans.DuplicateOfNode, ans.Confidence, raw)), nil
 		}
 		var recorded *db.RecordedFinding
 		if t.findingRecorder != nil {
@@ -1755,7 +1755,7 @@ func normSource(s string) (string, error) {
 	return "", fmt.Errorf("source %q is not valid: use one of %s (omit it for inference)", s, strings.Join(factSources, ", "))
 }
 
-// recordOneFact writes one fact node and links it to the intent (intent→yields→fact).
+// recordOneFact writes one fact node and links it to the intent (intentâ†’yieldsâ†’fact).
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary must not be empty: every fact, including each batch item, requires its own one-sentence summary")
@@ -1830,16 +1830,16 @@ func (t *ToolSet) runningIntent() int64 {
 }
 
 func (t *ToolSet) recordFact() tool.CoreTool {
-	return t.writeExpToolRaw("record_fact", "Write an exploration [fact/conclusion] into the exploration graph, linked to the intent that produced it (intent_id). Used to record exploration results — both [positive conclusions] like fingerprinting/enumeration, and [negative conclusions] like 'port closed'/'parameter not injectable'/'no login entry found'.\n"+
-		"⚠️Multiple observations from one exploration must be [consolidated into ONE fact], not split into many; whenever they can be merged into one fact, use one: summary = a one-sentence summary of this conclusion, detail = the related details (may contain multiple concrete items). Example: a fingerprinting intent → one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'}, rather than one fact each for status code, fingerprint, and title. One intent usually produces exactly one fact; splitting too finely bloats the graph endlessly.\n"+
-		"★facts is the only parameter: facts:[{...}] with one item per [mutually distinct] conclusion, usually exactly one item. Returns an ids array, same length and order as facts. An item without intent_id is linked to the intent you are running.\n"+
-		"⚠️Write only conclusions you [actually saw] in tool output — don't extrapolate. evidence and confidence keep inaccurate conclusions from polluting the graph:\n"+
-		"  · evidence = [one line] of key evidence supporting this conclusion (the command + the one or two most proving output lines), **keep it brief** — details belong in detail; don't paste large output blocks here.\n"+
-		"  · confidence = observed (seen directly in output) | inferred (inferred from phenomena).\n"+
-		"  · source = where the content came from: target_response (content the target itself returned: page bodies, headers, error messages, banners, even when a tool fetched it) | tool_output (a tool's own result about the target: port states, scanner verdicts, status codes, timings) | third_party_intel (OSINT, CVE databases, public reports) | operator_input (given by the human operator) |       inference (your own reasoning; the default when omitted). Any other value is refused.\n"+
-		"  · **evidence is checked against this intent's recorded activity**: quote the output verbatim. Shell and other free-text tool output can relay a target's words and cannot prove a goal by themselves. For operator_input, quote the operator's message to this intent.\n"+
-		"  · **Negative conclusions** (not injectable / port closed / no entry found, etc.) state only \"observation + tentative reading\" — state what you actually saw; whether to abandon the direction is for the planner to decide globally; always provide evidence, mark inferred when the means weren't exhausted or the evidence is weak (including probed only once, looks-like), and mark observed only when truly exhausted and directly seen."+
-		recordFactContractNote,
+	return t.writeExpToolRaw("record_fact", "Write an exploration [fact/conclusion] into the exploration graph, linked to the intent that produced it (intent_id). Used to record exploration results â€” both [positive conclusions] like fingerprinting/enumeration, and [negative conclusions] like 'port closed'/'parameter not injectable'/'no login entry found'.\n"+
+		"âš ï¸Multiple observations from one exploration must be [consolidated into ONE fact], not split into many; whenever they can be merged into one fact, use one: summary = a one-sentence summary of this conclusion, detail = the related details (may contain multiple concrete items). Example: a fingerprinting intent â†’ one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'}, rather than one fact each for status code, fingerprint, and title. One intent usually produces exactly one fact; splitting too finely bloats the graph endlessly.\n"+
+		"â˜…facts is the only parameter: facts:[{...}] with one item per [mutually distinct] conclusion, usually exactly one item. Returns an ids array, same length and order as facts. An item without intent_id is linked to the intent you are running.\n"+
+		"âš ï¸Write only conclusions you [actually saw] in tool output â€” don't extrapolate. evidence and confidence keep inaccurate conclusions from polluting the graph:\n"+
+		"  Â· evidence = [one line] of key evidence supporting this conclusion (the command + the one or two most proving output lines), **keep it brief** â€” details belong in detail; don't paste large output blocks here.\n"+
+		"  Â· confidence = observed (seen directly in output) | inferred (inferred from phenomena).\n"+
+		"  Â· source = where the content came from: target_response (content the target itself returned: page bodies, headers, error messages, banners, even when a tool fetched it) | tool_output (a tool's own result about the target: port states, scanner verdicts, status codes, timings) | third_party_intel (OSINT, CVE databases, public reports) | operator_input (given by the human operator) |       inference (your own reasoning; the default when omitted). Any other value is refused.\n"+
+		"  Â· **evidence is checked against this intent's recorded activity**: quote the output verbatim. Shell and other free-text tool output can relay a target's words and cannot prove a goal by themselves. For operator_input, quote the operator's message to this intent.\n"+
+		"  Â· **Negative conclusions** (not injectable / port closed / no entry found, etc.) state only \"observation + tentative reading\" â€” state what you actually saw; whether to abandon the direction is for the planner to decide globally; always provide evidence, mark inferred when the means weren't exhausted or the evidence is weak (including probed only once, looks-like), and mark observed only when truly exhausted and directly seen."+
+		contractNote,
 		recordFactSchema(),
 		func(_ context.Context, in json.RawMessage) (tool.Result, error) {
 			a, batch, err := decodeRecordFactInput(in)
@@ -1900,7 +1900,7 @@ type hintItem struct {
 // addOneHint attaches a hint node (active) to the exploration graph, optionally
 func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(it.TrafficRefs) > 0 && !findingTrafficBindingEnabled() {
-		return 0, fmt.Errorf("automatic agent traffic binding is off; the hint carrying traffic_refs was not saved — enable it in system settings, or hand over text only")
+		return 0, fmt.Errorf("automatic agent traffic binding is off; the hint carrying traffic_refs was not saved â€” enable it in system settings, or hand over text only")
 	}
 	if strings.TrimSpace(it.Text) == "" {
 		return 0, fmt.Errorf("text must not be empty")
@@ -1919,7 +1919,7 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(refs) > 0 {
 		payload["traffic_refs"] = refs
 	}
-	// Waking the planner is not done here per item — addHint fires it once after the
+	// Waking the planner is not done here per item â€” addHint fires it once after the
 	return t.ts.AddNode(db.KindHint, payload, 0, "active", t.worker, anchors)
 }
 
@@ -1956,7 +1956,7 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 func (t *ToolSet) setGoals() tool.CoreTool {
 	return writeTool("set_goals",
 		"Add exploration goals (goals) to [this task]. A goal = a final deliverable/verifiable result, not an attack step or recon action.\n"+
-			"★Batch preferred: put multiple goals in the goals array in a single submission; the returned ids match it in length and order (failed items get id=0, details in errors). For a single goal, omit goals and pass the top-level text.\n"+
+			"â˜…Batch preferred: put multiple goals in the goals array in a single submission; the returned ids match it in length and order (failed items get id=0, details in errors). For a single goal, omit goals and pass the top-level text.\n"+
 			"vulnclass is optional: the corresponding vulnerability class (e.g. SQLi/IDOR); leave empty for business-logic goals. Whether a goal is met is judged and marked met by the system; this tool only adds.",
 		obj(map[string]any{
 			"task_id":   str("optional: target task id (required when called from a task-less chat agent such as Auto)"),
@@ -1999,7 +1999,7 @@ func (t *ToolSet) setGoals() tool.CoreTool {
 				case t.notify != nil:
 					t.notify()
 				}
-				// The main agent adds a goal at runtime → pull a completed/paused task back
+				// The main agent adds a goal at runtime â†’ pull a completed/paused task back
 				if t.resumeTask != nil {
 					t.resumeTask()
 				}
@@ -2044,9 +2044,9 @@ func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 func (t *ToolSet) setConstraints() tool.CoreTool {
 	return writeTool("set_constraints",
 		"Add operation constraints to [this task] to bound exploration: type=allow (operations permitted) or deny (operations forbidden).\n"+
-			"A constraint = a rule about 'which operations may/may not be performed' (e.g. 'test only the current port, don't scan others' / 'no write operations on the production database' / 'passive reconnaissance only') — not a goal, not an attack step.\n"+
-			"★Batch preferred: put multiple constraints in the constraints array in a single submission; the returned ids match it in length and order (failed items get id=0, details in errors). For a single constraint, omit constraints and pass the top-level text/type.\n"+
-			"Register only constraints [explicitly stated] in the task goal/description — don't invent any; when unsure about the type, use deny (more conservative).",
+			"A constraint = a rule about 'which operations may/may not be performed' (e.g. 'test only the current port, don't scan others' / 'no write operations on the production database' / 'passive reconnaissance only') â€” not a goal, not an attack step.\n"+
+			"â˜…Batch preferred: put multiple constraints in the constraints array in a single submission; the returned ids match it in length and order (failed items get id=0, details in errors). For a single constraint, omit constraints and pass the top-level text/type.\n"+
+			"Register only constraints [explicitly stated] in the task goal/description â€” don't invent any; when unsure about the type, use deny (more conservative).",
 		obj(map[string]any{
 			"task_id":     str("optional: target task id (required when called from a task-less chat agent such as Auto)"),
 			"constraints": map[string]any{"type": "array", "description": "[Prefer this] array of constraints to add, processed in order. Each element: text (required, one constraint) + type (allow|deny). The returned ids match this array in length and order.", "items": map[string]any{"type": "object"}},
@@ -2093,7 +2093,7 @@ func (t *ToolSet) setConstraints() tool.CoreTool {
 
 func (t *ToolSet) addHint() tool.CoreTool {
 	return t.writeExpTool("add_hint", "Attach a strategic hint to the exploration graph; the planner reads it the next time it generates intents. The hint is stored with the calling agent as its origin (human for the main-agent chat, orchestrator for cross-task orchestration, otherwise the agent's name).\n"+
-		"★Batch preferred: put multiple hints in the hints array in a single submission (saves round trips vs. one call per item). Returns an ids array, same length and order as hints (failed items get id=0, details in errors). For a single hint, omit hints and pass the top-level text.",
+		"â˜…Batch preferred: put multiple hints in the hints array in a single submission (saves round trips vs. one call per item). Returns an ids array, same length and order as hints (failed items get id=0, details in errors). For a single hint, omit hints and pass the top-level text.",
 		obj(map[string]any{
 			"hints":        map[string]any{"type": "array", "description": "[Prefer this] array of hints to add, processed in order. Each element has the same fields as the top-level ones below (text/asset_ids/traffic_refs). The returned ids match this array in length and order.", "items": obj(map[string]any{"text": str("hint content"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": HintTrafficSchema()})},
 			"text":         str("[single] hint content, e.g. 'focus on post-auth endpoints'"),
@@ -2180,7 +2180,7 @@ func (t *ToolSet) steerWorkTool() tool.CoreTool {
 	return t.writeExpTool("steer_work", "Inject a course-correction instruction into a running intent (work) in real time, without interrupting it or losing progress: the worker receives your instruction before its next action and adjusts accordingly. For [in-intent] corrections like 'stop doing X, focus on Y'; if the whole direction is wrong, use kill_work and dispatch a new intent instead. Check what it's doing with get_worker_output first.",
 		obj(map[string]any{
 			"intent_id": idp("the id of the intent to steer (= the work handle)"),
-			"message":   str("the course-correction instruction for the worker — state clearly what to stop and what to turn to"),
+			"message":   str("the course-correction instruction for the worker â€” state clearly what to stop and what to turn to"),
 		}, "intent_id", "message"),
 		func(_ context.Context, in json.RawMessage) (tool.Result, error) {
 			if t.steerWork == nil {
@@ -2290,14 +2290,14 @@ func traceSteps(acts []db.Activity) []map[string]any {
 func (t *ToolSet) getWorkerTrace() tool.CoreTool {
 	return t.readExpTool("get_worker_trace",
 		"View an intent (work)'s [execution process] (unlike get_worker_output, which gives only the final conclusion). Three usages:\n"+
-			"① intent_id only → returns a summary stream of the work's steps (summary≤100 chars, with step_id; just an action outline, no full output);\n"+
-			"② intent_id + q → returns only the summaries of steps matching the keyword (searches both summaries and full output; still gives only summary — use ③ for content);\n"+
-			"③ intent_id + step_ids → returns the full content (detail) of those steps; at most 5 per call — extras are dropped after the first 5 and reported in notice/omitted_step_ids.\n"+
-			"Typical flow: locate suspicious steps' step_ids with ①/②, then fetch their full output with ③. Thinking steps are excluded. Historical traces of directly related tasks are supported; their results carry source_task_id/inherited=true and are read-only.",
+			"â‘  intent_id only â†’ returns a summary stream of the work's steps (summaryâ‰¤100 chars, with step_id; just an action outline, no full output);\n"+
+			"â‘¡ intent_id + q â†’ returns only the summaries of steps matching the keyword (searches both summaries and full output; still gives only summary â€” use â‘¢ for content);\n"+
+			"â‘¢ intent_id + step_ids â†’ returns the full content (detail) of those steps; at most 5 per call â€” extras are dropped after the first 5 and reported in notice/omitted_step_ids.\n"+
+			"Typical flow: locate suspicious steps' step_ids with â‘ /â‘¡, then fetch their full output with â‘¢. Thinking steps are excluded. Historical traces of directly related tasks are supported; their results carry source_task_id/inherited=true and are read-only.",
 		obj(map[string]any{
 			"intent_id": idp("intent id (= the work handle)"),
 			"q":         str("keyword: return only steps whose summary/full output matches it (optional; mutually exclusive with step_ids)"),
-			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "step_ids to fetch full content for (from ①/② returns; at most 5 per call — extras beyond the first 5 are listed in omitted_step_ids)"},
+			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "step_ids to fetch full content for (from â‘ /â‘¡ returns; at most 5 per call â€” extras beyond the first 5 are listed in omitted_step_ids)"},
 			"limit":     intp("return cap for the summary stream/search (optional)"),
 		}, "intent_id"),
 		func(_ context.Context, in json.RawMessage) (tool.Result, error) {
@@ -2319,7 +2319,7 @@ func (t *ToolSet) getWorkerTrace() tool.CoreTool {
 			if intentNode == nil || intentNode.Kind != db.KindIntent {
 				return tool.Errorf("intent_id does not belong to this task or its directly related tasks"), nil
 			}
-			// ③ detail drill-down by step ids, thinking excluded by the store.
+			// â‘¢ detail drill-down by step ids, thinking excluded by the store.
 			if len(a.StepIDs) > 0 {
 				// Dedup + drop invalid ids first so garbage/duplicates don't eat into
 				const maxStepIDs = 5
@@ -2369,7 +2369,7 @@ func (t *ToolSet) getWorkerTrace() tool.CoreTool {
 				}
 				return jsonResult(result)
 			}
-			// ①/② summary stream, optionally keyword-filtered; 100-char summaries.
+			// â‘ /â‘¡ summary stream, optionally keyword-filtered; 100-char summaries.
 			var acts []db.Activity
 			var err error
 			if strings.TrimSpace(a.Q) != "" {
@@ -2388,12 +2388,12 @@ func (t *ToolSet) getWorkerTrace() tool.CoreTool {
 		})
 }
 
-// searchAllWorkerTraces keyword-searches EVERY work's process in this task — for
+// searchAllWorkerTraces keyword-searches EVERY work's process in this task â€” for
 func (t *ToolSet) searchAllWorkerTraces() tool.CoreTool {
 	return t.readExpTool("search_all_worker_traces",
-		"[Usually not recommended — the system already provides most of the information] Keyword-search (q) across [the execution processes of this task's other works] — to recover something a worker saw but never wrote into a fact (a path/token/error etc.)."+
+		"[Usually not recommended â€” the system already provides most of the information] Keyword-search (q) across [the execution processes of this task's other works] â€” to recover something a worker saw but never wrote into a fact (a path/token/error etc.)."+
 			"Your own intent's steps are automatically excluded (those are already in your context)."+
-			"Returns only the matching steps' summaries (summary≤100 chars), each with its intent_id; then fetch full content via get_worker_trace(intent_id, step_ids=[...]).",
+			"Returns only the matching steps' summaries (summaryâ‰¤100 chars), each with its intent_id; then fetch full content via get_worker_trace(intent_id, step_ids=[...]).",
 		obj(map[string]any{
 			"q":     str("keyword (searched in all work steps' summaries + full output)"),
 			"limit": intp("return cap, default 100 (optional)"),
@@ -2435,8 +2435,8 @@ func (t *ToolSet) searchAllWorkerTraces() tool.CoreTool {
 // listWorkerTraces gives a worker (which has no graph_overview and can't see the
 func (t *ToolSet) listWorkerTraces() tool.CoreTool {
 	return t.readExpTool("list_worker_traces",
-		"[Usually not recommended — the system already provides most of the information] List the index of [works (intents) that have run] in this task: intent_id + one-line direction (summary) + state."+
-			"You (worker) can't see the exploration graph; use it to discover which works are worth reviewing — then view their steps with get_worker_trace(intent_id) and fetch details with get_worker_trace(intent_id, step_ids=[...])."+
+		"[Usually not recommended â€” the system already provides most of the information] List the index of [works (intents) that have run] in this task: intent_id + one-line direction (summary) + state."+
+			"You (worker) can't see the exploration graph; use it to discover which works are worth reviewing â€” then view their steps with get_worker_trace(intent_id) and fetch details with get_worker_trace(intent_id, step_ids=[...])."+
 			"Only executed ones are listed (running/done/exhausted/blocked/stopped), not the not-yet-run open ones. Note: your task boundary is still the intent you claimed; looking at other works is only for reusing observations/avoiding duplicate work.",
 		obj(map[string]any{
 			"q":     str("filter by summary keyword (optional)"),
@@ -2460,7 +2460,7 @@ func (t *ToolSet) listWorkerTraces() tool.CoreTool {
 					continue
 				}
 				switch n.State {
-				case "running", "done", "exhausted", "blocked", "stopped": // has run → has a process
+				case "running", "done", "exhausted", "blocked", "stopped": // has run â†’ has a process
 				default:
 					continue
 				}
@@ -2487,7 +2487,7 @@ func (t *ToolSet) listWorkerTraces() tool.CoreTool {
 func (t *ToolSet) PlannerTools() []tool.CoreTool {
 	return []tool.CoreTool{
 		t.graphOverview(), t.leaseStatus(), t.waitForLease(), t.listFindings(), t.listFacts(), t.nodeDetail(), t.knowledgeLookup(),
-		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
+		// cold-digest Â§6.1: restore folded cold nodes (digest body â†’ members â†’ detail).
 		t.expandDigest(),
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.upsertHypothesis(), t.recordCapability(), t.addIntent(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
@@ -2666,7 +2666,7 @@ func hiddenMembersFor(store *db.ExplorationStore) func(int64) bool {
 	}
 
 	var hot map[int64]bool
-	if cg, _, err := loadColdGraph(store); err == nil {
+	if cg, _, err := load(store); err == nil {
 		hot = cg.hotSet()
 	}
 
@@ -2912,7 +2912,7 @@ func renderWorkerTaskBrief(brief TaskBrief, env dataEnvelope) string {
 		return ""
 	}
 
-	return "\n\n[task_brief (live coordination summary — avoid reading peer traces unless debugging)]:\n" +
+	return "\n\n[task_brief (live coordination summary â€” avoid reading peer traces unless debugging)]:\n" +
 		string(hb) + "\n" +
 		env.wrap("task_brief", string(dbBytes))
 }

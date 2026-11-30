@@ -244,7 +244,7 @@ func (s *scanIngest) addNmap(h nmapHost) {
 			continue
 		}
 
-		svc := token(p.Svc.Name)
+		svc := tokenOf(p.Svc.Name)
 		if svc == "" {
 			svc = "unknown"
 		}
@@ -343,7 +343,7 @@ func (s *scanIngest) addNuclei(line []byte) {
 		host = scanHostOf(row.MatchedAt)
 	}
 
-	tid := token(row.TemplateID)
+	tid := tokenOf(row.TemplateID)
 	if tid == "" || host == "" {
 		s.Skipped++
 		return

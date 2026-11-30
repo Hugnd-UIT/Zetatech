@@ -42,7 +42,7 @@ import (
 // BuildVersion is the backend application version, injected from cmd/zetatech at startup (which in turn gets it from -l....
 var BuildVersion = "dev"
 
-// Server exposes the ARTEX backend over a JSON HTTP API for the shadcn/ui frontend.
+// Server exposes the ZETATECH backend over a JSON HTTP API for the shadcn/ui frontend.
 type Server struct {
 	m      *Manager
 	engine *Engine
@@ -254,7 +254,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go newScheduler(s).Run(s.ctx) // P3 trigger scheduling (scheduled/finding/goal events), custom agents only
 		// Vulnerability IM push delivery engine.
 		go newNotifier(s).Run(s.ctx)
-		// Inbound chat bridges: an operator drives ARTEX from a chat app.
+		// Inbound chat bridges: an operator drives ZETATECH from a chat app.
 		s.chatBridges = newChatRunner(m.pg)
 		s.chatBridges.handlers = s.chatBridgeHandlers
 		go s.chatBridges.Run(s.ctx)
@@ -1029,7 +1029,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	out := map[string]any{"ok": true, "service": "artex", "version": BuildVersion, "build": currentBuildInfo(BuildVersion, BuildCommit)}
+	out := map[string]any{"ok": true, "service": "zetatech", "version": BuildVersion, "build": currentBuildInfo(BuildVersion, BuildCommit)}
 	// The web UI shows a banner on every page for a degraded isolation (isolation.go).
 	if s.isolation.Mode != "" {
 		out["isolation"] = s.isolation
@@ -1836,7 +1836,7 @@ func trimURLTail(s string) string {
 	for s != "" {
 		r, size := utf8.DecodeLastRuneInString(s)
 		switch r {
-		case '.', ',', ';', ':', '!', '?', 'Ã£â‚¬â€š', 'Ã¯Â¼Å’', 'Ã£â‚¬Â', 'Ã¯Â¼â€º', 'Ã¯Â¼Å¡', 'Ã¯Â¼Â', 'Ã¯Â¼Å¸', 'Ã¢â‚¬Â', 'Ã¢â‚¬â„¢':
+		case '.', ',', ';', ':', '!', '?', '\u3002', '\uff0c', '\u3001', '\uff1b', '\uff1a', '\uff01', '\uff1f', '\u201d', '\u2019':
 		case ')', ']', '}', '>':
 			open := string("([{<"[strings.IndexRune(")]}>", r)])
 			if strings.Count(s, open) >= strings.Count(s, string(r)) {
@@ -2377,7 +2377,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stage, err := os.MkdirTemp("", "artex-finding-export-")
+	stage, err := os.MkdirTemp("", "zetatech-finding-export-")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return

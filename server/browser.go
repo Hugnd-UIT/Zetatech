@@ -106,7 +106,7 @@ type sharedBrowser struct {
 	cdpProxy     *cdpProxy
 	profileScope string // isolated per-task / per-session scope
 	proxy        string
-	caSPKI       string // SHA-256 base64 SPKI pin of ARTEX's recording CA
+	caSPKI       string // SHA-256 base64 SPKI pin of ZETATECH's recording CA
 	lastErr      string
 
 	pages    map[string]*sbPage
@@ -284,7 +284,7 @@ func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string) []string {
 		args = append(args, "--proxy-server="+proxy)
 	}
 	if caSPKI != "" {
-		// Pin only ARTEX's recording-proxy CA public key; never disable TLS verification globally.
+		// Pin only ZETATECH's recording-proxy CA public key; never disable TLS verification globally.
 		args = append(args, "--ignore-certificate-errors-spki-list="+caSPKI)
 	}
 	return append(args, "about:blank")

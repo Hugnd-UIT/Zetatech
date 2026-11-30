@@ -386,7 +386,7 @@ func engineRequest(r *proxy.Request) rewrite.Request {
 	return rewrite.Request{Method: r.Method, URL: r.URL, Header: r.Header, Body: r.Body}
 }
 
-// takeReplayNonce removes every occurrence of X-ARTEX-Replay-Nonce from h unconditionally and returns its value only wh....
+// takeReplayNonce removes every occurrence of X-ZETATECH-Replay-Nonce from h unconditionally and returns its value only wh....
 func takeReplayNonce(h http.Header) (nonce string, present bool) {
 	if h == nil {
 		return "", false

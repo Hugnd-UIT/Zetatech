@@ -29,7 +29,7 @@ const (
 	// maxReplayHeaders bounds the number of request header lines.
 	maxReplayHeaders = 200
 	// replayNonceHeader is the internal header Replay attaches when ApplyRules is false (the default).
-	replayNonceHeader = "X-ARTEX-Replay-Nonce"
+	replayNonceHeader = "X-ZETATECH-Replay-Nonce"
 )
 
 // replayNonces holds live single-use nonces for in-flight Replay calls that bypass capture rewrite rules (ApplyRules ==....

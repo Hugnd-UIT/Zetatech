@@ -22,7 +22,7 @@ import { setVisibleInterval } from "@/lib/polling";
 type Field = "time";
 
 const FIELDS: readonly Field[] = ["time"];
-const KEY = "artex_task_findings_sort";
+const KEY = "zetatech_task_findings_sort";
 
 function label(finding: Finding): string {
   if (finding.name?.trim()) return finding.name;

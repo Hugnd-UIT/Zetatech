@@ -405,7 +405,7 @@ func (s *Server) ssPageAll(ctx context.Context, cl *mcp.Client, ssType string, f
 	return items, truncated, nil
 }
 
-// ssIngest maps one ScopeSentry asset JSON to the ARTEX asset store and upserts it.
+// ssIngest maps one ScopeSentry asset JSON to the ZETATECH asset store and upserts it.
 func (s *Server) ssIngest(as *db.AssetStore, assetType string, raw json.RawMessage, synced map[string]int) string {
 	switch assetType {
 	case "subdomain":

@@ -235,8 +235,8 @@ function actionOf(status: TaskStatus): "pause" | "resume" | null {
 type SortField = "id" | "created" | "duration" | "status";
 
 const SORT_FIELDS: readonly SortField[] = ["id", "created", "duration", "status"];
-const SORT_KEY = "artex_task_list_sort";
-const FILTER_KEY = "artex_task_list_filters";
+const SORT_KEY = "zetatech_task_list_sort";
+const FILTER_KEY = "zetatech_task_list_filters";
 const RANKS = new Map(STATUSES.map((option, index) => [option.value, index]));
 
 function isPinned(task: Task): boolean {

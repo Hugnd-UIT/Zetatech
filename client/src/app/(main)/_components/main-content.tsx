@@ -32,8 +32,8 @@ function fullBleed(pathname: string) {
   return norm.startsWith("/function/tasks/");
 }
 
-const releasesUrl = "https://github.com/BaaRai/ARTEX/releases";
-const dismissKey = "artex-update-dismissed";
+const releasesUrl = "https://github.com/BaaRai/ZETATECH/releases";
+const dismissKey = "zetatech-update-dismissed";
 
 export function MainContent({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
@@ -72,7 +72,7 @@ export function MainContent({ children }: { children: ReactNode }) {
   const update = latest ? (
     <div className="flex shrink-0 items-center justify-center gap-2 border-b bg-muted/50 px-4 py-1 text-xs">
       <a href={releasesUrl} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
-        {t("ARTEX {version} is available. See the release notes.", { version: latest })}
+        {t("ZETATECH {version} is available. See the release notes.", { version: latest })}
       </a>
       <button
         type="button"

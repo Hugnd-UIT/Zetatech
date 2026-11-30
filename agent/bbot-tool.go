@@ -88,10 +88,10 @@ func parseBbotJSONL(r io.Reader) (bbotIngest, error) {
 
 func typedEvent(raw bbotRaw) bbotEvent {
 	ev := bbotEvent{
-		Type:           token(raw.Type),
+		Type:           tokenOf(raw.Type),
 		ScopeDistance:  -1,
-		Module:         token(raw.Module),
-		ModuleSequence: token(raw.ModuleSequence),
+		Module:         tokenOf(raw.Module),
+		ModuleSequence: tokenOf(raw.ModuleSequence),
 		Quoted:         quoteRaw(raw.Data, raw.DataJSON),
 	}
 
@@ -117,7 +117,7 @@ func typedEvent(raw bbotRaw) bbotEvent {
 	return ev
 }
 
-func token(s string) string {
+func tokenOf(s string) string {
 	if tokenRe.MatchString(s) {
 		return s
 	}

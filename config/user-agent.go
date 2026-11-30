@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const agentUA = "ARTEX-Assessment/1.0"
+const agentUA = "ZETATECH-Assessment/1.0"
 
 var (
 	refRe   = regexp.MustCompile(`^[A-Za-z0-9._-]{0,64}$`)

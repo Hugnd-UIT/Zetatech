@@ -1,4 +1,4 @@
--- Opt-in per-call LLM context size telemetry (ARTEX_CONTEXT_TELEMETRY=1).
+-- Opt-in per-call LLM context size telemetry (ZETATECH_CONTEXT_TELEMETRY=1).
 CREATE TABLE IF NOT EXISTS llm_context (
     id                       BIGSERIAL PRIMARY KEY,
     ts                       TIMESTAMPTZ NOT NULL DEFAULT now(),
