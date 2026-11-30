@@ -15,20 +15,15 @@ import (
 )
 
 // Versioned migrations, applied by Open after schema.sql (rules in the package
-// comment, db.go).
-//
-//go:embed migrations/*.sql
 var embeddedMigrationFiles embed.FS
 
 // Embedded migration files that EnsureLLMRecordsTable / EnsureLLMUsageTable
-// re-run on demand.
 const (
-	llmRecordsMigration = "0001_llm_records.sql"
-	llmUsageMigration   = "0002_llm_usage.sql"
+	llmRecordsMigration = "0001-records.sql"
+	llmUsageMigration   = "0002-usage.sql"
 )
 
 // migrationsFS is the embedded migrations directory, rooted so file names are
-// the bare NNNN_slug.sql names.
 func migrationsFS() fs.FS {
 	sub, err := fs.Sub(embeddedMigrationFiles, "migrations")
 	if err != nil {
@@ -46,7 +41,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 `
 
-var migrationNameRE = regexp.MustCompile(`^([0-9]{4})_[a-z0-9_]+\.sql$`)
+var migrationNameRE = regexp.MustCompile(`^([0-9]{4})-[a-z0-9-]+\.sql$`)
 
 type migration struct {
 	version  int
@@ -56,8 +51,6 @@ type migration struct {
 }
 
 // loadMigrations reads every *.sql file at the root of fsys, sorted by version.
-// A .sql file that does not follow NNNN_slug.sql, or a duplicated version, is
-// an error so a typo cannot silently skip a migration.
 func loadMigrations(fsys fs.FS) ([]migration, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -71,7 +64,7 @@ func loadMigrations(fsys fs.FS) ([]migration, error) {
 		}
 		m := migrationNameRE.FindStringSubmatch(e.Name())
 		if m == nil {
-			return nil, fmt.Errorf("migration file %s: name must be NNNN_slug.sql", e.Name())
+			return nil, fmt.Errorf("migration file %s: name must be NNNN-slug.sql", e.Name())
 		}
 		version, _ := strconv.Atoi(m[1])
 		if version == 0 {
@@ -93,15 +86,6 @@ func loadMigrations(fsys fs.FS) ([]migration, error) {
 }
 
 // applyMigrations brings the database up to the migrations in fsys. conn must
-// be the connection that holds the schema advisory lock (see Open); every
-// statement runs on it, so nothing here waits on that lock again.
-//
-// It fails closed before applying anything when the database records a version
-// this binary does not ship, or an applied migration whose name or checksum
-// differs from the file, or a pending migration is older than the newest
-// applied one. Each pending migration then runs in its own
-// transaction together with its schema_migrations row; a failure rolls that one
-// back and stops, leaving earlier migrations applied.
 func applyMigrations(ctx context.Context, conn *sql.Conn, fsys fs.FS) error {
 	migrations, err := loadMigrations(fsys)
 	if err != nil {
@@ -154,7 +138,6 @@ func applyMigrations(ctx context.Context, conn *sql.Conn, fsys fs.FS) error {
 	}
 
 	// A pending version below the newest applied one would run out of order on
-	// this database: refuse it before writing anything.
 	if len(appliedVersions) > 0 {
 		maxVersion := appliedVersions[len(appliedVersions)-1]
 		for _, m := range migrations {
@@ -193,10 +176,6 @@ func applyMigration(ctx context.Context, conn *sql.Conn, m migration) error {
 }
 
 // execEmbeddedMigration re-runs one embedded (idempotent) migration file in its
-// own transaction under the schema lock. It does not touch schema_migrations.
-// The lock is taken on a pooled connection, so this must never be called from
-// inside Open's withSchemaMigrationLock callback: it would wait on the lock
-// that callback's connection holds.
 func (d *DB) execEmbeddedMigration(name string) error {
 	content, err := fs.ReadFile(migrationsFS(), name)
 	if err != nil {

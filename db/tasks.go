@@ -27,7 +27,6 @@ type Task struct {
 	QueueMode     string     `json:"queue_mode,omitempty"`
 	LLMProfileID  *int64     `json:"llm_profile_id,omitempty"`
 	// Task-level ordered LLM chain. LLMProfileID remains the compatibility alias
-	// for ActiveLLMProfileID while older API clients still send one profile id.
 	LLMProfileIDs      []int64 `json:"llm_profile_ids,omitempty"`
 	ReadyLLMProfileIDs []int64 `json:"-"`
 	ActiveLLMProfileID *int64  `json:"active_llm_profile_id,omitempty"`
@@ -35,7 +34,6 @@ type Task struct {
 	LLMFailoverState   string  `json:"llm_failover_state,omitempty"`
 	LLMFailoverReason  string  `json:"llm_failover_reason,omitempty"`
 	// LLMRotate: per-intent chain-head rotation switch (#85); false = classic
-	// ordered failover from the active head.
 	LLMRotate     bool       `json:"llm_rotate"`
 	SourceTaskIDs []int64    `json:"source_task_ids,omitempty"`
 	CompanyIDs    []int64    `json:"company_ids,omitempty"`
@@ -47,25 +45,16 @@ type Task struct {
 	FirstRunAt     *time.Time `json:"first_run_at,omitempty"` // when it first actually started running (not created_at); nil=not yet run
 	DeadlineAt     *time.Time `json:"deadline_at,omitempty"`  // = first_run_at + timeout_seconds, shifted forward by paused intervals on resume; nil=unlimited or not yet run
 	// planner heartbeat trigger interval (seconds): when this much time has passed since the
-	// last plan round ended / the task started, with no trigger in between → trigger a round.
-	// Floor = default = 300 (5min); anything lower is raised to 300 (normalized in CreateTask). See docs/planner-trigger-impl-plan.md
 	PlanHeartbeatSeconds int `json:"plan_heartbeat_seconds"`
 	// PlanQuietMode gates the planner quiet-mode (#86): edge-triggered rounds
-	// are skipped while work is in flight and the open-goal set is unchanged.
 	PlanQuietMode bool `json:"plan_quiet_mode"`
 	// TargetGate is the per-task opt-in of the approval gate for asset targets.
-	// false (default) = no gate, behaviour unchanged.
 	TargetGate bool `json:"target_gate"`
 	// CoverageEnabled is the master switch of the "asset coverage" feature (default true). When false:
-	// do not compute/show test coverage, do not auto-accumulate task_scope (source=auto), do not open
-	// add_task_scope/list_untested_assets to the agent, and do not inject the coverage block into the
-	// situation view (the scope field is still kept). company associations (task_scope kind=company)
-	// are unrelated to this switch and never affected. See db/task_scope.go.
 	CoverageEnabled bool `json:"coverage_enabled"`
 }
 
 // TaskDeleteResult reports optional related-data cleanup performed in the same
-// transaction as the task/exploration delete.
 type TaskDeleteResult struct {
 	AssetsDeleted     int64
 	AssetsDetached    int64
@@ -74,36 +63,23 @@ type TaskDeleteResult struct {
 }
 
 // TaskDeletePreparation is produced inside the PostgreSQL deletion transaction
-// after asset and anchor writers have been excluded. Prepare callbacks may use
-// TrafficHosts to stage an external traffic deletion before PostgreSQL commits.
 type TaskDeletePreparation struct {
 	ExplorationID int64
 	TrafficHosts  []string
 }
 
 // IsTerminal reports whether a task status is a terminal (finished) state.
-// Single source of truth, replacing the scattered hard-coded done/failed checks.
 func IsTerminal(status string) bool {
 	return status == "done" || status == "failed" || status == "timeout"
 }
 
 // CreateTask creates an exploration + task in one transaction and returns the task.
-// timeoutSeconds is the task-level wall-clock budget (0 = no limit); deadline_at is
-// stamped later at first real run (see engine), not here.
-// MinPlanHeartbeatSeconds is the floor of the planner heartbeat interval = default = 10min.
-// Anything below it (including a missing 0 / negative / misconfigured small value) is
-// raised to 10min, to avoid hammering the planner.
 const MinPlanHeartbeatSeconds = 600
 
 // MaxTaskSourceCount bounds the amount of live inherited context one task can
-// pull into every planner/main-agent prompt. Inheritance is intentionally direct
-// only; keeping the fan-in bounded also prevents a single create request from
-// multiplying graph and asset-context queries without limit.
 const MaxTaskSourceCount = 8
 
 // MaxTaskCompanyCount bounds the number of company asset scopes attached to a
-// task. Company scopes are prompt context, and their currently attributed
-// assets are snapshotted into the task at creation time.
 const MaxTaskCompanyCount = 32
 
 const taskCompanyAssetSource = "company"
@@ -114,7 +90,6 @@ var (
 )
 
 // NormalizeTaskCompanyIDs validates IDs and removes duplicates while retaining
-// the user's first-seen order.
 func NormalizeTaskCompanyIDs(ids []int64) ([]int64, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -155,7 +130,6 @@ func (d *DB) CreateTask(description, goal string, llmProfileID *int64, timeoutSe
 }
 
 // TaskCreateOptions contains the task data that must be committed atomically
-// with the task/exploration row.
 type TaskCreateOptions struct {
 	Name                 string // optional task name; empty=unnamed
 	CategoryID           *int64
@@ -167,22 +141,16 @@ type TaskCreateOptions struct {
 	// PlanQuietMode is the per-task quiet-mode switch; nil = default on (#86).
 	PlanQuietMode *bool
 	// CoverageEnabled is the "asset coverage" feature switch; nil=default on (true), letting
-	// creation paths that do not care about the switch (orchestration spawn, old API) keep the
-	// original behavior. Only web task creation can explicitly pass false to turn it off.
 	CoverageEnabled *bool
 	// InterceptRules are task-level asset interception rules, written into task_intercept_rules in the same transaction as the task at creation.
 	InterceptRules []TaskInterceptRuleInput
 	// LLMRotate enables per-intent round-robin rotation of the task's LLM chain
-	// heads (#85): each claimed worker intent runs on the next profile in the
-	// chain instead of the single active head. nil = off (default), preserving
-	// the ordered-failover semantics.
 	LLMRotate *bool
 	// TargetGate opts the task into the approval gate for asset targets; nil = off.
 	TargetGate *bool
 }
 
 // CreateTaskWithOptions creates an exploration, task, direct source relations,
-// and the ordered task LLM chain in one transaction.
 func (d *DB) CreateTaskWithOptions(description, goal string, opts TaskCreateOptions) (*Task, error) {
 	if len(opts.SourceTaskIDs) > MaxTaskSourceCount {
 		return nil, fmt.Errorf("too many source tasks: got %d, maximum is %d", len(opts.SourceTaskIDs), MaxTaskSourceCount)
@@ -202,10 +170,6 @@ func (d *DB) CreateTaskWithOptions(description, goal string, opts TaskCreateOpti
 		return nil, err
 	}
 	// origin fact: the exploration graph's root, a KindFact node (state='origin')
-	// holding the original task description. Goals/intents/findings descend from
-	// it, and the seeded target asset is anchored to it as lineage (the asset graph
-	// is global and shared, not isolated per task). Being a fact (not a special 'begin' kind) lets every
-	// intent uniformly connect to a fact node, including the first ones.
 	originPayload, _ := json.Marshal(map[string]any{
 		"summary":     "Task origin: " + description + "; Goal: " + goal,
 		"description": description,
@@ -290,7 +254,6 @@ func insertTaskCompanies(tx *sql.Tx, taskID int64, companyIDs []int64) error {
 		return nil
 	}
 	// Company scope edits rebuild assets.company_id. Serialize the creation-time
-	// snapshot with those edits so the task sees one committed attribution state.
 	if err := lockCompanyScopeMutation(tx); err != nil {
 		return err
 	}
@@ -316,8 +279,6 @@ SELECT count(*) FROM inserted`, taskID, companyIDs).Scan(&inserted)
 	}
 
 	// Updating task_ids fires sync_task_asset_links, which first creates generic
-	// source rows. The provenance upsert must therefore run afterwards so the
-	// company name and creation-time reason remain visible to operators.
 	if _, err := tx.Exec(`
 UPDATE assets
 SET task_ids=CASE
@@ -433,7 +394,6 @@ type TaskPatch struct {
 }
 
 // UpdateTask applies a partial task name/pin mutation and returns the updated row.
-// Re-pinning an already pinned task preserves its original position.
 func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	task, err := scanTask(d.QueryRow(`UPDATE tasks SET
 	name = CASE WHEN $2::boolean THEN $3 ELSE name END,
@@ -477,7 +437,6 @@ func (d *DB) SetPaused(id int64, paused bool) error {
 }
 
 // Enqueue places a task at the tail of the persistent admission queue. Repeating
-// the operation while it is already queued keeps its original FIFO position.
 func (d *DB) Enqueue(id int64, mode string) error {
 	if mode != "bootstrap" && mode != "resume" {
 		return fmt.Errorf("invalid queue mode %q", mode)
@@ -494,7 +453,6 @@ WHERE id=$1`, id, mode)
 }
 
 // Dequeue removes the concurrency hold. clearMode is false when a user pauses a
-// queued task, preserving whether its next admission must bootstrap or resume.
 func (d *DB) Dequeue(id int64, clearMode bool) error {
 	_, err := d.Exec(`UPDATE tasks
 SET queued=false,
@@ -505,7 +463,6 @@ WHERE id=$1`, id, clearMode)
 }
 
 // SetQueued is the compatibility helper used by older callers and tests. New
-// scheduling code should use Enqueue/Dequeue so FIFO metadata is explicit.
 func (d *DB) SetQueued(id int64, queued bool) error {
 	if queued {
 		return d.Enqueue(id, "bootstrap")
@@ -514,9 +471,6 @@ func (d *DB) SetQueued(id int64, queued bool) error {
 }
 
 // SetStatus updates a task's lifecycle status. Entering a terminal state
-// (done/failed/timeout) stamps completed_at once (COALESCE keeps the first stamp
-// stable); moving back to a non-terminal state clears it, so a re-run has no stale
-// finish time (and no stale end_reason).
 func (d *DB) SetStatus(id int64, status string) error {
 	_, err := d.Exec(`
 UPDATE tasks
@@ -528,11 +482,6 @@ UPDATE tasks
 }
 
 // SetTerminalStatusGuarded sets a terminal status only when the task is NOT already
-// terminal, so a completed↔timeout race resolves to the first writer (won=true).
-// Returns won=false (no error) when another terminal status already stuck — the
-// caller then leaves it alone. Non-terminal transitions / re-run still use SetStatus.
-// endReason is stored with the status in the same statement (empty = normal end,
-// EndReasonBudget = run-budget wrap-up); a losing writer stores nothing.
 func (d *DB) SetTerminalStatusGuarded(id int64, status, endReason string) (won bool, err error) {
 	res, err := d.Exec(`
 UPDATE tasks
@@ -548,16 +497,12 @@ UPDATE tasks
 }
 
 // ClearRunEndReason drops the end_reason of a task that is running again (a
-// revived run). A terminal task keeps its reason.
 func (d *DB) ClearRunEndReason(id int64) error {
 	_, err := d.Exec(`UPDATE tasks SET end_reason='' WHERE id=$1 AND end_reason<>'' AND status NOT IN ('done','failed','timeout')`, id)
 	return err
 }
 
 // StampFirstRun records a task's first-real-run moment and computes its absolute
-// deadline (= now + timeoutSeconds). Idempotent: only stamps when first_run_at is
-// still NULL, so restarts / re-entries keep the original clock. timeoutSeconds<=0
-// leaves deadline_at NULL (no limit). Returns the resulting deadline (nil = unlimited/unchanged).
 func (d *DB) StampFirstRun(id int64, timeoutSeconds int) (*time.Time, error) {
 	var deadline *time.Time
 	err := d.QueryRow(`
@@ -573,31 +518,18 @@ UPDATE tasks
 }
 
 // DeleteTask preserves the historical behavior: remove the task and its
-// exploration subgraph while retaining global assets.
 func (d *DB) DeleteTask(id int64) error {
 	_, err := d.DeleteTaskCascade(id, false, false)
 	return err
 }
 
 // DeleteTaskCascade hard-deletes a task and its exploration subgraph
-// (nodes/edges/activity via ON DELETE CASCADE). Optional standalone findings and
-// assets owned only by this task are deleted in the same transaction; shared
-// assets are retained and only have this task id detached. deleteLLMRecords is
-// optional to preserve callers of the original two-option API.
 func (d *DB) DeleteTaskCascade(id int64, deleteAssets, deleteFindings bool, deleteLLMRecords ...bool) (TaskDeleteResult, error) {
 	deleteRecords := len(deleteLLMRecords) > 0 && deleteLLMRecords[0]
 	return d.DeleteTaskCascadePrepared(id, deleteAssets, deleteFindings, deleteRecords, nil)
 }
 
 // DeleteTaskCascadePrepared coordinates reversible external deletion with the
-// PostgreSQL cascade. When prepare is non-nil, host ownership is resolved and
-// prepare is invoked inside this transaction while asset and anchor writers are
-// excluded. The locks remain held through commit, closing the window where a
-// host could become shared after its traffic had already been staged.
-//
-// prepare must only stage reversible work. Any returned error or later database
-// error rolls PostgreSQL back; the caller remains responsible for rolling back
-// external work that its callback staged successfully.
 func (d *DB) DeleteTaskCascadePrepared(
 	id int64,
 	deleteAssets, deleteFindings, deleteLLMRecords bool,
@@ -618,9 +550,6 @@ func (d *DB) DeleteTaskCascadePrepared(
 	}
 
 	// SHARE ROW EXCLUSIVE conflicts with every INSERT/UPDATE/DELETE on these
-	// tables and with another coordinated deletion. Taking both in one fixed order
-	// prevents phantoms (a distinct asset row for the same host) as well as new
-	// ownership/anchor references until the deletion transaction commits.
 	if deleteAssets || prepare != nil {
 		if _, err := tx.Exec(`LOCK TABLE assets, exploration_anchors IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 			return result, err
@@ -640,9 +569,6 @@ func (d *DB) DeleteTaskCascadePrepared(
 	}
 	if deleteAssets {
 		// Ownership is the union of explicit task_ids and this exploration's anchors.
-		// An asset is deletable only when no other live task references it through
-		// either mechanism. This covers legacy anchor-only seeds without destroying
-		// evidence anchored by another task.
 		res, err := tx.Exec(`
 WITH candidate_assets AS (
   SELECT id FROM assets WHERE $1 = ANY(task_ids)
@@ -694,9 +620,6 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 		result.LLMRecordsDeleted, _ = res.RowsAffected()
 	}
 	// llm_usage (the token metering ledger) is intentionally NOT deleted with the
-	// task — it is kept as historical accounting even after the task is gone.
-	// Target pins and approval rows are kept as history too: the pins are revoked,
-	// the open target requests settled, in this transaction.
 	if err := revokeTaskPins(tx, id); err != nil {
 		return result, err
 	}
@@ -713,7 +636,6 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 }
 
 // ExtendTaskTimeout increases timeout_seconds and pushes deadline_at forward by
-// addSeconds (or sets deadline_at to now + addSeconds if the task already started).
 func (d *DB) ExtendTaskTimeout(id int64, addSeconds int) (int, *time.Time, error) {
 	if addSeconds <= 0 {
 		return 0, nil, fmt.Errorf("seconds must be positive")

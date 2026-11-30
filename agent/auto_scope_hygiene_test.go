@@ -78,7 +78,7 @@ func TestAutoScopeOutsideDeclaredRootExcluded(t *testing.T) {
 	}
 	autoRows := map[string]bool{}
 	for _, row := range scope {
-		if row.Source == "auto" {
+		if row.Source == "coordinator" {
 			autoRows[row.Domain] = true
 		}
 	}

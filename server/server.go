@@ -26,7 +26,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
-	"github.com/Hugnd-UIT/Zetatech/archivestore"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/egress"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
@@ -59,7 +59,7 @@ type Server struct {
 	execPriv  ExecPrivilege   // identity agent processes run under; zero keeps the server's own
 	isolation IsolationStatus // result of the startup isolation self-test (isolation.go); zero when not run
 
-	chatBridges *chatBridgeRunner // inbound chat bridges (issue #5); nil without PostgreSQL
+	chatBridges *chatRunner // inbound chat bridges (issue #5); nil without PostgreSQL
 
 	// browser is the shared Chromium the operator can watch and take over
 	// (sharedbrowser.go); nil when turned off (-shared-browser=false).
@@ -172,7 +172,7 @@ type Server struct {
 	// channel coalesces enqueue bursts; the database remains the source of truth.
 	archiveWake     chan struct{}
 	archiveWG       sync.WaitGroup
-	archiveStore    *archivestore.Store
+	archiveStore    *store.Store
 	archiveStoreErr error
 	side            *sideQuestionState
 }
@@ -307,11 +307,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go newNotifier(s).Run(s.ctx)
 		// Inbound chat bridges: an operator drives ARTEX from a chat app. Off until a bridge is enabled,
 		// and only allowlisted chats are served; long polling only, so no inbound port is opened.
-		s.chatBridges = newChatBridgeRunner(m.pg)
+		s.chatBridges = newChatRunner(m.pg)
 		s.chatBridges.handlers = s.chatBridgeHandlers
 		go s.chatBridges.Run(s.ctx)
 		if m.interceptor != nil {
-			go s.runChatBridgeApprovals(s.ctx) // approval requests pushed with Allow/Block buttons
+			go s.runChatApprovals(s.ctx) // approval requests pushed with Allow/Block buttons
 		}
 		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
 	}
@@ -4542,11 +4542,11 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 	// worker="mainagent" (the per-task activity table, replayed via SSE). With
 	// attachments, the activity's Detail carries {text, attachments} so the transcript
 	// renders attachment cards.
-	humanTurn := userActivityWithAttachments("mainagent", turn.Message, turn.Attachments)
+	humanTurn := userActivityWithAttachments("manager", turn.Message, turn.Attachments)
 	humanTurn.MainSeg = segPtr
 	s.engine.emitActivity(t, humanTurn)
-	var ma *agent.MainAgent
-	if s.taskRuntimeAvailable(t, "mainagent") {
+	var ma *agent.Manager
+	if s.taskRuntimeAvailable(t, "manager") {
 		ma = s.agentsForTask(t).main
 	}
 	if ma != nil {
@@ -4578,8 +4578,8 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 			mainDir := agent.EnsureRunDir(s.m.dir, maTaskID, 0)
 			agentMsg := composeAgentMessage(agentMessage, turn.Attachments, mainDir)
 			// Tag the turn for the target gate: the task, the "mainagent" lane and the approval scope.
-			gctx := intercept.WithTaskContext(ctx, t.ID, "mainagent", func(a db.Activity) {
-				a.Worker = "mainagent"
+			gctx := intercept.WithTaskContext(ctx, t.ID, "manager", func(a db.Activity) {
+				a.Worker = "manager"
 				emit(a)
 			})
 			gctx = intercept.WithTargetScope(gctx, t.targetScope(intercept.DefaultTargetWaitBound))
@@ -4590,7 +4590,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 			if err != nil {
 				turnErr = err
 				if ctx.Err() == nil {
-					s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", IsError: true, Summary: "(main agent error: " + err.Error() + ")", MainSeg: segPtr})
+					s.engine.emitActivity(t, db.Activity{Worker: "manager", Kind: "text", IsError: true, Summary: "(main agent error: " + err.Error() + ")", MainSeg: segPtr})
 				} else {
 					// Stopped by the user, paused with the task, or the server
 					// is shutting down: report why rather than the bare cancel.
@@ -4601,7 +4601,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 		return "llm", "", nil
 	}
 	reply = s.fallbackChat(t, turn.Message)
-	s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", Summary: reply, MainSeg: segPtr})
+	s.engine.emitActivity(t, db.Activity{Worker: "manager", Kind: "text", Summary: reply, MainSeg: segPtr})
 	s.finishTaskChat(t.ID, cancel)
 	return "rule", reply, nil
 }

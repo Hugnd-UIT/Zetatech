@@ -6,10 +6,8 @@ import (
 )
 
 // Settings is a tiny key-value store for global app config the UI toggles at
-// runtime (e.g. traffic_capture). Missing keys fall back to caller defaults.
 
 // GetSetting returns the stored value and ok=false when the key is unset. A
-// secret setting (secretSettingKeys) is decrypted.
 func (d *DB) GetSetting(key string) (value string, ok bool, err error) {
 	err = d.QueryRow(`SELECT value FROM settings WHERE key=$1`, key).Scan(&value)
 	if err == sql.ErrNoRows {
@@ -47,11 +45,6 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, key
 }
 
 // InsertSettingIfAbsent writes only when the key does not exist yet; an existing key is
-// kept as-is and inserted=false is returned.
-// For keys like auth.password_hash that "may only be set on first run": the judgment rests
-// on the database primary-key constraint. A caller doing GetSetting-then-write is just a
-// fast-fail path — on a read error or a concurrent race, the existing value will not be
-// silently overwritten by ON CONFLICT DO UPDATE.
 func (d *DB) InsertSettingIfAbsent(key, value string) (inserted bool, err error) {
 	if value, err = sealSetting(key, value); err != nil {
 		return false, err
@@ -70,8 +63,6 @@ ON CONFLICT (key) DO NOTHING`, key, value)
 }
 
 // RotatePassword stores hash and increments the monotonic version in one
-// transaction. A failure leaves both rows unchanged. The returned version is
-// the value new sessions must carry.
 func (d *DB) RotatePassword(hashKey, hash, versionKey string) (int64, error) {
 	tx, err := d.Begin()
 	if err != nil {
@@ -106,8 +97,6 @@ RETURNING value`, versionKey).Scan(&raw); err != nil {
 }
 
 // InsertPassword writes the hash only when that key is absent, and sets the
-// version to 1 in the same transaction. inserted is false when the hash
-// already exists; the version row is then left as it was.
 func (d *DB) InsertPassword(hashKey, hash, versionKey string) (version int64, inserted bool, err error) {
 	tx, err := d.Begin()
 	if err != nil {

@@ -145,10 +145,10 @@ func runAgentKind(t *testing.T, kind string, f hookReachFixture, ctx context.Con
 		if _, _, err := p.Plan(ctx, f.expID, nil, f.ts, "probe goal", nil, passHooks{}, nil); err != nil {
 			t.Fatal(err)
 		}
-	case "pentest":
+	case "pentester":
 		c := NewChatAgent(prov, "test-model", t.TempDir(), nil, 0)
 		c.SetGuard(guard.New())
-		if _, err := c.Chat(ctx, "pentest", "conv-dial-pentest", "fetch it", 3, 0, false, nil); err != nil {
+		if _, err := c.Chat(ctx, "pentester", "conv-dial-pentest", "fetch it", 3, 0, false, nil); err != nil {
 			t.Fatal(err)
 		}
 	case "chat":
@@ -162,9 +162,9 @@ func runAgentKind(t *testing.T, kind string, f hookReachFixture, ctx context.Con
 
 // Each agent kind that carries WebFetch reaches a pinned name at its pinned
 // address, and once the name answers another address it connects nowhere and
-// asks. Orchestration-only agents (auto, mainagent) carry no WebFetch at all.
+// asks. Orchestration-only agents (auto, Manager) carry no WebFetch at all.
 func TestWebFetchDialerWiredOnEveryAgentKind(t *testing.T) {
-	for _, kind := range []string{"worker", "planner", "pentest", "chat"} {
+	for _, kind := range []string{"worker", "planner", "pentester", "chat"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newHookReachFixture(t)
 			d := testDB(t)

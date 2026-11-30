@@ -1,9 +1,4 @@
-// Package enrich is the engine-side (non-AI) asset auto-completion layer described
-// in the asset model and auto-association design doc §5: an async worker pool that
-// resolves domains (dnsx) and probes web assets (HTTP, through the recording proxy)
-// and writes the results back into the asset graph — creating IP/port nodes,
-// resolves/exposes edges, and filling attrs.dns / attrs.http. DNS is ungated; HTTP
-// probing is gated by RoE (§5.2).
+// Package enrich runs async DNS resolution and HTTP probing to populate asset attributes.
 package enrich
 
 import (
@@ -31,25 +26,25 @@ import (
 type jobKind int
 
 const (
-	jobDNS  jobKind = iota // resolve a domain
-	jobHTTP                // probe a web asset (site)
+	jobDNS jobKind = iota
+	jobHTTP
 )
 
 type job struct {
 	kind jobKind
-	id   int64           // asset id (domain for DNS, site for HTTP)
-	arg  string          // host (DNS) or url (HTTP)
-	ctx  context.Context // HTTP: carries the target scope the probe dials under
+	id   int64
+	arg  string
+	ctx  context.Context
 }
 
-// Engine owns the resolver, the proxy-routed HTTP client, and the worker pool.
+// Engine owns the DNS resolver, proxy-routed HTTP client, and async worker pool.
 type Engine struct {
 	as     *db.AssetStore
 	resolv *dnsx.DNSX
 	client *http.Client
 
 	jobs   chan job
-	cool   sync.Map // dedup/cooldown: "kind:id" -> time.Time (last run)
+	cool   sync.Map
 	once   sync.Once
 	closed chan struct{}
 }
@@ -60,10 +55,7 @@ const (
 	queueSize   = 1024
 )
 
-// New builds the engine. proxy() returns the recording-proxy address to route HTTP
-// probes through (so they land in the traffic store), evaluated per request so the
-// runtime traffic-capture toggle takes effect live; "" = direct. Returns a usable
-// engine even if the resolver fails to init (DNS becomes a no-op).
+// New builds an enrichment Engine using proxy for HTTP probes and starts workers.
 func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
 	if workers <= 0 {
 		workers = 4
@@ -91,16 +83,7 @@ func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
 	return e
 }
 
-// buildClient returns an HTTP client that dials via the recording proxy (resolved
-// per-request via proxy(), so the traffic-capture toggle applies live) and skips
-// TLS verification (the proxy re-signs with its MITM CA; targets are often
-// self-signed — this is a pentest probe). Every connection goes through
-// intercept.PinnedDialer, under the target scope of the request's context: a
-// probe without a scope is refused. When the scope's gate is on, the probe
-// connects to the target itself, without the proxy, so that the dialer decides
-// on the target and connects only to the addresses a pin covers. Every request
-// goes through the egress governor current at that request (the noise profile;
-// off by default), so a changed profile applies without rebuilding the client.
+// buildClient builds a scope-pinned, egress-governed HTTP client routed through proxy.
 func buildClient(proxy func() string) *http.Client {
 	tr := &http.Transport{
 		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
@@ -111,32 +94,28 @@ func buildClient(proxy func() string) *http.Client {
 	if proxy != nil {
 		tr.Proxy = func(req *http.Request) (*url.URL, error) {
 			if intercept.GateOn(req.Context()) {
-				return nil, nil // direct: the dialer decides on the target
+				return nil, nil
 			}
 			p := proxy()
 			if p == "" {
-				return nil, nil // direct
+				return nil, nil
 			}
 			return url.Parse(p)
 		}
 	}
 	return &http.Client{
-		Transport: egress.Dynamic("enrich", tr),
-		Timeout:   httpTimeout,
-		// cap redirects; keep them within scope by re-checking at probe time
+		Transport:     egress.Dynamic("enrich", tr),
+		Timeout:       httpTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
-// ResolveDomain enqueues a DNS resolution for a domain asset (ungated). host is the
-// FQDN. No-op for an empty engine.
+// ResolveDomain enqueues a DNS lookup for host.
 func (e *Engine) ResolveDomain(id int64, host string) { e.enqueue(job{jobDNS, id, host, nil}) }
 
-// ProbeSite enqueues an HTTP probe for a web-asset (site). rawURL is the site URL.
-// ctx carries the target scope of the call that asks for the probe: the probe
-// connects under that scope (see buildClient).
-func (e *Engine) ProbeSite(ctx context.Context, id int64, rawURL string) {
-	e.enqueue(job{jobHTTP, id, rawURL, ctx})
+// ProbeSite enqueues an HTTP probe for target under ctx's scope.
+func (e *Engine) ProbeSite(ctx context.Context, id int64, target string) {
+	e.enqueue(job{jobHTTP, id, target, ctx})
 }
 
 func (e *Engine) enqueue(j job) {
@@ -145,14 +124,14 @@ func (e *Engine) enqueue(j job) {
 	}
 	select {
 	case e.jobs <- j:
-	default: // queue full → drop (best-effort enrichment)
+	default:
 		slog.Warn("[enrich] enrich queue full, dropping job", "kind", j.kind, "id", j.id)
 	}
 }
 
 func id0(id int64) bool { return id <= 0 }
 
-// Close stops the workers (idempotent).
+// Close stops the worker pool (idempotent).
 func (e *Engine) Close() {
 	if e == nil {
 		return
@@ -179,7 +158,6 @@ func (e *Engine) worker() {
 	}
 }
 
-// onCooldown returns true (skip) if this (kind,id) ran within the cooldown window.
 func (e *Engine) onCooldown(j job) bool {
 	key := string(rune(j.kind)) + ":" + itoa(j.id)
 	if v, ok := e.cool.Load(key); ok {
@@ -193,8 +171,6 @@ func (e *Engine) onCooldown(j job) bool {
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
-// ---- DNS ----
-
 func (e *Engine) doDNS(id int64, host string) {
 	if e.resolv == nil {
 		return
@@ -204,14 +180,12 @@ func (e *Engine) doDNS(id int64, host string) {
 		return
 	}
 	ips := uniq(append(append([]string{}, data.A...), data.AAAA...))
-	// Upsert resolved IPs into the asset store.
 	for _, ip := range ips {
 		_, _ = e.as.UpsertIP(db.UpsertIPReq{
 			IP:           ip,
 			BoundDomains: []string{host},
 		})
 	}
-	// Record A records as subdomains if host looks like a subdomain.
 	for _, a := range data.A {
 		_, _ = e.as.UpsertSubdomain(db.UpsertSubdomainReq{
 			Domain:      host,
@@ -235,16 +209,14 @@ func (e *Engine) doDNS(id int64, host string) {
 	}
 }
 
-// ---- HTTP probe ----
+var titleRe = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
 
-var reTitle = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-
-func (e *Engine) doHTTP(ctx context.Context, id int64, rawURL string) {
-	host := hostOf(rawURL)
+func (e *Engine) doHTTP(ctx context.Context, id int64, target string) {
+	host := hostOf(target)
 	if host == "" {
 		return
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", target, nil)
 	if err != nil {
 		return
 	}
@@ -254,28 +226,29 @@ func (e *Engine) doHTTP(ctx context.Context, id int64, rawURL string) {
 		return
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20)) // cap 1 MiB
-	statusCode := resp.StatusCode
-	bodyLen := int64(len(body))
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	code := resp.StatusCode
+	size := int64(len(body))
 	title := extractTitle(body)
 	_, _ = e.as.UpsertHTTPService(db.UpsertHTTPServiceReq{
-		URL:           rawURL,
-		StatusCode:    &statusCode,
-		ContentLength: &bodyLen,
+		URL:           target,
+		StatusCode:    &code,
+		ContentLength: &size,
 		PageTitle:     title,
 	})
 }
 
 func extractTitle(body []byte) string {
-	m := reTitle.FindSubmatch(body)
+	m := titleRe.FindSubmatch(body)
 	if m == nil {
 		return ""
 	}
 	return strings.TrimSpace(html.UnescapeString(string(m[1])))
 }
 
-func hostOf(rawURL string) string {
-	u, err := url.Parse(rawURL)
+func hostOf(target string) string {
+	u, err := url.Parse(target)
 	if err != nil {
 		return ""
 	}

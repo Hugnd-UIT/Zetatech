@@ -9,108 +9,122 @@ import (
 	"strings"
 )
 
-// ErrPollLoopDetected is returned when a worker repeats identical read-only
-// polls interleaved with sleep/Sleep instead of escalating via ask_operator.
+// ErrPollLoopDetected is returned when identical read-only polls repeat with sleep.
 var ErrPollLoopDetected = errors.New("polling loop detected: repeated identical read-only polls with sleep; stop polling and use ask_operator to request a fresh instance")
 
-const pollLoopRepeatThreshold = 3
+const threshold = 3
 
 var (
-	bashSleepRe      = regexp.MustCompile(`(?i)(?:^|[;&|\s])sleep\s+[0-9]+`)
-	bashOnlySleepRe  = regexp.MustCompile(`(?i)^\s*(?:sleep\s+[0-9]+(?:\s*[;&|]+\s*)?)+\s*$`)
-	bashMutateHintRe = regexp.MustCompile(`(?i)(?:^|\s)(?:-X|--request)\s*=*\s*["']?(?:POST|PUT|PATCH|DELETE)\b|(?:-d|--data|--data-raw|--data-binary|-F|--form)(?:\s|=)`)
-	untrustedFenceRe = regexp.MustCompile(`(?m)^<<<(?:END_)?UNTRUSTED_OUTPUT [^\r\n]+>>>>\r?\n?`)
+	sleepRe     = regexp.MustCompile(`(?i)(?:^|[;&|\s])sleep\s+[0-9]+`)
+	onlySleepRe = regexp.MustCompile(`(?i)^\s*(?:sleep\s+[0-9]+(?:\s*[;&|]+\s*)?)+\s*$`)
+	mutateRe    = regexp.MustCompile(`(?i)(?:^|\s)(?:-X|--request)\s*=*\s*["']?(?:POST|PUT|PATCH|DELETE)\b|(?:-d|--data|--data-raw|--data-binary|-F|--form)(?:\s|=)`)
+	fenceRe     = regexp.MustCompile(`(?m)^<<<(?:END_)?UNTRUSTED_OUTPUT [^\r\n]+>>>>\r?\n?`)
 )
 
-type pollLoopDetector struct {
-	pending      map[string]string // toolUseID -> canonical read-only poll signature
-	lastSig      string
-	lastRespHash string
-	sawSleep     bool
-	repeats      int
+type detector struct {
+	pending  map[string]string
+	lastSig  string
+	lastHash string
+	slept    bool
+	repeats  int
 }
 
-func newPollLoopDetector() *pollLoopDetector {
-	return &pollLoopDetector{pending: map[string]string{}}
+func newPollLoopDetector() *detector {
+	return &detector{pending: map[string]string{}}
 }
 
-func (d *pollLoopDetector) onToolUse(toolUseID, toolName, inputJSON string) {
+func (d *detector) onToolUse(id, name, raw string) {
 	if d == nil {
 		return
 	}
-	if toolName == "Sleep" {
-		d.sawSleep = true
+
+	if name == "Sleep" {
+		d.slept = true
 		return
 	}
-	if toolName == "Bash" {
+
+	if name == "Bash" {
 		var in struct {
 			Command string `json:"command"`
 		}
-		_ = json.Unmarshal([]byte(inputJSON), &in)
+
+		_ = json.Unmarshal([]byte(raw), &in)
 		cmd := strings.TrimSpace(in.Command)
-		if bashSleepRe.MatchString(cmd) {
-			d.sawSleep = true
-			if bashOnlySleepRe.MatchString(cmd) {
+
+		if sleepRe.MatchString(cmd) {
+			d.slept = true
+			if onlySleepRe.MatchString(cmd) {
 				return
 			}
 		}
-		if cmd == "" || bashMutateHintRe.MatchString(cmd) {
+
+		if cmd == "" || mutateRe.MatchString(cmd) {
 			d.reset()
 			return
 		}
-		d.pending[toolUseID] = "Bash:" + strings.Join(strings.Fields(cmd), " ")
+
+		d.pending[id] = "Bash:" + strings.Join(strings.Fields(cmd), " ")
 		return
 	}
-	if toolName == "WebFetch" {
+
+	if name == "WebFetch" {
 		var in struct {
 			URL    string `json:"url"`
 			Method string `json:"method"`
 		}
-		_ = json.Unmarshal([]byte(inputJSON), &in)
-		m := strings.ToUpper(strings.TrimSpace(in.Method))
-		if m != "" && m != "GET" && m != "HEAD" {
+
+		_ = json.Unmarshal([]byte(raw), &in)
+		method := strings.ToUpper(strings.TrimSpace(in.Method))
+
+		if method != "" && method != "GET" && method != "HEAD" {
 			d.reset()
 			return
 		}
-		d.pending[toolUseID] = "WebFetch:" + strings.TrimSpace(in.URL)
+
+		d.pending[id] = "WebFetch:" + strings.TrimSpace(in.URL)
 		return
 	}
-	// Other tools (e.g. ask_operator, record_fact) reset polling streak unless pure read.
+
 	d.reset()
 }
 
-func (d *pollLoopDetector) onToolResult(toolUseID, output string, isError bool) bool {
+func (d *detector) onToolResult(id, out string, failed bool) bool {
 	if d == nil {
 		return false
 	}
-	sig, ok := d.pending[toolUseID]
-	delete(d.pending, toolUseID)
-	if !ok || isError {
+
+	sig, ok := d.pending[id]
+	delete(d.pending, id)
+	if !ok || failed {
 		return false
 	}
-	normOut := strings.TrimSpace(untrustedFenceRe.ReplaceAllString(output, ""))
-	h := sha256.Sum256([]byte(normOut))
-	respHash := hex.EncodeToString(h[:])
-	if sig == d.lastSig && respHash == d.lastRespHash {
-		if d.sawSleep {
+
+	norm := strings.TrimSpace(fenceRe.ReplaceAllString(out, ""))
+	sum := sha256.Sum256([]byte(norm))
+	hash := hex.EncodeToString(sum[:])
+
+	if sig == d.lastSig && hash == d.lastHash {
+		if d.slept {
 			d.repeats++
-			d.sawSleep = false
-			if d.repeats >= pollLoopRepeatThreshold {
+			d.slept = false
+			if d.repeats >= threshold {
 				return true
 			}
 		}
+
 		return false
 	}
+
 	d.lastSig = sig
-	d.lastRespHash = respHash
+	d.lastHash = hash
 	d.repeats = 1
-	d.sawSleep = false
+	d.slept = false
 	return false
 }
 
-func (d *pollLoopDetector) reset() {
+func (d *detector) reset() {
 	d.lastSig = ""
-	d.lastRespHash = ""
+	d.lastHash = ""
 	d.repeats = 0
-	d.sawSleep = false
+	d.slept = false
 }

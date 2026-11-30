@@ -72,7 +72,7 @@ func toolNameSet(tools []actool.CoreTool) map[string]bool {
 
 // TestOrchestratorAgentsExcludeExecutionTools pins issue #544:
 //   - auto receives only its orchestration/domain tools (no DefaultTools, no WebFetch, no Skill);
-//   - mainagent receives MainAgentTools only (no DefaultTools, no WebFetch);
+//   - Manager receives ManagerTools only (no DefaultTools, no WebFetch);
 //   - solo pentest, custom chat assistants, and workers keep Bash and WebFetch.
 func TestOrchestratorAgentsExcludeExecutionTools(t *testing.T) {
 	oldAug, oldRes := ToolAugment(), ToolResolve()
@@ -82,7 +82,7 @@ func TestOrchestratorAgentsExcludeExecutionTools(t *testing.T) {
 	})
 	SetToolResolve(nil)
 	SetToolAugment(func(_ context.Context, agentKey string) ([]actool.CoreTool, DeferredInfo, func()) {
-		if agentKey == "auto" {
+		if agentKey == "coordinator" {
 			return []actool.CoreTool{
 				dummyTool("spawn_task"),
 				dummyTool("add_task_hint"),
@@ -100,7 +100,7 @@ func TestOrchestratorAgentsExcludeExecutionTools(t *testing.T) {
 	t.Run("auto chat gets orchestration tools only", func(t *testing.T) {
 		prov := &captureToolNamesProvider{}
 		c := NewChatAgent(prov, "test-model", workDir, nil, 100000)
-		if _, err := c.Chat(t.Context(), "auto", "conv-auto-544", "recon https://example.com", 1, 0, false, nil); err != nil {
+		if _, err := c.Chat(t.Context(), "coordinator", "conv-auto-544", "recon https://example.com", 1, 0, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := prov.seen()
@@ -119,7 +119,7 @@ func TestOrchestratorAgentsExcludeExecutionTools(t *testing.T) {
 	t.Run("pentest solo chat keeps Bash and WebFetch", func(t *testing.T) {
 		prov := &captureToolNamesProvider{}
 		c := NewChatAgent(prov, "test-model", workDir, nil, 100000)
-		if _, err := c.Chat(t.Context(), "pentest", "conv-pentest-544", "hello", 1, 0, false, nil); err != nil {
+		if _, err := c.Chat(t.Context(), "pentester", "conv-pentest-544", "hello", 1, 0, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := prov.seen()
@@ -144,45 +144,45 @@ func TestOrchestratorAgentsExcludeExecutionTools(t *testing.T) {
 		}
 	})
 
-	t.Run("mainagent has MainAgentTools and no Bash/Write/Edit/WebFetch", func(t *testing.T) {
+	t.Run("Manager has ManagerTools and no Bash/Write/Edit/WebFetch", func(t *testing.T) {
 		ts := NewToolSet(nil, "human")
-		tools, _, cleanup := AugmentTools(t.Context(), "mainagent", ts.DropCoverageTools(ts.MainAgentTools()))
+		tools, _, cleanup := AugmentTools(t.Context(), "Manager", ts.DropCoverageTools(ts.ManagerTools()))
 		defer cleanup()
 		got := toolNameSet(tools)
 		for _, want := range []string{"graph_overview", "add_hint", "add_intent", "steer_work", "set_goals", "set_constraints", "list_findings"} {
 			if !got[want] {
-				t.Errorf("mainagent missing domain tool %q", want)
+				t.Errorf("Manager missing domain tool %q", want)
 			}
 		}
 		for _, bad := range forbiddenForOrchestrators {
 			if got[bad] {
-				t.Errorf("mainagent must not have execution tool %q", bad)
+				t.Errorf("Manager must not have execution tool %q", bad)
 			}
 		}
 	})
 
-	t.Run("mainagent live chat advertises no Bash/Write/Edit/WebFetch", func(t *testing.T) {
+	t.Run("Manager live chat advertises no Bash/Write/Edit/WebFetch", func(t *testing.T) {
 		d := testDB(t)
 		t.Cleanup(func() { _ = d.Close() })
-		expID, err := d.CreateExploration("mainagent tools", "verify orchestration-only")
+		expID, err := d.CreateExploration("Manager tools", "verify orchestration-only")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM explorations WHERE id=$1`, expID) })
 		prov := &captureToolNamesProvider{}
-		m := NewMainAgent(prov, "test-model", workDir, nil, 0, 1)
+		m := NewManager(prov, "test-model", workDir, nil, 0, 1)
 		if _, err := m.Chat(t.Context(), expID, 0, nil, d.Exploration(expID), "verify goal", "status?", nil, nil, nil, nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := prov.seen()
 		for _, want := range []string{"graph_overview", "add_hint", "add_intent", "set_goals", "set_constraints"} {
 			if !got[want] {
-				t.Errorf("mainagent chat missing %q", want)
+				t.Errorf("Manager chat missing %q", want)
 			}
 		}
 		for _, bad := range forbiddenForOrchestrators {
 			if got[bad] {
-				t.Errorf("mainagent chat must not have %q", bad)
+				t.Errorf("Manager chat must not have %q", bad)
 			}
 		}
 	})
@@ -226,15 +226,15 @@ func TestAutoBuiltinSeedsAndPromptContract(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing seed %q", key)
 		}
-		if !slices.Contains(s.Agents, "auto") {
+		if !slices.Contains(s.Agents, "coordinator") {
 			t.Errorf("%s default agents = %v, want auto included", key, s.Agents)
 		}
-		if !slices.Contains(s.Agents, "mainagent") || !slices.Contains(s.Agents, "goals") {
+		if !slices.Contains(s.Agents, "Manager") || !slices.Contains(s.Agents, "goals") {
 			t.Errorf("%s lost existing default agents: %v", key, s.Agents)
 		}
 	}
 
-	autoPrompt := BuiltinPromptSeeds()["auto"]
+	autoPrompt := BuiltinPromptSeeds()["coordinator"]
 	for _, want := range []string{"spawn_task", "seed_first_intent=true", "add_task_hint", "set_goals", "set_constraints"} {
 		if !strings.Contains(autoPrompt, want) {
 			t.Errorf("autoDefaultTmpl missing %q", want)

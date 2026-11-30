@@ -9,7 +9,7 @@ import "testing"
 func TestPromptSeedsCarryDeadlineContract(t *testing.T) {
 	for name, tmpl := range BuiltinPromptSeeds() {
 		switch name {
-		case "worker", "pentest":
+		case "worker", "pentester":
 			for _, marker := range []string{
 				"timeout can outlive",
 				"prefer the smaller variant that lands",

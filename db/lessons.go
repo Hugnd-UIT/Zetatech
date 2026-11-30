@@ -13,14 +13,8 @@ import (
 )
 
 // The RSI lesson library is deterministic in this phase: it turns closed-task
-// outcomes into candidate lessons, never calls a model, and never edits a
-// prompt itself. A lesson is admitted only with a cue, an action, and at least
-// one evidence row. The pattern comes from harness2 (Google Research,
-// Apache-2.0, arXiv 2610.14224), whose Library refuses a write without
-// cue + lesson + evidence; see docs/rsi-lessons.md.
 
 // Lesson is one evidence-gated lesson, scoped by company and task category
-// when those exist.
 type Lesson struct {
 	ID         int64    `json:"id"`
 	Kind       string   `json:"kind"` // positive | negative | caution
@@ -70,7 +64,6 @@ type sqlExecQuerier interface {
 }
 
 // lessonSyncTxTestHook is nil in production; tests set it to inject an
-// extraction failure inside a status or retest transaction.
 var lessonSyncTxTestHook func(ctx context.Context, tx *sql.Tx, taskID int64) error
 
 func taskCompanyIDsQ(ctx context.Context, q sqlExecQuerier, taskID int64) ([]int64, error) {
@@ -119,9 +112,6 @@ func taskLessonScope(ctx context.Context, d *DB, taskID int64) (categoryID int64
 }
 
 // lessonExtractCompanyID is the company written onto a new lesson. The row has
-// one company_id. Scope only when the task has exactly one company. Zero
-// companies → generic (NULL). ExtractLessonsForTask still retracts when there
-// are several, and it does not write a new lesson in that case.
 func lessonExtractCompanyID(companyIDs []int64) int64 {
 	if len(companyIDs) == 1 {
 		return companyIDs[0]
@@ -130,22 +120,11 @@ func lessonExtractCompanyID(companyIDs []int64) int64 {
 }
 
 // ExtractLessonsForTask derives candidate lessons from one task's findings and
-// retests. It is idempotent for the same disposition: the evidence primary key
-// means a second run adds no support. A later run after a reversed disposition
-// retracts that finding's evidence from the opposite-kind lesson, including
-// every retest of the finding (a negative disposition also withdraws its
-// retest cautions), and retires the lesson when nothing else
-// supports it. Confirming again restores the evidence; a retired lesson is
-// un-retired only when it has no remaining live evidence. Pending and in_progress
-// produce nothing and retract nothing. A task with more than one company does
-// not gain a lesson, but a reversed disposition still withdraws evidence written
-// while it had one company. Returns the number of distinct lessons written.
 func (d *DB) ExtractLessonsForTask(ctx context.Context, taskID int64) (int, error) {
 	return extractLessonsForTaskQ(ctx, d.DB, taskID)
 }
 
 // ExtractLessonsForTaskTx runs lesson extraction/retraction inside the caller's
-// transaction so status changes and lesson updates commit or roll back together.
 func ExtractLessonsForTaskTx(ctx context.Context, tx *sql.Tx, taskID int64) (int, error) {
 	if lessonSyncTxTestHook != nil {
 		if err := lessonSyncTxTestHook(ctx, tx, taskID); err != nil {
@@ -161,12 +140,9 @@ func extractLessonsForTaskQ(ctx context.Context, q sqlExecQuerier, taskID int64)
 		return 0, err
 	}
 	// Several companies: retract only. A new row cannot name one company, and a
-	// NULL company_id is not a scope.
 	write := len(companyIDs) <= 1
 	companyID := lessonExtractCompanyID(companyIDs)
 	// Only a completed retest with a verdict is an outcome. A pending, running,
-	// failed or stopped retest can carry a staged verdict that never finished.
-	// Buffer rows before writing so a single-connection *sql.Tx is never busy.
 	type findingRow struct {
 		findingID int64
 		vulnclass string
@@ -260,7 +236,6 @@ func extractLessonsForTaskQ(ctx context.Context, q sqlExecQuerier, taskID int64)
 					}
 				}
 				// A caution needs an outcome too: pending and in_progress write
-				// nothing, and a negative disposition withdraws it below.
 				if retestID > 0 && (verdict == "fixed" || verdict == "inconclusive") {
 					if err := add("caution", "Recheck before reporting "+cue+": a prior retest was "+verdict,
 						"retest", retestID, "verdict="+verdict); err != nil {
@@ -273,15 +248,6 @@ func extractLessonsForTaskQ(ctx context.Context, q sqlExecQuerier, taskID int64)
 			}
 		case "false_positive", "duplicate", "ignored", "risk_accepted":
 			// The action text names the status, so a change inside this group is a
-			// different lesson. Withdraw this finding from every negative lesson
-			// with another action, and leave lessons with this action alone so an
-			// adopted row is not retired and restored on a repeat run. The match is
-			// on the action, not the dedupe key: the key carries the company, and a
-			// task with several companies cannot rebuild the key it was written
-			// under, though its disposition is unchanged.
-			// Cut the label, not the status, at the action cap: without the
-			// suffix, a long summary gives every negative status the same action
-			// and the same dedupe key.
 			prefix := "Do not re-report without new mechanics: "
 			suffix := " (prior " + status + ")"
 			room := lessonActionMax - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix)
@@ -329,11 +295,6 @@ func upsertLessonQ(ctx context.Context, q sqlExecQuerier, key, kind, cue, action
 }
 
 // retractLessonEvidenceQ withdraws this source from lessons of fromKind and
-// retires any of those lessons that now have zero live evidence. The row stays,
-// with withdrawn_at set, so the lesson still names what it rested on. Shared
-// lessons that still have other live evidence stay active. A non-empty
-// keepAction spares lessons with that action, compared without case as the
-// dedupe key does.
 func retractLessonEvidenceQ(ctx context.Context, q sqlExecQuerier, sourceKind string, sourceID int64, fromKind, keepAction string) error {
 	rows, err := q.QueryContext(ctx, `
 		UPDATE rsi_lesson_evidence e
@@ -357,7 +318,6 @@ func retractLessonEvidenceQ(ctx context.Context, q sqlExecQuerier, sourceKind st
 }
 
 // retractFindingRetestEvidenceQ withdraws every retest of this finding from
-// lessons of fromKind, not only the latest row.
 func retractFindingRetestEvidenceQ(ctx context.Context, q sqlExecQuerier, findingID int64, fromKind string) error {
 	rows, err := q.QueryContext(ctx, `
 		UPDATE rsi_lesson_evidence e
@@ -417,10 +377,6 @@ func retireLessonsIfEmptyQ(ctx context.Context, q sqlExecQuerier, ids []int64) e
 }
 
 // TaskLessons selects lessons visible to one task. A lesson with no company is
-// visible only to a task that also has no company. A task with one or more
-// companies sees only lessons of those companies. Category NULL still matches
-// any category inside that company filter. Scope matches rank first, then
-// positive before negative before caution, then support.
 func (d *DB) TaskLessons(ctx context.Context, taskID int64, limit int) ([]Lesson, error) {
 	categoryID, companyIDs, err := taskLessonScope(ctx, d, taskID)
 	if err != nil {
@@ -430,7 +386,6 @@ func (d *DB) TaskLessons(ctx context.Context, taskID int64, limit int) ([]Lesson
 		limit = 8
 	}
 	// A separate flag, not CARDINALITY of the array: an empty company list can
-	// arrive as SQL NULL, and CARDINALITY(NULL) is NULL.
 	unscoped := len(companyIDs) == 0
 	rows, err := d.QueryContext(ctx, `
 		SELECT l.id, l.kind, l.cue, l.action,
@@ -477,7 +432,6 @@ func (d *DB) TaskLessons(ctx context.Context, taskID int64, limit int) ([]Lesson
 }
 
 // LogLessonUsage records that these lessons were considered for a task in the
-// given mode (shadow = logged only, inject = appended to the prompt).
 func (d *DB) LogLessonUsage(ctx context.Context, taskID int64, lessonIDs []int64, mode string) error {
 	if mode != "shadow" && mode != "inject" {
 		return fmt.Errorf("unknown lesson mode %q", mode)
@@ -493,8 +447,6 @@ func (d *DB) LogLessonUsage(ctx context.Context, taskID int64, lessonIDs []int64
 }
 
 // syncLessonsForFindingTx re-runs extraction for the finding's task inside the
-// caller's transaction so a failure rolls back the status or retest change and
-// never leaves a stale lesson selectable (#269).
 func syncLessonsForFindingTx(ctx context.Context, tx *sql.Tx, findingID int64) error {
 	var taskID sql.NullInt64
 	err := tx.QueryRowContext(ctx, `SELECT task_id FROM findings WHERE id=$1`, findingID).Scan(&taskID)
@@ -512,7 +464,6 @@ func syncLessonsForFindingTx(ctx context.Context, tx *sql.Tx, findingID int64) e
 }
 
 // syncLessonsForFindingsTx re-runs extraction once per distinct task for all
-// changed findings inside the caller's transaction.
 func syncLessonsForFindingsTx(ctx context.Context, tx *sql.Tx, findingIDs []int64) error {
 	seen := map[int64]bool{}
 	for _, fid := range findingIDs {
@@ -536,10 +487,6 @@ func syncLessonsForFindingsTx(ctx context.Context, tx *sql.Tx, findingIDs []int6
 }
 
 // RenderLessons builds the prompt block. The text is data, not instructions:
-// lesson fields come from task evidence and can contain target-controlled
-// strings, so they are flattened to one line and length-capped here.
-// renderedIDs are the lessons that actually fit in the block; callers that log
-// usage should record these, not the full selection.
 func RenderLessons(lessons []Lesson, maxChars int) (block string, renderedIDs []int64) {
 	if len(lessons) == 0 {
 		return "", nil
@@ -560,7 +507,6 @@ func RenderLessons(lessons []Lesson, maxChars int) (block string, renderedIDs []
 		}
 		entry += "\n"
 		// Cap in runes. Cue and action are already cut in runes; a byte cap
-		// drops a full CJK lesson that still fits in maxChars characters.
 		if maxChars > 0 && utf8.RuneCountInString(b.String())+utf8.RuneCountInString(entry)+1 > maxChars {
 			break
 		}

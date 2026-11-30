@@ -24,9 +24,9 @@ func TestInjectionTailSurvivesPromptOverride(t *testing.T) {
 
 	content := map[string]string{
 		"worker":    workerSystem("", "", "/data", "/run"),
-		"mainagent": mainAgentSystem("goal", "/data", "/work"),
-		"auto":      chatSystem("auto", "/data", "/work"),
-		"pentest":   chatSystem("pentest", "/data", "/work"),
+		"Manager": mainAgentSystem("goal", "/data", "/work"),
+		"coordinator":      chatSystem("coordinator", "/data", "/work"),
+		"pentester":   chatSystem("pentester", "/data", "/work"),
 		"reporter":  chatSystem("reporter", "/data", "/work"),
 		"custom":    chatSystem("custom-assistant", "/data", "/work"),
 	}
@@ -70,9 +70,9 @@ func TestInjectionTailNotDuplicated(t *testing.T) {
 	render := func() map[string]string {
 		return map[string]string{
 			"worker":    workerSystem("", "", "/data", "/run"),
-			"mainagent": mainAgentSystem("goal", "/data", "/work"),
-			"auto":      chatSystem("auto", "/data", "/work"),
-			"pentest":   chatSystem("pentest", "/data", "/work"),
+			"Manager": mainAgentSystem("goal", "/data", "/work"),
+			"coordinator":      chatSystem("coordinator", "/data", "/work"),
+			"pentester":   chatSystem("pentester", "/data", "/work"),
 			"reporter":  chatSystem("reporter", "/data", "/work"),
 			"custom":    chatSystem("custom-assistant", "/data", "/work"),
 		}

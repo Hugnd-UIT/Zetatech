@@ -12,276 +12,285 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
-// Hierarchical run budgets (off by default). Levels: task -> intent (one worker
-// run) -> planner round (counted inside the task). A child's effective budget is
-// min(its own budget, the parent's remaining above the wrap-up reserve). When the
-// task can no longer afford a worker, dispatch stops and the run settles through
-// one forced wrap-up planner round (same pattern as the task-timeout endgame).
-// Wall-clock stays in taskclock/endgame. Counting matches the llm_usage ledger:
-// one turn per metered call (one row), tokens = input + output; norma's Usage
-// already folds the cache buckets into InputTokens, so they are not added again.
-
-// Unlimited is the cap of a dimension with no budget (env value 0 or unset).
+// Unlimited represents an uncapped token or turn dimension.
 const Unlimited int64 = math.MaxInt64
 
 const (
-	BudgetMarginPercent         = 5      // wrap-up reserve = max(5% of the task budget, floor)
-	BudgetMarginMinTokens       = 20_000 // token floor of the reserve
-	BudgetMarginMinTurns        = 2      // turn floor of the reserve
-	DefaultWorkerEstimateTokens = 50_000 // one worker run, until a worker of this task finished
+	BudgetMarginPercent         = 5
+	BudgetMarginMinTokens       = 20_000
+	BudgetMarginMinTurns        = 2
+	DefaultWorkerEstimateTokens = 50_000
 	DefaultWorkerEstimateTurns  = 10
 )
 
-// Budget caps tokens and turns; a dimension equal to Unlimited has no cap.
+// Budget caps token and turn consumption.
 type Budget struct{ Tokens, Turns int64 }
 
-// Spend is what a level has consumed.
+// Spend tracks consumed tokens and turns.
 type Spend struct{ Tokens, Turns int64 }
 
-// NewBudget builds a budget from configured values: <=0 means Unlimited.
-func NewBudget(tokens, turns int64) Budget { return Budget{budgetCap(tokens), budgetCap(turns)} }
+// NewBudget creates a Budget where <=0 means Unlimited.
+func NewBudget(tokens, turns int64) Budget { return Budget{capDim(tokens), capDim(turns)} }
 
-func budgetCap(n int64) int64 {
+func capDim(n int64) int64 {
 	if n <= 0 {
 		return Unlimited
 	}
+
 	return n
 }
 
-// EffectiveBudget is the hierarchical calculator: per dimension, a child never
-// gets more than its parent has left.
-func EffectiveBudget(own, parentRemaining Budget) Budget {
-	return Budget{min(own.Tokens, parentRemaining.Tokens), min(own.Turns, parentRemaining.Turns)}
+// EffectiveBudget clamps a child's budget by its parent's remaining budget.
+func EffectiveBudget(own, parent Budget) Budget {
+	return Budget{min(own.Tokens, parent.Tokens), min(own.Turns, parent.Turns)}
 }
 
-// Remaining is the budget left after s (never negative; Unlimited stays Unlimited).
+// Remaining returns the budget left after spend.
 func (b Budget) Remaining(s Spend) Budget {
 	return Budget{left(b.Tokens, s.Tokens), left(b.Turns, s.Turns)}
 }
 
-func left(capacity, spent int64) int64 {
-	if capacity == Unlimited {
+func left(capVal, spent int64) int64 {
+	if capVal == Unlimited {
 		return Unlimited
 	}
-	return max(capacity-spent, 0)
+
+	return max(capVal-spent, 0)
 }
 
-// WrapupMargin is the reserve kept for the forced wrap-up (0 when unlimited).
+// WrapupMargin returns the reserve kept for the forced wrap-up round.
 func WrapupMargin(task Budget) Budget {
-	m := func(capacity, floor int64) int64 {
-		if capacity == Unlimited {
+	calc := func(capVal, floor int64) int64 {
+		if capVal == Unlimited {
 			return 0
 		}
-		return max(capacity*BudgetMarginPercent/100, floor)
+
+		return max(capVal*BudgetMarginPercent/100, floor)
 	}
-	return Budget{m(task.Tokens, BudgetMarginMinTokens), m(task.Turns, BudgetMarginMinTurns)}
+
+	return Budget{calc(task.Tokens, BudgetMarginMinTokens), calc(task.Turns, BudgetMarginMinTurns)}
 }
 
 func addUsage(s Spend, u llm.Usage) Spend {
 	return Spend{s.Tokens + int64(u.InputTokens+u.OutputTokens), s.Turns + 1}
 }
 
-// BudgetsFromEnv reads ZETATECH_TASK_BUDGET_{TOKENS,TURNS} and
-// ZETATECH_INTENT_BUDGET_{TOKENS,TURNS}. Unset, 0 or invalid = Unlimited.
+// BudgetsFromEnv reads task and intent token/turn budgets from env vars.
 func BudgetsFromEnv() (task, intent Budget) {
-	env := func(k string) int64 {
-		n, _ := strconv.ParseInt(strings.TrimSpace(os.Getenv(k)), 10, 64)
+	read := func(key string) int64 {
+		n, _ := strconv.ParseInt(strings.TrimSpace(os.Getenv(key)), 10, 64)
 		return n
 	}
-	return NewBudget(env("ZETATECH_TASK_BUDGET_TOKENS"), env("ZETATECH_TASK_BUDGET_TURNS")),
-		NewBudget(env("ZETATECH_INTENT_BUDGET_TOKENS"), env("ZETATECH_INTENT_BUDGET_TURNS"))
+
+	return NewBudget(read("ZETATECH_TASK_BUDGET_TOKENS"), read("ZETATECH_TASK_BUDGET_TURNS")),
+		NewBudget(read("ZETATECH_INTENT_BUDGET_TOKENS"), read("ZETATECH_INTENT_BUDGET_TURNS"))
 }
 
-// BudgetLedger meters one task. The total is restored from llm_usage when the
-// ledger is created, including after a restart. Per-worker averages are not.
+// BudgetLedger meters cumulative token and turn spend for one task.
 type BudgetLedger struct {
 	task, intent Budget
 	mu           sync.Mutex
-	spent        Spend // planner rounds + worker runs
-	workerRuns   int64
-	workerSpent  Spend
-	wrapup       bool // the forced wrap-up has started
+	spent        Spend
+	runs         int64
+	runSpent     Spend
+	wrapup       bool
 }
 
-// NewBudgetLedger returns nil when no budget is set: callers then change nothing.
+// NewBudgetLedger returns nil when neither task nor intent budget is configured.
 func NewBudgetLedger(task, intent Budget) *BudgetLedger {
 	if task == NewBudget(0, 0) && intent == NewBudget(0, 0) {
 		return nil
 	}
+
 	return &BudgetLedger{task: task, intent: intent}
 }
 
-// RestoreSpend adds usage that was already recorded before this ledger existed.
-// It only adds to the task total. Per-worker averages stay at the defaults
-// until a worker finishes against this ledger, because llm_usage rows do not
-// mark where one worker run ends and the next begins. A nil ledger (no budget
-// configured) is a no-op.
-func (l *BudgetLedger) RestoreSpend(spent Spend) {
-	if l == nil || (spent.Tokens == 0 && spent.Turns == 0) {
+// RestoreSpend adds previously recorded usage to the task total.
+func (l *BudgetLedger) RestoreSpend(s Spend) {
+	if l == nil || (s.Tokens == 0 && s.Turns == 0) {
 		return
 	}
+
 	l.mu.Lock()
-	l.spent.Tokens += spent.Tokens
-	l.spent.Turns += spent.Turns
+	l.spent.Tokens += s.Tokens
+	l.spent.Turns += s.Turns
 	l.mu.Unlock()
 }
 
-// Record meters one task-level call (the planner's own rounds).
+// Record adds one task-level model call to the ledger.
 func (l *BudgetLedger) Record(u llm.Usage) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.spent = addUsage(l.spent, u)
 }
 
-// BudgetState is one decision snapshot of the task level.
+// BudgetState captures remaining budget and dispatch eligibility.
 type BudgetState struct {
 	Task, Remaining, Margin Budget
 	Spent, Estimate         Spend
-	AtMargin                bool // remaining is at or under the wrap-up reserve
-	Dispatch                bool // a new worker may start
+	AtMargin                bool
+	Dispatch                bool
 }
 
-// State reports the remaining budget and whether a worker may be dispatched:
-// not once the wrap-up started or the reserve is reached, and not when the
-// remaining budget is below one worker's estimated cost (the average of this
-// task's finished worker runs, else the defaults; never above the intent cap).
+// State returns the current remaining budget and whether new workers can start.
 func (l *BudgetLedger) State() BudgetState {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	rem, m := l.task.Remaining(l.spent), WrapupMargin(l.task)
+
+	rem, margin := l.task.Remaining(l.spent), WrapupMargin(l.task)
 	est := Spend{DefaultWorkerEstimateTokens, DefaultWorkerEstimateTurns}
-	if l.workerRuns > 0 {
-		est = Spend{l.workerSpent.Tokens / l.workerRuns, l.workerSpent.Turns / l.workerRuns}
+	if l.runs > 0 {
+		est = Spend{l.runSpent.Tokens / l.runs, l.runSpent.Turns / l.runs}
 	}
+
 	est = Spend{min(est.Tokens, l.intent.Tokens), min(est.Turns, l.intent.Turns)}
-	at := (rem.Tokens != Unlimited && rem.Tokens <= m.Tokens) || (rem.Turns != Unlimited && rem.Turns <= m.Turns)
-	return BudgetState{Task: l.task, Remaining: rem, Margin: m, Spent: l.spent, Estimate: est, AtMargin: at,
-		Dispatch: !l.wrapup && !at && rem.Tokens >= est.Tokens && rem.Turns >= est.Turns}
+	at := (rem.Tokens != Unlimited && rem.Tokens <= margin.Tokens) || (rem.Turns != Unlimited && rem.Turns <= margin.Turns)
+
+	return BudgetState{
+		Task:      l.task,
+		Remaining: rem,
+		Margin:    margin,
+		Spent:     l.spent,
+		Estimate:  est,
+		AtMargin:  at,
+		Dispatch:  !l.wrapup && !at && rem.Tokens >= est.Tokens && rem.Turns >= est.Turns,
+	}
 }
 
-// BeginWrapup marks the forced wrap-up; true only for the first caller, so the
-// wrap-up runs exactly once. Running workers see an exhausted budget from here on.
+// BeginWrapup marks the task wrap-up as started, returning true only once.
 func (l *BudgetLedger) BeginWrapup() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	first := !l.wrapup
 	l.wrapup = true
 	return first
 }
 
-// Line is the one-line remaining budget shown to the planner and logged.
+// Line formats the remaining task budget for prompts and logs.
 func (s BudgetState) Line() string {
-	of := func(rem, capacity int64) string {
-		if capacity == Unlimited {
+	format := func(rem, capVal int64) string {
+		if capVal == Unlimited {
 			return "unlimited"
 		}
-		return fmt.Sprintf("%d of %d", rem, capacity)
+
+		return fmt.Sprintf("%d of %d", rem, capVal)
 	}
-	return fmt.Sprintf("[Task budget] remaining: tokens %s, turns %s (wrap-up reserve: %d tokens, %d turns)",
-		of(s.Remaining.Tokens, s.Task.Tokens), of(s.Remaining.Turns, s.Task.Turns), s.Margin.Tokens, s.Margin.Turns)
+
+	return fmt.Sprintf(
+		"[Task budget] remaining: tokens %s, turns %s (wrap-up reserve: %d tokens, %d turns)",
+		format(s.Remaining.Tokens, s.Task.Tokens),
+		format(s.Remaining.Turns, s.Task.Turns),
+		s.Margin.Tokens,
+		s.Margin.Turns,
+	)
 }
 
-// IntentMeter meters one worker run against min(intent budget, task remaining
-// above the reserve).
+// IntentMeter tracks one worker run against intent and remaining task budgets.
 type IntentMeter struct {
-	l     *BudgetLedger
-	spent Spend // guarded by l.mu
+	ledger *BudgetLedger
+	spent  Spend
 }
 
-// StartIntent opens the meter of one worker run.
-func (l *BudgetLedger) StartIntent() *IntentMeter { return &IntentMeter{l: l} }
+// StartIntent opens a meter for one worker run.
+func (l *BudgetLedger) StartIntent() *IntentMeter { return &IntentMeter{ledger: l} }
 
-// Record meters one worker call into the intent and the task.
+// Record adds one worker call to both intent and task spend.
 func (m *IntentMeter) Record(u llm.Usage) {
-	m.l.mu.Lock()
-	defer m.l.mu.Unlock()
-	m.spent, m.l.spent = addUsage(m.spent, u), addUsage(m.l.spent, u)
+	m.ledger.mu.Lock()
+	defer m.ledger.mu.Unlock()
+	m.spent, m.ledger.spent = addUsage(m.spent, u), addUsage(m.ledger.spent, u)
 }
 
-// Remaining is the run's effective remaining budget; zero once the wrap-up started.
+// Remaining returns the effective remaining budget for the worker run.
 func (m *IntentMeter) Remaining() Budget {
-	l := m.l
+	l := m.ledger
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	parent := Budget{}
 	if !l.wrapup {
 		rem, res := l.task.Remaining(l.spent), WrapupMargin(l.task)
 		parent = Budget{left(rem.Tokens, res.Tokens), left(rem.Turns, res.Turns)}
 	}
+
 	return EffectiveBudget(l.intent.Remaining(m.spent), parent)
 }
 
-// Exhausted reports whether the run has no budget left in some dimension.
+// Exhausted reports whether tokens or turns reached zero.
 func (m *IntentMeter) Exhausted() bool {
-	r := m.Remaining()
-	return r.Tokens == 0 || r.Turns == 0
+	rem := m.Remaining()
+	return rem.Tokens == 0 || rem.Turns == 0
 }
 
-// Finish folds the run into the task's per-worker average.
+// Finish folds the run's spend into the task's per-worker average.
 func (m *IntentMeter) Finish() {
-	m.l.mu.Lock()
-	defer m.l.mu.Unlock()
-	m.l.workerRuns++
-	m.l.workerSpent = Spend{m.l.workerSpent.Tokens + m.spent.Tokens, m.l.workerSpent.Turns + m.spent.Turns}
+	m.ledger.mu.Lock()
+	defer m.ledger.mu.Unlock()
+
+	m.ledger.runs++
+	m.ledger.runSpent = Spend{m.ledger.runSpent.Tokens + m.spent.Tokens, m.ledger.runSpent.Turns + m.spent.Turns}
 }
 
-// BudgetWrapupBlocks reports whether a worker tool is refused once its budget is
-// exhausted: all but the write-back tools, so the run records facts and stops.
-func BudgetWrapupBlocks(tool string) bool {
-	return tool != "record_fact" && tool != "insert_assets" && tool != "report_finding" && tool != "update_finding_report" && tool != "record_coverage"
+// BudgetWrapupBlocks reports whether a worker tool is blocked after budget exhaustion.
+func BudgetWrapupBlocks(name string) bool {
+	return name != "record_fact" && name != "insert_assets" && name != "report_finding" && name != "update_finding_report" && name != "record_coverage"
 }
 
-// WorkerBudgetWrapup is returned in place of a refused tool call.
 const WorkerBudgetWrapup = "[Budget reached] This intent's token/turn budget is used up; the tool call was not executed. Do not run any more commands or probes. Write back what you identified but have not persisted yet (insert_assets, record_fact, report_finding), then, in a single standalone sentence of plain text, summarize what you did and your key conclusions."
 
 const plannerBudgetWrapup = "**The task's token/turn budget is exhausted and the task is about to end** (a normal end, not an error). Based on the current facts and findings, make the final goal judgment: call prove_goal for goals proven met by evidence. **Do not generate any new intents** (they will not be executed). Then, in a single standalone sentence of plain text, summarize where the task stands."
 
-// BudgetRound carries one planner round's budget on ctx (zero = no budget).
+// BudgetRound carries planner round budget info on ctx.
 type BudgetRound struct {
-	Line   string // one-line remaining budget for the planner context
-	WrapUp bool   // the forced wrap-up round
+	Line   string
+	WrapUp bool
 }
 
-type budgetRoundKey struct{}
-type intentMeterKey struct{}
+type (
+	budgetRoundKey struct{}
+	intentMeterKey struct{}
+)
 
 // WithBudgetRound attaches a planner round's budget to ctx.
 func WithBudgetRound(ctx context.Context, r BudgetRound) context.Context {
 	return context.WithValue(ctx, budgetRoundKey{}, r)
 }
 
-// WithIntentMeter attaches a worker run's meter to ctx (turn clamp).
+// WithIntentMeter attaches a worker run's meter to ctx.
 func WithIntentMeter(ctx context.Context, m *IntentMeter) context.Context {
 	return context.WithValue(ctx, intentMeterKey{}, m)
 }
 
-// plannerBudgetBlock is the code-owned budget text appended to the planner's
-// situational block (same pattern as the endgame words); empty without a budget.
 func plannerBudgetBlock(ctx context.Context) string {
-	r, _ := ctx.Value(budgetRoundKey{}).(BudgetRound)
-	s := ""
-	if r.Line != "" {
-		s += "\n\n" + r.Line
+	round, _ := ctx.Value(budgetRoundKey{}).(BudgetRound)
+	out := ""
+
+	if round.Line != "" {
+		out += "\n\n" + round.Line
 	}
-	if r.WrapUp {
-		s += "\n\n[Task budget wrap-up (special instruction for this round, overriding the normal planning flow above)]: " + plannerBudgetWrapup
+
+	if round.WrapUp {
+		out += "\n\n[Task budget wrap-up (special instruction for this round, overriding the normal planning flow above)]: " + plannerBudgetWrapup
 	}
-	return s
+
+	return out
 }
 
-// turnCap is the worker's MaxTurns for this run: its own, clamped by the
-// intent's effective remaining turns (never 0, which harness reads as unlimited).
 func (w *Worker) turnCap(ctx context.Context) int {
-	m, _ := ctx.Value(intentMeterKey{}).(*IntentMeter)
-	if m == nil {
+	meter, _ := ctx.Value(intentMeterKey{}).(*IntentMeter)
+	if meter == nil {
 		return w.maxTurns
 	}
-	rem := m.Remaining().Turns
+
+	rem := meter.Remaining().Turns
 	if rem == Unlimited {
 		return w.maxTurns
 	}
-	if c := int(max(rem, 1)); w.maxTurns <= 0 || c < w.maxTurns {
-		return c
+
+	if capVal := int(max(rem, 1)); w.maxTurns <= 0 || capVal < w.maxTurns {
+		return capVal
 	}
+
 	return w.maxTurns
 }

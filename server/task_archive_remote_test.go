@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Hugnd-UIT/Zetatech/archivestore"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	pgdb "github.com/Hugnd-UIT/Zetatech/db"
 )
 
@@ -77,7 +77,7 @@ func TestRemoteArchiveLifecycle(t *testing.T) {
 		}
 	}))
 	defer remote.Close()
-	s.archiveStore, err = archivestore.New(archivestore.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
+	s.archiveStore, err = store.New(store.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,11 +392,11 @@ func TestRemoteArchiveJournalPreservesLocalRetry(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer remote.Close()
-	store, err := archivestore.New(archivestore.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
+	st, err := store.New(store.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{ctx: context.Background(), m: m, archiveStore: store}
+	s := &Server{ctx: context.Background(), m: m, archiveStore: st}
 	journal, err := s.writeRemoteArchiveJournal(remoteArchiveJournal{
 		ArchiveID: job.ID, URI: store.URI(taskID, job.ID, strings.Repeat("b", 64)),
 		LocalPath: filename, Operation: "upload",

@@ -32,9 +32,9 @@ export function resolveDraftAgentKey(
     if (changed || !current || !has(current)) return fallback;
   }
 
-  if (changed && fallback === null && has("auto")) return "auto";
+  if (changed && fallback === null && has("coordinator")) return "coordinator";
   if (current && has(current)) return current;
-  if (has("auto")) return "auto";
+  if (has("coordinator")) return "coordinator";
 
   return "";
 }

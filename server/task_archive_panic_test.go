@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Hugnd-UIT/Zetatech/archivestore"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	pgdb "github.com/Hugnd-UIT/Zetatech/db"
 )
 
@@ -53,7 +53,7 @@ func TestReview318ArchiveWorkerSurvivesUploadPanic(t *testing.T) {
 		}
 	}))
 	defer remote.Close()
-	s.archiveStore, err = archivestore.New(archivestore.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
+	s.archiveStore, err = store.New(store.Config{Endpoint: remote.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestReview318ArchiveWorkerSurvivesUploadPanic(t *testing.T) {
 	if err := m.pg.SetPaused(id, true); err != nil {
 		t.Fatal(err)
 	}
-	// The package must exceed the 8 MiB part size of archivestore.Upload for the
+	// The package must exceed the 8 MiB part size of store.Upload for the
 	// upload manager to choose multipart: 9 MiB of random bytes do not compress.
 	source := make([]byte, 9<<20)
 	if _, err := rand.Read(source); err != nil {

@@ -104,7 +104,7 @@ func TestIngestBbotScopeSplit(t *testing.T) {
 		if strings.Contains(string(blob), "example.net") || strings.Contains(string(blob), "example.org") {
 			t.Fatalf("task_scope row from intel or free text: %s", blob)
 		}
-		inScopeRow = inScopeRow || (row.Source == "auto" && row.Domain == "bbot-ingest.example.com")
+		inScopeRow = inScopeRow || (row.Source == "coordinator" && row.Domain == "bbot-ingest.example.com")
 	}
 	if !inScopeRow {
 		t.Fatalf("task_scope = %+v, want an auto row for the in-scope host", scope)

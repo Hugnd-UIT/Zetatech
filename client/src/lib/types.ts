@@ -668,7 +668,7 @@ export interface TaskLLMResolution {
 }
 
 export interface TaskLLMResolutions {
-  mainagent: TaskLLMResolution;
+  manager: TaskLLMResolution;
   planner: TaskLLMResolution;
   worker: TaskLLMResolution;
 }
@@ -736,7 +736,7 @@ export interface LogLine {
   text: string;
 }
 
-export type SessionRole = "mainagent" | "planner" | "worker" | "system";
+export type SessionRole = "manager" | "planner" | "worker" | "system";
 export type SessionStatus = "running" | "paused" | "done" | "blocked" | "exhausted" | "pending" | "stopped" | "deleted";
 
 export interface DailyTokenBucket {

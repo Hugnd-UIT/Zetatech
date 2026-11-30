@@ -27,8 +27,6 @@ type InterceptRule struct {
 }
 
 // InterceptPending is one row of intercept_pending.
-// DecidedBy is the actor that settled the request: "" while pending, otherwise
-// human | rule | model | system (timeouts and cancellations).
 type InterceptPending struct {
 	ID             int64           `json:"id"`
 	RuleID         *int64          `json:"rule_id"`
@@ -110,8 +108,6 @@ func (d *DB) ToggleInterceptRule(id int64, enabled bool) error {
 }
 
 // CreateInterceptPending inserts a pending approval record and returns its ID.
-// convID == 0 → conversation_id stored as NULL (background task).
-// taskID == "" → task_id stored as NULL.
 func (d *DB) CreateInterceptPending(ruleID, convID int64, taskID, agentName, toolName string, input []byte, reason string, audits ...*InterceptAudit) (int64, error) {
 	raw := json.RawMessage(input)
 	if len(raw) == 0 {
@@ -145,9 +141,6 @@ func (d *DB) DecideInterceptPending(id int64, status string) error {
 }
 
 // CreateDecidedIntercept inserts an intercept_pending row ALREADY in a final state
-// (status = 'allowed' | 'denied'), decided_at stamped now. Used to log allow/deny
-// rule matches for observability — they don't block and need no user action, so unlike
-// CreateInterceptPending (which starts 'pending') this records the outcome directly.
 func (d *DB) CreateDecidedIntercept(ruleID, convID int64, taskID, agentName, toolName string, input []byte, status, reason string, audits ...*InterceptAudit) (int64, error) {
 	raw := json.RawMessage(input)
 	if len(raw) == 0 {
@@ -167,7 +160,6 @@ func (d *DB) CreateDecidedIntercept(ruleID, convID int64, taskID, agentName, too
 		ruleIDPtr = &ruleID
 	}
 	// Rows logged here were settled without a human: by the matching rule, or by
-	// the model judge when no rule owns the decision.
 	decidedBy := "model"
 	if ruleID != 0 {
 		decidedBy = "rule"
@@ -235,29 +227,23 @@ func scanInterceptApprovalRow(rows interface{ Scan(...any) error }, r *Intercept
 }
 
 // ModelReasonPrefix starts every reason written by the LLM fallback judge
-// (intercept.JudgeReason); readers derive decision_source='model' from it.
 const ModelReasonPrefix = "[model]"
 
 // legacyModelReasonPrefix is what the judge wrote before the UI translation (e233c02).
 const legacyModelReasonPrefix = "[模型]"
 
 // isModelReason reports whether reason was written by the model judge. The
-// comparison ignores case: readers used to expect "[Model]" while the writer
-// produced "[model]", so stored rows may carry either spelling.
 func isModelReason(reason string) bool {
 	return strings.HasPrefix(strings.ToLower(reason), ModelReasonPrefix) ||
 		strings.HasPrefix(reason, legacyModelReasonPrefix)
 }
 
 // Keep legacy rows without decision_source consistent with their displayed source.
-// Mirrors isModelReason; PostgreSQL LIKE is case-sensitive and '[' is literal.
 const approvalDecisionSource = `COALESCE(NULLIF(ip.decision_source,''), CASE
  WHEN ip.rule_id IS NOT NULL THEN 'rule'
  WHEN lower(ip.reason) LIKE '` + ModelReasonPrefix + `%' OR ip.reason LIKE '` + legacyModelReasonPrefix + `%' THEN 'model' ELSE 'unknown' END)`
 
 // decided_by is returned exactly as stored, never merged with decision_source:
-// rows decided before the column existed keep it empty, so the displayed value
-// is always the one the decided_by filter matches.
 const approvalRowColumns = `ip.id, ip.rule_id, ip.conversation_id, ip.task_id, ip.agent_name,
        ip.tool_name, ip.tool_input, ip.status, ip.reason, ip.decided_at, ip.created_at, ` + approvalDecisionSource + `,
        ip.decided_by,
@@ -295,7 +281,6 @@ func firstAudit(audits []*InterceptAudit) any {
 }
 
 // ListAllIntercepts returns up to limit intercept_pending rows (newest first)
-// joined with conversation and rule info.
 func (d *DB) ListAllIntercepts(limit int) ([]InterceptApprovalRow, error) {
 	rows, err := d.Query(approvalRowSelect+` ORDER BY ip.created_at DESC LIMIT $1`, limit)
 	if err != nil {
@@ -314,7 +299,6 @@ func (d *DB) ListAllIntercepts(limit int) ([]InterceptApprovalRow, error) {
 }
 
 // InterceptApprovalFilter combines exact status, decision-source and
-// deciding-actor filters. Empty fields include all values.
 type InterceptApprovalFilter struct {
 	Status         string
 	DecisionSource string
@@ -373,8 +357,6 @@ func (d *DB) listInterceptsPage(taskID string, page, size int, filter InterceptA
 	add("ip.status", filter.Status)
 	add(approvalDecisionSource, filter.DecisionSource)
 	// Stored actor only, the same value the rows display: deriving it from
-	// decision_source would let decided_by=model match human decisions and
-	// timeouts recorded before the column existed.
 	add("ip.decided_by", filter.DecidedBy)
 	where := ""
 	if len(conditions) > 0 {

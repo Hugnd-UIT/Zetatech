@@ -242,11 +242,11 @@ func (f sessionFixture) run(t *testing.T, kind string, p *sessionProbe, tx *tran
 	case "planner":
 		_, _, err := NewPlanner(p, "test-model", workDir, tx, 0, 3).Plan(t.Context(), f.expID, nil, f.ts, "probe goal", nil, passHooks{}, nil)
 		return fmt.Sprintf("exp%d-planner", f.expID), err
-	case "mainagent":
-		_, err := NewMainAgent(p, "test-model", workDir, tx, 0, 3).Chat(t.Context(), f.expID, 0, nil, f.ts, "probe goal", "status?", passHooks{}, nil, nil, nil, nil, nil)
+	case "Manager":
+		_, err := NewManager(p, "test-model", workDir, tx, 0, 3).Chat(t.Context(), f.expID, 0, nil, f.ts, "probe goal", "status?", passHooks{}, nil, nil, nil, nil, nil)
 		return fmt.Sprintf("exp%d-main", f.expID), err
-	case "mainagent-seg":
-		_, err := NewMainAgent(p, "test-model", workDir, tx, 0, 3).Chat(t.Context(), f.expID, 2, nil, f.ts, "probe goal", "status?", passHooks{}, nil, nil, nil, nil, nil)
+	case "Manager-seg":
+		_, err := NewManager(p, "test-model", workDir, tx, 0, 3).Chat(t.Context(), f.expID, 2, nil, f.ts, "probe goal", "status?", passHooks{}, nil, nil, nil, nil, nil)
 		return fmt.Sprintf("exp%d-main-s2", f.expID), err
 	}
 	t.Fatalf("unknown agent kind %q", kind)
@@ -255,7 +255,7 @@ func (f sessionFixture) run(t *testing.T, kind string, p *sessionProbe, tx *tran
 
 func TestAgentSessionIdentityWithAndWithoutTranscript(t *testing.T) {
 	f := newSessionFixture(t)
-	for _, kind := range []string{"worker", "planner", "mainagent", "mainagent-seg"} {
+	for _, kind := range []string{"worker", "planner", "Manager", "Manager-seg"} {
 		t.Run(kind, func(t *testing.T) {
 			bare := &sessionProbe{}
 			want, err := f.run(t, kind, bare, nil)
@@ -286,12 +286,12 @@ func TestAgentSessionIdentityWithAndWithoutTranscript(t *testing.T) {
 
 func TestAgentRefusesDamagedTranscript(t *testing.T) {
 	f := newSessionFixture(t)
-	for _, kind := range []string{"worker", "mainagent"} {
+	for _, kind := range []string{"worker", "Manager"} {
 		for _, tc := range damageCases {
 			t.Run(kind+"/"+tc.name, func(t *testing.T) {
 				store := transcript.NewStore(t.TempDir())
 				id := WorkerSessionID(f.expID, f.intentID)
-				if kind == "mainagent" {
+				if kind == "Manager" {
 					id = fmt.Sprintf("exp%d-main", f.expID)
 				}
 				original := damageTranscript(t, store, id, tc.unreadable)

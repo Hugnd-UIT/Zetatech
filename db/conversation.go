@@ -6,8 +6,6 @@ import (
 )
 
 // ConvTokenSummary is one conversation's token total (sum of its kind='result'
-// rows) with its profile + created_at, used to merge conversation usage into the
-// dashboard's per-profile / daily token stats (which otherwise cover only tasks).
 type ConvTokenSummary struct {
 	LLMProfileID     *int64 `json:"llm_profile_id"`
 	CreatedAt        string `json:"created_at"`
@@ -18,7 +16,6 @@ type ConvTokenSummary struct {
 }
 
 // ConversationTokenSummaries returns one row per conversation with its summed
-// result-row token usage (0 for conversations with no completed run yet).
 func (d *DB) ConversationTokenSummaries() ([]ConvTokenSummary, error) {
 	rows, err := d.Query(`
 SELECT c.llm_profile_id, c.created_at::text,
@@ -48,7 +45,6 @@ GROUP BY c.id`)
 }
 
 // Conversation is one ChatGPT-style chat thread bound to an agent key. It lives
-// independent of the pentest exploration graph — see schema.sql §I.
 type Conversation struct {
 	ID           int64      `json:"id"`
 	AgentKey     string     `json:"agent_key"`
@@ -59,7 +55,6 @@ type Conversation struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	// TargetGate is the per-conversation opt-in of the approval gate for asset
-	// targets (a chat has no task). false (default) = no gate.
 	TargetGate bool `json:"target_gate"`
 }
 
@@ -84,13 +79,11 @@ func scanConv(row interface{ Scan(...any) error }) (Conversation, error) {
 }
 
 // CreateConversation opens a new chat thread for agentKey with an initial title.
-// llmProfileID may be nil to use the globally active profile.
 func (d *DB) CreateConversation(agentKey, title string, llmProfileID *int64) (*Conversation, error) {
 	return d.CreateConversationGated(agentKey, title, llmProfileID, false)
 }
 
 // CreateConversationGated is CreateConversation with the target-gate opt-in set
-// at creation.
 func (d *DB) CreateConversationGated(agentKey, title string, llmProfileID *int64, targetGate bool) (*Conversation, error) {
 	tx, err := d.Begin()
 	if err != nil {
@@ -99,8 +92,6 @@ func (d *DB) CreateConversationGated(agentKey, title string, llmProfileID *int64
 	defer tx.Rollback()
 
 	// Insert the child without a profile first. The new row is exclusively owned
-	// by this transaction before it takes a profile lock, matching DeleteProfile's
-	// child-row -> profile-row protocol.
 	c, err := scanConv(tx.QueryRow(`
 INSERT INTO conversations(agent_key, title, llm_profile_id, target_gate) VALUES ($1, $2, NULL, $3)
 RETURNING `+convCols, agentKey, title, targetGate))
@@ -180,7 +171,6 @@ func (d *DB) GetConversation(id int64) (*Conversation, error) {
 }
 
 // UpdateConversation applies a partial title/pin/target-gate mutation and returns the updated
-// row. Pinning an already-pinned conversation preserves its original pin order.
 func (d *DB) UpdateConversation(id int64, patch ConversationPatch) (*Conversation, error) {
 	c, err := scanConv(d.QueryRow(`UPDATE conversations SET
 	title = CASE WHEN $2::boolean THEN $3 ELSE title END,
@@ -202,7 +192,6 @@ RETURNING `+convCols, id, patch.Title != nil, patch.Title, patch.Pinned, patch.T
 }
 
 // RenameConversation sets a thread's title. Kept for automatic first-message
-// titles and compatibility with existing callers.
 func (d *DB) RenameConversation(id int64, title string) error {
 	_, err := d.UpdateConversation(id, ConversationPatch{Title: &title})
 	return err
@@ -215,8 +204,6 @@ func (d *DB) TouchConversation(id int64) error {
 }
 
 // DeleteConversation removes a thread; its activities cascade via FK. Its
-// target pins are not rows of the thread: they are revoked in the same
-// transaction and stay as history.
 func (d *DB) DeleteConversation(id int64) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -233,8 +220,6 @@ func (d *DB) DeleteConversation(id int64) error {
 }
 
 // DeleteConversations removes existing threads in one statement and returns the
-// ids that were actually present. Child activities and trigger runs cascade. The
-// target pins of the removed threads are revoked in the same transaction.
 func (d *DB) DeleteConversations(ids []int64) ([]int64, error) {
 	if len(ids) == 0 {
 		return []int64{}, nil
@@ -268,8 +253,6 @@ func (d *DB) DeleteConversations(ids []int64) ([]int64, error) {
 }
 
 // AppendConvActivity records one step of a conversation (human message or an agent
-// execution step) and returns its id. Mirrors ExplorationStore.AppendActivity but
-// keyed by conversation_id. Reuses the Activity struct (NodeID is ignored here).
 func (d *DB) AppendConvActivity(convID int64, a Activity) (int64, error) {
 	var id int64
 	err := d.QueryRow(`
@@ -281,7 +264,6 @@ RETURNING id`, convID, utf8Clean(a.Worker), utf8Clean(a.Kind), utf8Clean(a.Tool)
 }
 
 // ConvActivityList returns a conversation's steps after sinceID (exclusive) with
-// the summary-only column set (detail is lazy-loaded via ConvActivityDetail).
 func (d *DB) ConvActivityList(convID, sinceID int64, limit int) ([]Activity, int64, error) {
 	if limit <= 0 {
 		limit = 500
@@ -310,10 +292,6 @@ FROM conversation_activities WHERE conversation_id=$1 AND id>$2 ORDER BY id LIMI
 }
 
 // ConvActivityPage returns one page for reverse (newest-first) pagination: up to
-// `limit` steps ending before id `before` (exclusive; before<=0 = the latest
-// page), returned in ASCENDING id order. hasMore reports whether still-older steps
-// exist before the returned window, so the client can stop loading earlier history
-// on scroll-up. Summary-only columns (detail is lazy-loaded via ConvActivityDetail).
 func (d *DB) ConvActivityPage(convID, before int64, limit int) ([]Activity, bool, error) {
 	if limit <= 0 {
 		limit = 200

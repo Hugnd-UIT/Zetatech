@@ -9,7 +9,7 @@ import "testing"
 func TestPromptSeedsCarryOperatorHandoff(t *testing.T) {
 	for name, tmpl := range BuiltinPromptSeeds() {
 		switch name {
-		case "worker", "pentest":
+		case "worker", "pentester":
 			for _, marker := range []string{
 				"Operator handoff on environmental blocks",
 				"one line, copy-pastable",

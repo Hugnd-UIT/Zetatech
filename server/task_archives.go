@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
-	"github.com/Hugnd-UIT/Zetatech/archivestore"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	pgdb "github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
@@ -40,7 +40,7 @@ func (s *Server) initTaskArchiveStore() {
 	if s.m == nil || s.m.pg == nil {
 		return
 	}
-	s.archiveStore, s.archiveStoreErr = archivestore.FromEnv()
+	s.archiveStore, s.archiveStoreErr = store.FromEnv()
 	if s.archiveStoreErr != nil {
 		log.Printf("[task-archive] storage configuration: %v", s.archiveStoreErr)
 	} else if s.archiveStore != nil {

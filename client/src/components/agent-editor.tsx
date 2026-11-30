@@ -187,7 +187,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     }
   }
 
-  const hasConfig = agentKey !== "mainagent" && agentKey !== "goals";
+  const hasConfig = agentKey !== "manager" && agentKey !== "goals";
   const hasSearch = agentKey !== "goals";
   const hasShell = agentKey !== "goals";
   const custom = !!detail && !detail.agent?.builtin;

@@ -129,7 +129,7 @@ function blank(): State {
 
 function keyOf(act: Activity): string {
   if (act.worker === "system" || act.kind === "llm_switch" || act.kind === "llm_failover") return "system";
-  if (act.worker === "mainagent") return `main:${act.main_seg ?? 0}`;
+  if (act.worker === "manager") return `main:${act.main_seg ?? 0}`;
   if (act.worker === "planner") return "plan";
   if (act.intent_id) return `intent:${act.intent_id}`;
   return "unknown";
@@ -197,7 +197,7 @@ const Metrics = React.forwardRef<
 Metrics.displayName = "Metrics";
 
 const ROLES = {
-  mainagent: { label: t("Main Agent"), icon: UserIcon },
+  manager: { label: t("Main Agent"), icon: UserIcon },
   planner: { label: t("Planner"), icon: BrainIcon },
   worker: { label: t("Workers"), icon: RadioIcon },
   system: { label: t("System audit"), icon: HistoryIcon },
@@ -209,7 +209,7 @@ const mainTitle = (seg: number) => t("Main Agent · Session #{n}", { n: seg + 1 
 
 const MAIN: Session = {
   id: mainId(0),
-  role: "mainagent",
+  role: "manager",
   title: mainTitle(0),
   status: "running",
   live: true,
@@ -236,7 +236,7 @@ const SYSTEM: Session = {
 };
 
 function keyFor(session: Session): string {
-  if (session.role === "mainagent") return `main:${session.seg ?? 0}`;
+  if (session.role === "manager") return `main:${session.seg ?? 0}`;
   if (session.role === "planner") return "plan";
   if (session.role === "system") return "system";
   return `intent:${session.intent_id}`;
@@ -1127,7 +1127,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
     (session: Session): boolean => {
       if (session.inherited) return false;
       if (!intercepts.length) return false;
-      if (session.role === "mainagent") return intercepts.some((row) => row.agent_name === "mainagent");
+      if (session.role === "manager") return intercepts.some((row) => row.agent_name === "manager");
       if (session.role === "planner") return intercepts.some((row) => row.agent_name === "planner");
 
       return intercepts.some((row) => {
@@ -1176,7 +1176,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
     () =>
       segs.map((seg) => ({
         id: mainId(seg.seq),
-        role: "mainagent",
+        role: "manager",
         title: mainTitle(seg.seq),
         status: "running",
         live: seg.seq === liveSeg,
@@ -1194,7 +1194,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
   }, [mains, workers, planLive, focused, retained]);
 
   const grouped = {
-    mainagent: sessions.filter((item) => item.role === "mainagent"),
+    manager: sessions.filter((item) => item.role === "manager"),
     planner: sessions.filter((item) => item.role === "planner"),
     worker: sessions.filter((item) => item.role === "worker"),
     system: sessions.filter((item) => item.role === "system"),
@@ -1202,14 +1202,14 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
 
   const active = sessions.find((item) => item.id === activeId) ?? MAIN;
   const side = useSideQuestions(
-    active.role === "mainagent"
+    active.role === "manager"
       ? `/api/tasks/${taskId}/chat`
       : active.role === "worker" && !active.inherited && active.intent_id
         ? `/api/tasks/${taskId}/intents/${active.intent_id}`
         : null,
   );
 
-  const isMain = active.role === "mainagent";
+  const isMain = active.role === "manager";
   const isPlanner = active.role === "planner";
   const isSystem = active.role === "system";
   const activeKey = keyFor(active);
@@ -1472,7 +1472,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
 
   const resolutionOf = (session: Session): TaskLLMResolution | undefined => {
     if (!resolutions || session.inherited || session.role === "system") return undefined;
-    if (session.role === "mainagent") return resolutions.mainagent;
+    if (session.role === "manager") return resolutions.manager;
     if (session.role === "planner") return resolutions.planner;
     return resolutions.worker;
   };
@@ -1578,7 +1578,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
             )}
           >
             <div className="flex w-full flex-col gap-3 p-2">
-              {(["mainagent", "planner", "system", "worker"] as const).map((role) => {
+              {(["manager", "planner", "system", "worker"] as const).map((role) => {
                 const items = grouped[role];
                 if (!items.length) return null;
 
@@ -1588,7 +1588,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                     <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
                       <Role.icon className="size-3.5" />
                       {Role.label}
-                      {role === "mainagent" && (
+                      {role === "manager" && (
                         <button
                           type="button"
                           onClick={() => setConfirmNew(true)}

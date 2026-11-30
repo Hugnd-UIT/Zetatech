@@ -300,7 +300,7 @@ func redactURLsInText(s string) string {
 	return b.String()
 }
 
-// The helpers below let the inbound chat bridge (package chatbridge) talk to the
+// The helpers below let the inbound chat bridge (package chat) talk to the
 // same chat platforms with the same protections as delivery: the dial guard,
 // the redirect policy and the credential-safe error text. They are wrappers,
 // not copies, so a fix to the guard reaches both directions at once.

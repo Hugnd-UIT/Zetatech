@@ -7,10 +7,6 @@ import (
 )
 
 // AgentTrigger is one P3 trigger attached to a custom agent. Six trigger
-// conditions can be on at once: interval / on_finding / on_goal_met /
-// on_task_timeout / on_tool_call / on_task_create. ToolNames scopes the tool-call
-// trigger to a non-empty set of tool keys (empty is rejected at the API layer for
-// on_tool_call).
 type AgentTrigger struct {
 	ID                 int64      `json:"id"`
 	AgentKey           string     `json:"agent_key"`
@@ -34,7 +30,6 @@ type AgentTrigger struct {
 const triggerCols = `id, agent_key, enabled, interval_sec, on_finding, on_goal_met, on_task_timeout, on_tool_call, on_task_create, interval_message, finding_message, goal_message, task_timeout_message, tool_call_message, task_create_message, tool_names, last_fire`
 
 // marshalToolNames encodes the tool-key list as JSON text for the tool_names column.
-// A nil/empty list stores "" (not "null"/"[]") so the column default stays clean.
 func marshalToolNames(names []string) string {
 	if len(names) == 0 {
 		return ""
@@ -147,7 +142,6 @@ ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, key, value)
 // ---------- event queries (cross-exploration, for the scheduler) ----------
 
 // TaskEvent is a finding/goal event carrying the owning task's info, used to
-// compose the trigger message context.
 type TaskEvent struct {
 	NodeID     int64  `json:"node_id"`
 	TaskID     int64  `json:"task_id"`
@@ -163,7 +157,6 @@ type TaskEvent struct {
 }
 
 // NewFindingsSince returns findings with node id > lastID across all live tasks,
-// ordered by id (monotonic watermark → no double-fire).
 func (d *DB) NewFindingsSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT n.id, t.id, t.description, t.goal, n.payload
@@ -190,8 +183,6 @@ ORDER BY n.id`, lastID)
 }
 
 // TimedOutTasks returns all live tasks in status='timeout', ordered by id. Tasks
-// time out in deadline order, not id order, so the scheduler filters out the
-// ones it already fired for via its persisted fired-set, not an id watermark.
 func (d *DB) TimedOutTasks() ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT id, description, goal FROM tasks
@@ -215,8 +206,6 @@ ORDER BY id`)
 }
 
 // NewTasksSince returns tasks created with id > lastID (excluding deleted),
-// ordered by id (monotonic watermark → no double-fire across restarts). Triggered
-// agent runs are conversations, not tasks, so this never fires on its own output.
 func (d *DB) NewTasksSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT id, description, goal FROM tasks
@@ -240,11 +229,6 @@ ORDER BY id`, lastID)
 }
 
 // NewToolCallsSince returns completed tool calls (a tool_result row) with activity
-// id > lastID across all live tasks, ordered by id (monotonic watermark → no
-// double-fire). It is driven by tool_result rows (the tool finished, so both input
-// and output are available) and joins back to the paired tool_use row for the input.
-// Only task-execution activity is scanned — triggered agent runs are conversations
-// (conversation_activities), so a tool-call trigger never fires on its own output.
 func (d *DB) NewToolCallsSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT r.id, t.id, t.description, t.goal, r.tool, COALESCE(u.detail,''), COALESCE(r.detail,''), r.is_error
@@ -269,7 +253,6 @@ ORDER BY r.id`, lastID)
 }
 
 // MetGoals returns all met goals across live tasks (the scheduler filters out the
-// ones it already fired for via the persisted fired-set).
 func (d *DB) MetGoals() ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT n.id, t.id, t.description, t.goal, n.payload

@@ -1,10 +1,4 @@
 // Package egress is the governor the platform-owned HTTP requests to a target
-// pass through (WebFetch, the http custom tools, the enrich probe). A noise
-// profile (the noise_profile setting, else ZETATECH_NOISE_PROFILE; SetProfile
-// changes it at runtime) sets every lever: a token bucket, a jitter and a
-// concurrency cap per host, a global concurrency cap, backoff on 429/503, and,
-// for the GET requests of one task, coalescing and a short cache. The default
-// profile, off, is a strict passthrough: requests and timing are unchanged.
 package egress
 
 import (
@@ -33,7 +27,6 @@ import (
 )
 
 // Profile is one noise level. The zero Profile is off. Later levers (scanner
-// flags, proxy throttle) are new fields here.
 type Profile struct {
 	Name       string
 	RPS        float64       // token refill per host, requests per second; 0 = off
@@ -59,8 +52,6 @@ var Profiles = map[string]Profile{
 }
 
 // ProfileByName returns the profile name names (off, quiet, balanced or
-// aggressive, any case); ok is false for any other name, "" included. A profile
-// other than off carries ZETATECH_TARGET_USER_AGENT; off stays a strict passthrough.
 func ProfileByName(name string) (p Profile, ok bool) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "off" {
@@ -78,7 +69,6 @@ func ProfileByName(name string) (p Profile, ok bool) {
 }
 
 // ProfileFromEnv returns the profile ZETATECH_NOISE_PROFILE names; unset, "off" or
-// unknown is off.
 func ProfileFromEnv() Profile {
 	name := strings.TrimSpace(os.Getenv("ZETATECH_NOISE_PROFILE"))
 	p, ok := ProfileByName(name)
@@ -89,8 +79,6 @@ func ProfileFromEnv() Profile {
 }
 
 // current is the governor new requests use. SetProfile replaces it; a request
-// already in flight keeps the governor it started on, so its slots are
-// released where they were taken.
 var (
 	current      atomic.Pointer[Governor]
 	initCurrent  sync.Once
@@ -98,8 +86,6 @@ var (
 )
 
 // Current returns the governor of the process: the one SetProfile published
-// last, or, before any SetProfile, one built from the environment on first use.
-// WebFetch, the http custom tools and the enrich probe resolve it per request.
 func Current() *Governor {
 	if g := current.Load(); g != nil {
 		return g
@@ -118,7 +104,6 @@ func Current() *Governor {
 func CurrentProfile() Profile { return Current().p }
 
 // SetProfile builds a governor for p and publishes it: new requests use it,
-// requests in flight finish on the previous one. The counters start afresh.
 func SetProfile(p Profile) *Governor {
 	g := New(p)
 	current.Store(g)
@@ -128,8 +113,6 @@ func SetProfile(p Profile) *Governor {
 }
 
 // startReporter starts the one package-level ticker that logs, once a minute,
-// the noise counter of each host of the current governor. SetProfile never
-// starts another.
 func startReporter() {
 	reporterOnce.Do(func() {
 		go func() {
@@ -180,7 +163,6 @@ func (g *Governor) off() bool { return g.p.RPS <= 0 }
 func (g *Governor) Profile() Profile { return g.p }
 
 // HostKey groups equivalent DNS names and IP literals into one pacing bucket.
-// It does not resolve DNS: distinct virtual hosts keep independent budgets.
 func HostKey(u *url.URL) string {
 	h, p := u.Hostname(), u.Port()
 	if addr, err := netip.ParseAddr(h); err == nil {
@@ -219,8 +201,6 @@ func (g *Governor) host(key string) *hostState {
 }
 
 // acquire waits for a host slot, a token of the host's bucket (or the end of
-// its backoff) plus the jitter, then a global slot, taken last so a waiting
-// host holds no global slot. release frees both; it may be called twice.
 func (g *Governor) acquire(ctx context.Context, key string) (release func(), err error) {
 	h := g.host(key)
 	select {
@@ -261,8 +241,6 @@ func (g *Governor) reserve(h *hostState) time.Duration {
 }
 
 // backoff is the wait after a 429/503: Retry-After (seconds or HTTP date), else
-// BaseDelay doubled per retry, capped at MaxDelay. ok is false when Retry-After
-// asks for more than MaxDelay.
 func (g *Governor) backoff(h http.Header, attempt int) (d time.Duration, ok bool) {
 	v := strings.TrimSpace(h.Get("Retry-After"))
 	if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
@@ -317,8 +295,6 @@ func (g *Governor) report() []string {
 }
 
 // HostNoise is the noise counter of one host: the current minute (RPM,
-// DuplicatesAvoided, PeakInflight), the peak per minute so far, and the
-// requests in flight now.
 type HostNoise struct {
 	Host              string `json:"host"`
 	RPM               int    `json:"rpm"`
@@ -329,7 +305,6 @@ type HostNoise struct {
 }
 
 // Snapshot returns the counter of every host that has sent or deduplicated a
-// request, sorted by host. Unlike report it starts no new minute.
 func (g *Governor) Snapshot() []HostNoise {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -348,10 +323,6 @@ func (g *Governor) Snapshot() []HostNoise {
 var errNotShared = errors.New("egress: response not shared")
 
 // share runs fn once for the concurrent callers of key and keeps its value for
-// the ttl fn returns. A caller that waited on a flight that failed for a reason
-// of the leader's own (its context, a response too large to share) runs fn
-// itself, uncached; fn paces its own send (transport.send goes through
-// acquire), so that request is paced like any other.
 func (g *Governor) share(ctx context.Context, host, key string, fn func() (any, time.Duration, error)) (any, error) {
 	g.mu.Lock()
 	f := g.flights[key]
@@ -397,7 +368,6 @@ func (g *Governor) share(ctx context.Context, host, key string, fn func() (any, 
 }
 
 // taskKey identifies the task (or conversation) of ctx; "" when there is none,
-// and then nothing is coalesced or cached.
 func taskKey(ctx context.Context) string {
 	s, _ := intercept.TargetScopeFromContext(ctx)
 	if s.TaskID != "" {
@@ -410,12 +380,6 @@ func taskKey(ctx context.Context) string {
 }
 
 // Do runs fn as one send to u for a caller whose HTTP client is not ours
-// (WebFetch): only the rate, jitter and concurrency of u's host. Nothing is
-// coalesced or cached: each WebFetch call carries its own proxy and its own
-// redirect and dial gate, which a shared key would have to fingerprint
-// completely; running every call keeps every gate decision, at the cost of a
-// duplicate request now and then. fn hides the response, so a 429/503 is not
-// retried here. Off, fn just runs.
 func Do[T any](g *Governor, ctx context.Context, u *url.URL, fn func() (T, error)) (T, error) {
 	if g.off() {
 		return fn()
@@ -430,9 +394,6 @@ func Do[T any](g *Governor, ctx context.Context, u *url.URL, fn func() (T, error
 }
 
 // Transport returns base (nil: http.DefaultTransport) governed by g; off, base
-// itself. namespace names the client (a custom tool's key, "enrich"): it is
-// part of the cache key, so clients with other proxies, gates or pins never
-// share a response.
 func (g *Governor) Transport(namespace string, base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
@@ -450,8 +411,6 @@ type transport struct {
 }
 
 // Dynamic returns base (nil: http.DefaultTransport) governed by the governor
-// current at each request, for a client built once and kept: a later
-// SetProfile applies to its next request. Off, the request goes to base as is.
 func Dynamic(namespace string, base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
@@ -524,9 +483,6 @@ type stored struct {
 }
 
 // send makes one request within the host's limits. A 429/503 pauses the host
-// and, for a bodiless GET/HEAD/OPTIONS, is retried up to MaxRetries times; a
-// request that may change state is never retried. The slots are held until
-// the response body is closed.
 func (t *transport) send(req *http.Request) (*http.Response, error) {
 	host := HostKey(req.URL)
 	for attempt := 0; ; attempt++ {

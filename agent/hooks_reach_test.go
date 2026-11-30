@@ -139,7 +139,7 @@ func TestPlannerToolCallReachesHooks(t *testing.T) {
 func TestMainAgentToolCallReachesHooks(t *testing.T) {
 	f := newHookReachFixture(t)
 	hooks := &recordingHooks{}
-	main := NewMainAgent(toolCallThenStop("add_hint", `{"text":"focus on auth"}`), "test-model", f.workDir, nil, 0, 3)
+	main := NewManager(toolCallThenStop("add_hint", `{"text":"focus on auth"}`), "test-model", f.workDir, nil, 0, 3)
 	if _, err := main.Chat(f.ctx, f.expID, 0, nil, f.ts, "probe goal", "focus on auth", hooks, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}

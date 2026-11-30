@@ -14,17 +14,6 @@ import (
 )
 
 // This file is the channel configuration and event layer for IM delivery. Claiming
-// delivery jobs and their state transitions live in db/notification_delivery.go.
-//
-// Two invariants — preserve them when changing this file:
-//
-//  1. The transaction that writes a finding (RecordFindingTx) only calls
-//     InsertNotificationEventTx for one blind insert; it reads no notification
-//     tables and runs no filter matching. Any read introduced here could pollute
-//     or even abort the finding-write transaction because of a misconfigured
-//     user filter.
-//  2. Filter matching never fails: malformed config is treated as a "hit" (see
-//     notify.Match). Better to over-deliver than to miss a delivery.
 
 // ErrNotificationChannelNotFound indicates the channel does not exist.
 var ErrNotificationChannelNotFound = errors.New("notification channel does not exist")
@@ -45,14 +34,11 @@ const (
 )
 
 // ValidNotifyMode whitelist-validates a delivery mode (same rationale as
-// findings.status: no DB CHECK, so future extension stays easy).
 func ValidNotifyMode(m string) bool {
 	return m == NotifyModeRealtime || m == NotifyModeDigest
 }
 
 // NotificationChannel is one channel instance configuration. Config and Filter
-// keep their raw JSON; parsing is left to the notify package — the db layer does
-// not understand their fields.
 type NotificationChannel struct {
 	ID     int64           `json:"id"`
 	Name   string          `json:"name"`
@@ -61,7 +47,6 @@ type NotificationChannel struct {
 	Config json.RawMessage `json:"config"`
 	Filter json.RawMessage `json:"filter"`
 	// Enabled is a pointer to distinguish "field not sent" from "explicitly false" —
-	// the frontend toggle control only submits changed fields.
 	Enabled    *bool     `json:"enabled,omitempty"`
 	RatePerMin int       `json:"rate_per_min"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -98,7 +83,6 @@ func scanNotificationChannel(sc interface{ Scan(...any) error }) (*NotificationC
 }
 
 // ListNotificationChannels returns all channel instances, enabled ones first,
-// then by id. Sorting in SQL keeps the UI and the dispatcher on the same stable order.
 func (d *DB) ListNotificationChannels(ctx context.Context) ([]*NotificationChannel, error) {
 	rows, err := d.QueryContext(ctx, `SELECT `+notificationChannelCols+` FROM notification_channels
 ORDER BY enabled DESC, id`)
@@ -128,26 +112,11 @@ func (d *DB) NotificationChannelByID(ctx context.Context, id int64) (*Notificati
 }
 
 // SaveNotificationChannel creates or updates a channel.
-//
-// On update only fields explicitly given by the caller (non-nil / non-empty) are
-// overwritten, so the frontend can submit a partially edited drawer form without
-// echoing back config fields it never displayed — echoing them back is exactly
-// how "a masked value overwrote the real secret" accidents happen.
 func (d *DB) SaveNotificationChannel(ctx context.Context, c *NotificationChannel) (int64, error) {
 	if c.Mode == "" {
 		c.Mode = NotifyModeRealtime
 	}
 	// Deliberately **no** special-casing of 0 here: 0 is a valid configuration meaning "no rate limit".
-	//
-	// This used to be `if c.RatePerMin <= 0 { c.RatePerMin = default }`, meant as "give a
-	// safe default when unspecified", but that also swallowed "explicitly set to 0" — the docs,
-	// the UI hint, and takeTokens all interpret 0 as unlimited, while this layer alone silently
-	// changed it to 20 (DingTalk/WeCom/Telegram) or 100 (Feishu). Operators thought they had
-	// lifted the limit while actually being capped at 20/min with no hint at all.
-	//
-	// Only the caller knows the difference between "unspecified" and "explicit 0" (field absent
-	// vs explicitly 0 in the request body), so the default is filled by the server layer when
-	// the field is absent; see notifyCreateChannel.
 	if c.RatePerMin < 0 {
 		return 0, errors.New("rate limit must not be negative")
 	}
@@ -184,10 +153,6 @@ WHERE id=$1`,
 }
 
 // SetNotificationChannelEnabled toggles a channel on/off.
-//
-// Disabling a channel also marks its undelivered deliveries as skipped: otherwise
-// re-enabling would suddenly emit a batch of old findings "backlogged while disabled",
-// long stale and easily misread as new.
 func (d *DB) SetNotificationChannelEnabled(ctx context.Context, id int64, enabled bool) error {
 	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE notification_channels SET enabled=$2 WHERE id=$1`, id, enabled)
@@ -209,7 +174,6 @@ WHERE channel_id=$1 AND state IN ($4,$5)`,
 }
 
 // DeleteNotificationChannel deletes a channel. Its delivery history is removed by
-// the foreign-key cascade (with the channel config gone, the history is uninterpretable).
 func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 	res, err := d.ExecContext(ctx, `DELETE FROM notification_channels WHERE id=$1`, id)
 	if err != nil {
@@ -222,28 +186,6 @@ func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 }
 
 // RecordNotificationEventTx makes a **best-effort** write of one delivery event
-// inside the caller's transaction.
-//
-// This is the only notification-related change on the finding-write path: one INSERT,
-// reading no tables, knowing no channels, running no filters. Committing the transaction
-// guarantees "finding persisted" and "delivery job exists" are atomically consistent —
-// there is no window where the commit succeeds but the message was never queued and is lost forever.
-//
-// Two key design points, neither written casually:
-//
-//  1. **Why a SAVEPOINT**: in PostgreSQL, any statement error inside a transaction puts the
-//     whole transaction into the aborted state, and every later statement (including COMMIT)
-//     fails. So "ignore this INSERT's error and let the caller commit anyway" is impossible
-//     in PG — unless a savepoint isolates the error to this one statement. Without a
-//     savepoint, the only remaining option is rolling back the whole transaction.
-//
-//  2. **Why rolling back everything is wrong**: delivery is a convenience feature; the finding
-//     record is the product itself. A problem in a notification table (an unmigrated old
-//     database, a transient disk fault) must not keep a high-severity finding out of the
-//     database. So this isolates the error, logs it, and returns false, letting the finding
-//     write commit as usual — at the cost of losing this one delivery.
-//     Returning bool instead of error is deliberate: callers must not treat it as an error
-//     that affects whether the write succeeds.
 func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, findingID int64, snap notify.Snapshot) bool {
 	raw, err := json.Marshal(snap)
 	if err != nil {
@@ -269,8 +211,6 @@ func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, fin
 }
 
 // AddNotificationEvent is the standalone-transaction version of InsertNotificationEventTx,
-// for call sites not already inside a transaction (e.g. a channel's "send test message",
-// which has no real finding).
 func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID int64, snap notify.Snapshot) (int64, error) {
 	raw, err := json.Marshal(snap)
 	if err != nil {
@@ -283,20 +223,6 @@ func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID in
 }
 
 // FanOutPendingEvents expands not-yet-dispatched finding events into delivery jobs
-// for the currently enabled channels, returning the number of events processed and
-// deliveries created in this round.
-//
-// The whole round runs in one transaction: events are claimed with FOR UPDATE SKIP
-// LOCKED, so concurrent processes each claim distinct rows (the archive queue claim
-// uses the same technique; see completeNextArchiveJob in db/task_archives.go).
-//
-// Filter matching is deliberately done on the Go side rather than in SQL: a channel's
-// filter is a JSONB of optional fields, expressing six combination matches in SQL would
-// be unmaintainable, and the channel count is "a handful configured by hand", so loading
-// them all and comparing in memory is both faster and easier to test.
-//
-// Events that hit no channel are still marked fanned_out — otherwise they would stay in
-// the undispatched set forever, rescanned on every tick.
 func (d *DB) FanOutPendingEvents(ctx context.Context, limit int) (eventCount, deliveryCount int, err error) {
 	if limit <= 0 {
 		limit = 200
@@ -328,12 +254,8 @@ WHERE NOT fanned_out ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $1`, limit)
 		}
 		var snap notify.Snapshot
 		// The snapshot was written by us, so it must parse in theory; a parse failure does not
-		// block the delivery flow, but this event will be skipped by every filtered channel
-		// because all its fields are empty — better to drop one delivery than to let one bad
-		// row jam the whole queue.
 		_ = json.Unmarshal(ev.Snapshot, &snap)
 		// kind follows the row value: the copy inside the snapshot is for rendering and may
-		// have been written by an old version.
 		snap.Kind = ev.Kind
 		events = append(events, ev)
 		parsedSnaps = append(parsedSnaps, snap)
@@ -387,8 +309,6 @@ WHERE NOT fanned_out ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $1`, limit)
 }
 
 // listEnabledNotificationChannelsTx fetches enabled channels inside a transaction.
-// There are very few, so no pagination and no cache — a cache would introduce the
-// extra timing question of "when does a config change take effect".
 func listEnabledNotificationChannelsTx(ctx context.Context, tx *sql.Tx) ([]*NotificationChannel, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, name, kind, config, mode, filter, rate_per_min
 FROM notification_channels WHERE enabled ORDER BY id`)
@@ -413,11 +333,6 @@ FROM notification_channels WHERE enabled ORDER BY id`)
 }
 
 // NotificationAssetNames resolves asset ids into short display names for push messages.
-//
-// The return order matches the input and may be shorter (nonexistent ids are skipped).
-// Preserving input order keeps the asset order of one finding's message stable across
-// multiple deliveries — otherwise a retried message with reordered assets would be
-// misread as "the assets changed".
 func (d *DB) NotificationAssetNames(ctx context.Context, ids []int64) ([]string, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -459,9 +374,6 @@ func (d *DB) NotificationAssetNames(ctx context.Context, ids []int64) ([]string,
 }
 
 // assetDisplayName picks the most recognizable identifier for an asset type.
-// It falls back to an empty string and lets the caller decide how to present an asset
-// whose name cannot be resolved — this function does not invent placeholders, otherwise
-// noise like "asset#42" would slip into push messages and readers would think it is a real domain.
 func assetDisplayName(typ, domain, ip, url, appName, bundleID string) string {
 	pick := func(vals ...string) string {
 		for _, v := range vals {
@@ -486,20 +398,6 @@ func assetDisplayName(typ, domain, ip, url, appName, bundleID string) string {
 }
 
 // SetFindingStatusWithNotify updates a finding's disposition status and registers one
-// status-change delivery event in the same transaction.
-//
-// Returns from=the status before the change; found=whether the finding exists;
-// notified=whether the event was registered successfully.
-//
-// Three deliberate behaviors:
-//   - No event is registered when the status did not actually change. A frontend drawer
-//     resubmitting the same value, or an automation script replaying idempotently, must
-//     not produce push noise.
-//   - When the finding does not exist, return found=false with no writes at all; the
-//     caller translates that into a 404.
-//   - A failed event registration does not affect the status update (see the savepoint
-//     notes on RecordNotificationEventTx), so when notified=false the status change has
-//     already succeeded and the caller must not report an error for it.
 func (d *DB) SetFindingStatusWithNotify(ctx context.Context, id int64, status string) (from string, found bool, notified bool, err error) {
 	err = d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		var changed bool
@@ -529,10 +427,6 @@ type FindingStatusBatchResult struct {
 }
 
 // SetFindingStatusesWithNotify updates several findings to the same status in one
-// transaction. It returns a result per id, so an unknown id is reported as
-// found=false instead of hiding the others; a database error rolls the whole
-// batch back. Notification semantics stay identical to the single-row path: one
-// delivery event per finding whose status actually changed, none for a no-op.
 func (d *DB) SetFindingStatusesWithNotify(ctx context.Context, ids []int64, status string) ([]FindingStatusBatchResult, error) {
 	out := make([]FindingStatusBatchResult, 0, len(ids))
 	err := d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
@@ -556,13 +450,6 @@ func (d *DB) SetFindingStatusesWithNotify(ctx context.Context, ids []int64, stat
 }
 
 // GoalInvalidatingFindingStatuses is the single source of truth for finding
-// triage statuses that mean "not a valid vulnerability" and therefore cannot
-// prove or keep a goal met (#269). Both db goal-reopen logic and agent
-// prove_goal checks use this list so they cannot drift.
-//
-// FindingRiskAccepted is deliberately excluded: it represents a real finding
-// whose risk is accepted, not an invalid one, so it may prove a goal and must
-// never reopen one.
 var GoalInvalidatingFindingStatuses = []string{
 	FindingFalsePositive,
 	FindingDuplicate,
@@ -570,8 +457,6 @@ var GoalInvalidatingFindingStatuses = []string{
 }
 
 // FindingStatusInvalidatesGoal reports whether a finding disposition means the
-// finding is not a valid vulnerability and therefore cannot prove or keep a
-// goal met.
 func FindingStatusInvalidatesGoal(status string) bool {
 	s := strings.ToLower(strings.TrimSpace(status))
 	for _, inv := range GoalInvalidatingFindingStatuses {
@@ -583,10 +468,6 @@ func FindingStatusInvalidatesGoal(status string) bool {
 }
 
 // reopenGoalsProvedByNodeTx resets any goal node proved by nodeID back to open
-// inside the caller's transaction, unless another valid proof still exists for
-// that goal (a finding whose status is not in GoalInvalidatingFindingStatuses,
-// or an observed non-target_response non-unverified fact matching prove_goal's
-// gate). All proves edges are preserved for history; only the goal state changes.
 func reopenGoalsProvedByNodeTx(ctx context.Context, tx *sql.Tx, nodeID int64) error {
 	_, err := tx.ExecContext(ctx, `
 		UPDATE exploration_nodes g
@@ -625,18 +506,6 @@ func reopenGoalsProvedByNodeTx(ctx context.Context, tx *sql.Tx, nodeID int64) er
 }
 
 // SetFindingStatusTx updates a finding's status and registers a status-change delivery
-// event inside the **caller's transaction**.
-//
-// Factored into a transaction-level function so all status-changing paths share the same
-// semantics — previously only patchFinding used the notifying version, while **a retest
-// concluding "fixed"** (the `UPDATE findings SET status=...` in finding_retests) wrote
-// directly, so channels configured with `on_status_change` never received pushes for this
-// kind of status transition: the status quietly changed in the UI and ops only found out
-// when they opened the platform.
-//
-// Returns from=status before the change, found=whether the finding exists,
-// changed=whether the status really changed, notified=whether the event was registered
-// (a registration failure does not affect the status update; see RecordNotificationEventTx).
 func SetFindingStatusTx(ctx context.Context, tx *sql.Tx, id int64, status string) (from string, found bool, changed bool, notified bool, err error) {
 	var (
 		vulnclass, name, severity, summary string
@@ -655,7 +524,6 @@ FROM findings WHERE id=$1 FOR UPDATE`, id).
 	found = true
 	if from == status {
 		// No event when the status did not really change: resubmitting the same value or
-		// idempotent replays must not produce push noise.
 		return from, true, false, false, nil
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE findings SET status=$2 WHERE id=$1`, id, status); err != nil {
@@ -701,8 +569,6 @@ type NotificationStats struct {
 }
 
 // NotificationStatsSnapshot summarizes the health of the notification system.
-// BacklogAgeMS is the most direct indicator of "is the push pipeline stuck" — far more
-// useful than the pending count, because a backlog of 3 can mean anything from 3 seconds to 3 hours.
 func (d *DB) NotificationStatsSnapshot(ctx context.Context) (*NotificationStats, error) {
 	var s NotificationStats
 	if err := d.QueryRowContext(ctx, `SELECT

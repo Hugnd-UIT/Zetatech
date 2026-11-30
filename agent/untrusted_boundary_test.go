@@ -46,7 +46,7 @@ func TestUntrustedBoundaryEnabledWhenUnset(t *testing.T) {
 // that each source file passes the helper to the option exactly once.
 func TestUntrustedBoundaryWiredInOptionsLiterals(t *testing.T) {
 	const want = "UntrustedOutputBoundary: untrustedBoundaryEnabled(),"
-	for _, f := range []string{"worker.go", "planner.go", "chat.go", "mainagent.go"} {
+	for _, f := range []string{"worker.go", "planner.go", "chat.go", "Manager.go"} {
 		src, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

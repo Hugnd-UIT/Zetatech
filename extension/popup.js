@@ -1,15 +1,14 @@
 const $ = (id) => document.getElementById(id);
 
-async function refreshState() {
-  const st = await chrome.runtime.sendMessage({ type: "getState" });
-  const lines = [];
-  lines.push(st.capturing
-    ? `● Recording tab ${st.tabId}`
-    : "○ Not recording");
-  lines.push(`ingested: ${st.ingested} · queued: ${st.queued} · failed: ${st.failed}`);
-  if (st.lastError) lines.push(st.lastError);
+async function refresh() {
+  const state = await chrome.runtime.sendMessage({ type: "getState" });
+  const lines = [
+    state.capturing ? `● Recording tab ${state.tabId}` : "○ Not recording",
+    `ingested: ${state.ingested} · queued: ${state.queued} · failed: ${state.failed}`,
+  ];
+  if (state.lastError) lines.push(state.lastError);
   $("status").textContent = lines.join("\n");
-  $("error").textContent = st.capturing ? "" : (st.lastError || "");
+  $("error").textContent = state.capturing ? "" : (state.lastError || "");
 }
 
 $("save").addEventListener("click", async () => {
@@ -24,23 +23,23 @@ $("save").addEventListener("click", async () => {
 $("start").addEventListener("click", async () => {
   const out = await chrome.runtime.sendMessage({ type: "start" });
   if (out && out.ok === false) $("error").textContent = out.error || "failed to start";
-  refreshState();
+  refresh();
 });
 
 $("stop").addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ type: "stop" });
-  refreshState();
+  refresh();
 });
 
 $("flush").addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ type: "flushNow" });
-  refreshState();
+  refresh();
 });
 
 (async () => {
   const { serverUrl = "", token = "" } = await chrome.storage.local.get(["serverUrl", "token"]);
   $("serverUrl").value = serverUrl;
   $("token").value = token;
-  refreshState();
-  setInterval(refreshState, 1500);
+  refresh();
+  setInterval(refresh, 1500);
 })();

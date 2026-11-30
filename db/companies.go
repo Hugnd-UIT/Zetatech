@@ -11,8 +11,6 @@ import (
 )
 
 // =====================================================================
-// Company entity layer
-// =====================================================================
 
 // Company is a row in the companies table.
 type Company struct {
@@ -53,25 +51,16 @@ var (
 
 const (
 	// Company scope is not capped by rule count: scopes entered one IP / domain at
-	// a time easily run into the thousands, and a cap would just force users to
-	// split them across multiple companies. The request body size
-	// (server-side maxCompanyMutationBodyBytes) remains the backstop.
-	//
-	// Raw and normalized textual scope payloads are bounded by Unicode rune
-	// count so multi-byte input is treated consistently by the API and DB layer.
 	MaxCompanyScopeRawRunes   = 1024
 	MaxCompanyScopeValueRunes = 1024
 )
 
 // CompanyScopeValidationError identifies a client-correctable scope error.
-// Storage and transaction failures are returned as ordinary errors instead.
 type CompanyScopeValidationError struct{ Message string }
 
 func (e *CompanyScopeValidationError) Error() string { return e.Message }
 
 // ValidateCompanyScopeInputBounds applies request-wide limits before parsing.
-// Store methods call it again so non-HTTP callers cannot bypass the limits.
-// Only the length of a single rule is constrained; the number of rules is not.
 func ValidateCompanyScopeInputBounds(inputs []ScopeInput) error {
 	for i, input := range inputs {
 		if utf8.RuneCountInString(input.Value) > MaxCompanyScopeRawRunes {
@@ -84,9 +73,6 @@ func ValidateCompanyScopeInputBounds(inputs []ScopeInput) error {
 }
 
 // Scope writes rebuild derived asset ownership globally, so serialize them to
-// ensure the committed attribution always reflects the latest committed rules.
-// This key is reserved for company mutations; 7337741001 is the schema lock and
-// 7337741002 is the cross-package test-suite lock.
 const companyScopeMutationLock int64 = 7337741003
 
 // Companies returns the company store.
@@ -98,7 +84,6 @@ func companyNKey(name string) string {
 }
 
 // UpsertCompany creates or updates a company by name. Returns the id and whether
-// a new row was created.
 func (s *CompanyStore) UpsertCompany(name, logo string) (id int64, created bool, err error) {
 	nkey := companyNKey(name)
 	var logoVal any
@@ -117,9 +102,6 @@ RETURNING id, (xmax = 0)`, name, nkey, logoVal).Scan(&id, &created)
 }
 
 // CreateCompanyWithScope creates a company without updating an existing row.
-// The company, its valid initial scope rules, and derived asset attribution are
-// committed atomically. Invalid inputs retain the legacy partial-validation
-// contract and are reported without preventing valid rules from being stored.
 func (s *CompanyStore) CreateCompanyWithScope(name, logo string, inputs []ScopeInput, reason string) (
 	id int64, added, skipped, invalid int, validationErrors []string, err error,
 ) {
@@ -206,15 +188,12 @@ func (s *CompanyStore) UpsertByName(name string) (int64, error) {
 }
 
 // DeleteCompany deletes a company and re-evaluates automatic ownership against
-// the remaining companies in the same transaction. Explicitly-owned assets are
-// detached by the FK and may then fall back to a remaining scope match.
 func (s *CompanyStore) DeleteCompany(id int64) error {
 	_, err := s.DeleteCompanyWithAssets(id, false)
 	return err
 }
 
 // DeleteCompanyWithAssets deletes a company and optionally all of its assets in
-// one transaction, then re-evaluates ownership against the remaining companies.
 func (s *CompanyStore) DeleteCompanyWithAssets(id int64, deleteAssets bool) (assetsDeleted int64, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -246,7 +225,6 @@ func (s *CompanyStore) DeleteCompanyWithAssets(id int64, deleteAssets bool) (ass
 		return 0, ErrCompanyNotFound
 	}
 	// This path has no per-request warning channel, so the log is the only place
-	// the operator can learn about unparseable ip rows here.
 	warning, err := recomputeAttributionTx(tx)
 	if err != nil {
 		return 0, err
@@ -319,7 +297,6 @@ ORDER BY id`, companyID)
 }
 
 // AddScope parses and inserts scope lines for a company, then reattributes assets.
-// Returns counts of added, skipped, and invalid lines.
 func (s *CompanyStore) AddScope(companyID int64, lines []string, reason string) (added, skipped, invalid int, errors []string) {
 	inputs := make([]ScopeInput, 0, len(lines))
 	for _, line := range lines {
@@ -329,7 +306,6 @@ func (s *CompanyStore) AddScope(companyID int64, lines []string, reason string) 
 }
 
 // AddScopeInputs inserts structured scope rules. Empty kinds use the automatic
-// CIDR/IP/ICP/domain/keyword classification used by AddScope.
 func (s *CompanyStore) AddScopeInputs(companyID int64, inputs []ScopeInput, reason string) (added, skipped, invalid int, errors []string) {
 	added, skipped, invalid, validationErrors, err := s.AddScopeInputsChecked(companyID, inputs, reason)
 	if err != nil {
@@ -339,7 +315,6 @@ func (s *CompanyStore) AddScopeInputs(companyID int64, inputs []ScopeInput, reas
 }
 
 // AddScopeInputsChecked inserts structured scope rules while keeping input
-// validation separate from storage and transaction errors.
 func (s *CompanyStore) AddScopeInputsChecked(companyID int64, inputs []ScopeInput, reason string) (
 	added, skipped, invalid int, validationErrors []string, err error,
 ) {
@@ -449,7 +424,6 @@ func insertScopeRulesTx(tx *sql.Tx, companyID int64, rules []ParsedScope, reason
 }
 
 // insertScopeRuleTx inserts a scope rule. inserted=false means a duplicate was
-// ignored by ON CONFLICT, not an error.
 func insertScopeRuleTx(tx *sql.Tx, companyID int64, rule ParsedScope, reason string) (inserted bool, err error) {
 	var res interface{ RowsAffected() (int64, error) }
 	switch rule.Kind {
@@ -482,8 +456,6 @@ ON CONFLICT (company_id, kind, value) WHERE kind IN ('icp','keyword') DO NOTHING
 }
 
 // RecomputeAttribution rebuilds only scope-derived ownership. Explicit company
-// links are immutable under scope edits. Precedence is domain, IP/CIDR, then
-// normalized exact ICP; keyword rules never attribute assets.
 func (s *CompanyStore) RecomputeAttribution() error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -502,12 +474,8 @@ func (s *CompanyStore) RecomputeAttribution() error {
 }
 
 // recomputeAttributionTx rebuilds scope-derived ownership. It returns a warning
-// for assets whose ip column cannot be parsed: try_inet skips them instead of
-// aborting the statement, so without this they would silently never receive a
-// network-based company. Callers surface the warning and it is always logged.
 func recomputeAttributionTx(tx *sql.Tx) (string, error) {
 	// Only derived rows are cleared. Historical rows migrated without provenance
-	// are marked explicit by schema.sql, which is the non-destructive default.
 	if _, err := tx.Exec(`
 UPDATE assets
 SET company_id = NULL, company_source = 'scope'
@@ -575,12 +543,9 @@ WHERE a.id = matched.asset_id`); err != nil {
 }
 
 // malformedIPAssetsSampled bounds how many offending ids one warning names, so a
-// large batch of bad rows stays readable in a toast and in the log.
 const malformedIPAssetsSampled = 5
 
 // logAttributionWarning records a recompute warning in the server log. Every
-// recompute path calls it, so the warning is reported even for triggers with no
-// per-request response (company deletion, scopesentry sync, agent asset writes).
 func logAttributionWarning(warning string) {
 	if warning != "" {
 		slog.Warn("[assets] " + warning)
@@ -588,23 +553,16 @@ func logAttributionWarning(warning string) {
 }
 
 // malformedIPAssetQueryer is satisfied by both *sql.Tx and *DB so the warning
-// can be produced inside a recompute transaction or read standalone by the API.
 type malformedIPAssetQueryer interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 }
 
 // MalformedIPAssetWarning reports assets with an unparseable ip outside of any
-// mutation, letting the API attach the warning to a scope response without
-// widening the mutation signatures — an unrelated data problem is not one of
-// this request's validation errors.
 func (s *CompanyStore) MalformedIPAssetWarning() (string, error) {
 	return malformedIPAssetWarning(s.db)
 }
 
 // malformedIPAssetWarning describes assets whose ip column is not a valid
-// address. They are invisible to network attribution, so the operator has to be
-// told which rows to fix — silently skipping them would look like scope rules
-// that simply do not work.
 func malformedIPAssetWarning(q malformedIPAssetQueryer) (string, error) {
 	rows, err := q.Query(`
 SELECT id, ip, count(*) OVER () AS total
@@ -637,7 +595,6 @@ LIMIT $1`, malformedIPAssetsSampled)
 }
 
 // malformedIPAssetWarningText words the warning for total offending assets, of
-// which only samples are named; the ones left out are counted in the suffix.
 func malformedIPAssetWarningText(total int, samples []string) string {
 	warning := fmt.Sprintf(
 		"%d assets have an ip field that is not a valid IP; skipped for IP/CIDR scope matching (these assets will not be attributed to a company by subnet rules): %s",
@@ -668,7 +625,6 @@ func (s *CompanyStore) UpdateScopeInputs(companyID int64, inputs []ScopeInput, r
 }
 
 // UpdateScopeInputsChecked replaces all rules while separating validation
-// feedback from storage and transaction failures.
 func (s *CompanyStore) UpdateScopeInputsChecked(companyID int64, inputs []ScopeInput, reason string) (
 	added, invalid int, validationErrors []string, err error,
 ) {
@@ -703,7 +659,6 @@ func (s *CompanyStore) UpdateScopeInputsChecked(companyID int64, inputs []ScopeI
 		return 0, invalid, errs, err
 	}
 	// Rebuild even for an empty replacement because removing the old rules may
-	// detach scope-derived assets or expose a lower-precedence company match.
 	warning, err := recomputeAttributionTx(tx)
 	if err != nil {
 		return 0, invalid, errs, fmt.Errorf("failed to recompute company attribution: %w", err)
@@ -716,13 +671,11 @@ func (s *CompanyStore) UpdateScopeInputsChecked(companyID int64, inputs []ScopeI
 }
 
 // ResolveCompany returns the company_id for a given root_domain and/or ip, or nil
-// if no scope rule matches. Mirrors the attribution logic used at asset insert time.
 func (s *CompanyStore) ResolveCompany(rootDomain, ipStr string) (*int64, error) {
 	return s.ResolveCompanyWithICP(rootDomain, ipStr, "")
 }
 
 // ResolveCompanyWithICP mirrors RecomputeAttribution for insert-time ownership.
-// ICP is consulted only after domain and IP/CIDR fail to match.
 func (s *CompanyStore) ResolveCompanyWithICP(rootDomain, ipStr, icp string) (*int64, error) {
 	return resolveCompanyWithICP(s.db, rootDomain, ipStr, icp)
 }

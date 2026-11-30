@@ -934,7 +934,7 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// orchestration/platform tools (auto agent) — default-bind to "auto".
-	autoAgents, _ := json.Marshal([]string{"auto"})
+	autoAgents, _ := json.Marshal([]string{"coordinator"})
 	for _, t := range append(s.orchestrationTools(), s.platformTools()...) {
 		if t.Name() != key {
 			continue

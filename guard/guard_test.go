@@ -16,13 +16,13 @@ import (
 
 // A guard with no interceptor no longer hard-blocks anything: destructive/exfil
 // gating moved to the DB intercept rules (see db.seedDefaultInterceptRulesV2).
-// PreToolUse must pass every command through and still record it to the audit log.
+// pre must pass every command through and still record it to the audit log.
 func TestPreToolUsePassthrough(t *testing.T) {
 	g := New()
 
 	block := func(cmd string) bool {
 		input, _ := json.Marshal(map[string]string{"command": cmd})
-		b, _, _ := g.Hooks().PreToolUse(context.Background(), "Bash", input)
+		b, _, _ := g.Hooks().pre(context.Background(), "Bash", input)
 		return b
 	}
 
@@ -52,7 +52,7 @@ func TestPreToolUseAuditIsFinalDecision(t *testing.T) {
 	}})
 	g := NewWithInterceptor(ic)
 	input, _ := json.Marshal(map[string]string{"command": "nmap -sV x"})
-	block, _, _ := g.Hooks().PreToolUse(context.Background(), "Bash", input)
+	block, _, _ := g.Hooks().pre(context.Background(), "Bash", input)
 	if !block {
 		t.Fatal("expected block")
 	}
@@ -76,7 +76,7 @@ func TestPreToolUseAuditIsFinalDecision(t *testing.T) {
 // see TestTargetOnlyGuardAppliesBuiltinDenyRules). Here the gate is off (no
 // scope, or a scope without the flag). Its interceptor has no database behind it
 // and no loaded rules, so it matches no built-in rule, and any read or write
-// through it would panic — passing proves that with the gate off every call is
+// through it would panic â€” passing proves that with the gate off every call is
 // allowed without touching the store.
 func TestTargetOnlyGuardSkipsRules(t *testing.T) {
 	calls := []struct {
@@ -98,7 +98,7 @@ func TestTargetOnlyGuardSkipsRules(t *testing.T) {
 				t.Fatal("control: the full guard was expected to read the rule store")
 			}
 		}()
-		NewWithInterceptor(intercept.New(nil)).Hooks().PreToolUse(context.Background(), calls[0].tool, []byte(calls[0].input))
+		NewWithInterceptor(intercept.New(nil)).Hooks().pre(context.Background(), calls[0].tool, []byte(calls[0].input))
 	}()
 
 	g := NewTargetOnly(intercept.New(nil))
@@ -110,11 +110,11 @@ func TestTargetOnlyGuardSkipsRules(t *testing.T) {
 	}
 	for name, ctx := range scopes {
 		for _, c := range calls {
-			block, msg, updated := g.Hooks().PreToolUse(ctx, c.tool, []byte(c.input))
+			block, msg, updated := g.Hooks().pre(ctx, c.tool, []byte(c.input))
 			if block || msg != "" || updated != nil {
 				t.Errorf("%s: %s must pass untouched, got block=%v msg=%q updated=%q", name, c.tool, block, msg, updated)
 			}
-			g.Hooks().PostToolUse(ctx, c.tool, []byte(c.input), []byte(`"403 forbidden"`), true)
+			g.Hooks().post(ctx, c.tool, []byte(c.input), []byte(`"403 forbidden"`), true)
 		}
 	}
 	if n := len(g.Audit()); n != 0 {
@@ -187,19 +187,19 @@ func TestDenyRuleReasonIsCapped(t *testing.T) {
 	ic.SetRulesForTest([]db.InterceptRule{
 		{ID: 1, Name: "Huge message", Enabled: true, Priority: 50,
 			MatchTarget: "tool_input", MatchType: "string", Action: "deny",
-			Pattern: "whoami", Message: strings.Repeat("日", 20000)},
+			Pattern: "whoami", Message: strings.Repeat("æ—¥", 20000)},
 	})
 	block, msg := pre(NewWithInterceptor(ic), context.Background(), "Bash", `{"command":"whoami"}`)
 	if !block {
 		t.Fatal("the deny rule did not block")
 	}
-	limit := maxBlockReasonRunes + utf8.RuneCountInString(systemBlockMessage("")+" …(truncated)")
+	limit := maxRunes + utf8.RuneCountInString(systemMsg("")+" â€¦(truncated)")
 	if n := utf8.RuneCountInString(msg); n > limit {
 		t.Fatalf("message has %d runes, want at most %d", n, limit)
 	}
 	if !utf8.ValidString(msg) ||
 		!strings.HasPrefix(msg, "[ARTEX platform control, not target defense] This call was intercepted by the platform. Reason: ") ||
-		!strings.HasSuffix(msg, strings.Repeat("日", maxBlockReasonRunes)+" …(truncated). This operation is forbidden.") {
+		!strings.HasSuffix(msg, strings.Repeat("æ—¥", maxRunes)+" â€¦(truncated). This operation is forbidden.") {
 		t.Errorf("capped message lost its framing or guidance: %q...%q", msg[:120], msg[len(msg)-120:])
 	}
 }
@@ -208,35 +208,35 @@ func TestDenyRuleReasonIsCapped(t *testing.T) {
 // target and the guidance of its code.
 func TestTargetBlockReasonIsCapped(t *testing.T) {
 	res := intercept.TargetResult{Code: intercept.TargetDenied, Host: "app.example.com", Port: 443,
-		Reason: strings.Repeat("é", 20000)}
+		Reason: strings.Repeat("Ã©", 20000)}
 	msg := TargetBlockMessage(res)
 	empty := res
 	empty.Reason = ""
-	limit := maxBlockReasonRunes + utf8.RuneCountInString(TargetBlockMessage(empty)+" …(truncated)")
+	limit := maxRunes + utf8.RuneCountInString(TargetBlockMessage(empty)+" â€¦(truncated)")
 	if n := utf8.RuneCountInString(msg); n > limit {
 		t.Fatalf("message has %d runes, want at most %d", n, limit)
 	}
 	if !utf8.ValidString(msg) ||
 		!strings.HasPrefix(msg, "[ARTEX platform control, not target defense] TARGET_DENIED: target app.example.com:443: ") ||
-		!strings.HasSuffix(msg, strings.Repeat("é", maxBlockReasonRunes)+" …(truncated). "+targetGuidance[intercept.TargetDenied]) {
+		!strings.HasSuffix(msg, strings.Repeat("Ã©", maxRunes)+" â€¦(truncated). "+guidance[intercept.TargetDenied]) {
 		t.Errorf("capped message lost its target or guidance: %q...%q", msg[:120], msg[len(msg)-120:])
 	}
 }
 
 // A reason within the cap passes through byte for byte.
 func TestShortBlockReasonUnchanged(t *testing.T) {
-	for _, s := range []string{"", "Destructive command rejected", strings.Repeat("日", maxBlockReasonRunes)} {
-		if got := capBlockReason(s); got != s {
-			t.Errorf("capBlockReason changed a reason of %d runes", utf8.RuneCountInString(s))
+	for _, s := range []string{"", "Destructive command rejected", strings.Repeat("æ—¥", maxRunes)} {
+		if got := capReason(s); got != s {
+			t.Errorf("capReason changed a reason of %d runes", utf8.RuneCountInString(s))
 		}
 	}
-	if got, want := systemBlockMessage("Destructive command rejected"),
+	if got, want := systemMsg("Destructive command rejected"),
 		"[ARTEX platform control, not target defense] This call was intercepted by the platform. Reason: Destructive command rejected. This operation is forbidden."; got != want {
-		t.Errorf("systemBlockMessage = %q, want %q", got, want)
+		t.Errorf("systemMsg = %q, want %q", got, want)
 	}
 	res := intercept.TargetResult{Code: intercept.TargetDenied, Host: "app.example.com", Port: 443, Reason: "the request was denied"}
 	if got, want := TargetBlockMessage(res),
-		"[ARTEX platform control, not target defense] TARGET_DENIED: target app.example.com:443: the request was denied. "+targetGuidance[intercept.TargetDenied]; got != want {
+		"[ARTEX platform control, not target defense] TARGET_DENIED: target app.example.com:443: the request was denied. "+guidance[intercept.TargetDenied]; got != want {
 		t.Errorf("TargetBlockMessage = %q, want %q", got, want)
 	}
 }
@@ -280,4 +280,4 @@ func TestUnreadableRuleStoreBlocksCalls(t *testing.T) {
 	}
 }
 
-var _ = hook.PreToolUse
+var _ = hook.pre

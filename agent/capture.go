@@ -9,94 +9,87 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
-	"github.com/Hugnd-UIT/Zetatech/sidequestion"
 	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
 	"github.com/Hugnd-UIT/Zetatech/lib/harness"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
+	"github.com/Hugnd-UIT/Zetatech/sidequestion"
 )
 
-// captureRun drives one agent turn-to-completion over Session.Prompt and emits a
-// coalesced ActivityRecord per execution step (tool_use / tool_result / text /
-// thinking / result). It is shared by every LLM agent in the system (worker,
-// planner, …) so their execution is visible instead of a black box — the old
-// agentcore.Run discarded every event. The emitted records carry only
-// Kind/Tool/ToolUseID/IsError/Summary/Detail; the caller's emit fills in
-// IntentID/Worker. Returns the final assistant text + terminal error.
-//
-// KindText/KindThinking arrive as streaming deltas (one event per fragment); a
-// contiguous run is coalesced into a single record so the trace shows whole
-// messages, not dozens of fragments.
+// captureRun drives one agent turn and emits coalesced Activity records.
 func captureRun(ctx context.Context, opts agentcore.Options, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
-	s := agentcore.NewSession(opts)
-	defer s.Close() // release the session's background-task manager (temp dir + processes)
-	return captureRunSession(ctx, s, input, emit)
+	session := agentcore.NewSession(opts)
+	defer session.Close()
+	return captureRunSession(ctx, session, input, emit)
 }
 
-// captureRunSession is captureRun over an existing session, so a caller can run
-// multiple prompts on the SAME conversation (e.g. a settlement round that reuses
-// the worker's accumulated context after the main run hit max_turns).
-func captureRunSession(ctx context.Context, s *agentcore.Session, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
-	ctx, cancelPoll := context.WithCancelCause(ctx)
-	defer cancelPoll(nil)
-	pollDet := newPollLoopDetector()
-	gateHooks, _ := gateConstantHooksFromContext(ctx)
-	gateDet := newGateConstantDetector(gateHooks)
-	ctx, auditTrace := intercept.WithTrace(ctx, input, approvalHistory(s.Messages()))
-	defer auditTrace.Finish()
-	// Observe each model call's stop reason, so a provider refusal is reported as
-	// one (terminalText) and is not answered with an idle-turn rerun (steerHooks).
+// captureRunSession runs input on an existing session and emits coalesced Activity records.
+func captureRunSession(ctx context.Context, session *agentcore.Session, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	poll := newPollLoopDetector()
+	hooks, _ := gateConstantHooksFromContext(ctx)
+	gate := newGateConstantDetector(hooks)
+
+	ctx, trace := intercept.WithTrace(ctx, input, history(session.Messages()))
+	defer trace.Finish()
+
+	// Observe each model call stop reason so refusals are reported cleanly.
 	ctx = WithStopTracker(ctx)
+
 	var reason harness.TerminalReason
-	rec := func(r db.Activity) {
-		if r.Kind == "text" || r.Kind == "tool_result" {
-			auditTrace.Append(db.InterceptContextEntry{Kind: r.Kind, Tool: r.Tool, ToolUseID: r.ToolUseID, Text: r.Detail, IsError: r.IsError})
+	record := func(item db.Activity) {
+		if item.Kind == "text" || item.Kind == "tool_result" {
+			trace.Append(db.InterceptContextEntry{Kind: item.Kind, Tool: item.Tool, ToolUseID: item.ToolUseID, Text: item.Detail, IsError: item.IsError})
 		}
 		if emit != nil {
-			emit(r)
+			emit(item)
 		}
 	}
-	toolNames := map[string]string{} // tool_use id -> name, to label results
 
-	var tbuf strings.Builder
-	var tkind string
+	names := map[string]string{}
+	var buf strings.Builder
+	var kind string
 	flush := func() {
-		if tbuf.Len() == 0 {
+		if buf.Len() == 0 {
 			return
 		}
-		s := strings.TrimSpace(tbuf.String())
-		k := tkind
-		tbuf.Reset()
-		tkind = ""
-		if s != "" {
-			rec(db.Activity{Kind: k, Summary: firstLine(s, 200), Detail: s})
+		text := strings.TrimSpace(buf.String())
+		current := kind
+		buf.Reset()
+		kind = ""
+		if text != "" {
+			record(db.Activity{Kind: current, Summary: firstLine(text, 200), Detail: text})
 		}
 	}
-	addDelta := func(kind, text string) {
+	appendDelta := func(next, text string) {
 		if text == "" {
 			return
 		}
-		if tkind != "" && tkind != kind {
+		if kind != "" && kind != next {
 			flush()
 		}
-		tkind = kind
-		tbuf.WriteString(text)
+		kind = next
+		buf.WriteString(text)
 	}
-	lastTool := &runTrace{startedAt: time.Now()}
-	var lastUsage *llm.Usage
 
-	var finalText string
+	last := &runTrace{startedAt: time.Now()}
+	var usage *llm.Usage
+	var reply string
 	var rerr error
-	for ev, err := range s.Prompt(ctx, input) {
+
+	for ev, err := range session.Prompt(ctx, input) {
 		if err != nil {
 			flush()
-			if ctx.Err() != nil { // engine/user cancellation, not a provider failure
-				sum, detail := terminalText(ctx, &harness.Terminal{Reason: reason, Err: ctx.Err()}, lastTool)
-				rec(activityWithUsage(db.Activity{Kind: "result", IsError: false, Summary: firstLine(sum, 400), Detail: detail}, lastUsage))
-				return finalText, reason, ctx.Err()
+			if ctx.Err() != nil {
+				sum, detail := terminalText(ctx, &harness.Terminal{Reason: reason, Err: ctx.Err()}, last)
+				record(withUsage(db.Activity{Kind: "result", IsError: false, Summary: firstLine(sum, 400), Detail: detail}, usage))
+				return reply, reason, ctx.Err()
 			}
-			rec(activityWithUsage(db.Activity{Kind: "result", IsError: true, Summary: "execution error: " + err.Error(), Detail: err.Error()}, lastUsage))
-			return finalText, reason, err
+			record(withUsage(db.Activity{Kind: "result", IsError: true, Summary: "execution error: " + err.Error(), Detail: err.Error()}, usage))
+			return reply, reason, err
 		}
+
 		switch ev.Kind {
 		case harness.KindToolUse:
 			if ev.ToolUse == nil {
@@ -104,127 +97,149 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 			}
 			intercept.TouchStatefulHeartbeat(ctx)
 			flush()
-			toolNames[ev.ToolUse.ID] = ev.ToolUse.Name
+			names[ev.ToolUse.ID] = ev.ToolUse.Name
 			in := string(ev.ToolUse.Input)
-			lastTool.start(ev.ToolUse.ID, ev.ToolUse.Name, in)
-			auditTrace.Start(ev.ToolUse.ID, ev.ToolUse.Name, ev.ToolUse.Input)
-			pollDet.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
-			gateDet.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
-			rec(db.Activity{Kind: "tool_use", Tool: ev.ToolUse.Name, ToolUseID: ev.ToolUse.ID,
-				Summary: ev.ToolUse.Name + " " + firstLine(in, 200), Detail: in})
+			last.start(ev.ToolUse.ID, ev.ToolUse.Name, in)
+			trace.Start(ev.ToolUse.ID, ev.ToolUse.Name, ev.ToolUse.Input)
+			poll.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
+			gate.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
+			record(db.Activity{
+				Kind:      "tool_use",
+				Tool:      ev.ToolUse.Name,
+				ToolUseID: ev.ToolUse.ID,
+				Summary:   ev.ToolUse.Name + " " + firstLine(in, 200),
+				Detail:    in,
+			})
+
 		case harness.KindToolResult:
 			if ev.ToolResult == nil {
 				continue
 			}
 			intercept.TouchStatefulHeartbeat(ctx)
 			flush()
-			out := blocksText(ev.ToolResult.Content)
-			lastTool.done(ev.ToolResult.ToolUseID)
-			auditTrace.Complete(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError)
-			rec(db.Activity{Kind: "tool_result", Tool: toolNames[ev.ToolResult.ToolUseID], ToolUseID: ev.ToolResult.ToolUseID,
-				IsError: ev.ToolResult.IsError, Summary: firstLine(out, 200), Detail: out})
-			if gRecs, sweepDetected := gateDet.onToolResultMulti(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError); len(gRecs) > 0 || sweepDetected {
-				if gateHooks.RecordGateConstant != nil {
-					for _, gRec := range gRecs {
-						if fid, rerr := gateHooks.RecordGateConstant(gRec); rerr == nil && fid > 0 {
-							rec(db.Activity{
+			out := joinText(ev.ToolResult.Content)
+			last.done(ev.ToolResult.ToolUseID)
+			trace.Complete(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError)
+			record(db.Activity{
+				Kind:      "tool_result",
+				Tool:      names[ev.ToolResult.ToolUseID],
+				ToolUseID: ev.ToolResult.ToolUseID,
+				IsError:   ev.ToolResult.IsError,
+				Summary:   firstLine(out, 200),
+				Detail:    out,
+			})
+			if recs, swept := gate.onToolResultMulti(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError); len(recs) > 0 || swept {
+				if hooks.RecordGateConstant != nil {
+					for _, item := range recs {
+						if fid, err := hooks.RecordGateConstant(item); err == nil && fid > 0 {
+							record(db.Activity{
 								Kind:    "text",
-								Summary: fmt.Sprintf("Recorded gate_constant fact #%d on %s%s (HTTP %d across %d probes)", fid, gRec.Host, gRec.Path, gRec.Status, gRec.SampleCount),
+								Summary: fmt.Sprintf("Recorded gate_constant fact #%d on %s%s (HTTP %d across %d probes)", fid, item.Host, item.Path, item.Status, item.SampleCount),
 							})
 						}
 					}
 				}
-				if sweepDetected {
-					cancelPoll(ErrSweepLoopDetected)
-					return finalText, reason, ErrSweepLoopDetected
+				if swept {
+					cancel(ErrSweepLoopDetected)
+					return reply, reason, ErrSweepLoopDetected
 				}
 			}
-			if pollDet.onToolResult(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError) {
-				cancelPoll(ErrPollLoopDetected)
-				return finalText, reason, ErrPollLoopDetected
+			if poll.onToolResult(ev.ToolResult.ToolUseID, out, ev.ToolResult.IsError) {
+				cancel(ErrPollLoopDetected)
+				return reply, reason, ErrPollLoopDetected
 			}
+
 		case harness.KindText:
-			addDelta("text", ev.Text)
+			appendDelta("text", ev.Text)
+
 		case harness.KindThinking:
-			addDelta("thinking", ev.Text)
+			appendDelta("thinking", ev.Text)
+
 		case harness.KindUsage:
-			// live cumulative token usage (per model turn). Emitted as a non-rendered
-			// "usage" activity carrying only the token fields; the UI uses the latest
-			// one for a running session's live token count. Don't flush() here — the
-			// buffered final-answer text must stay for the KindResult de-dup.
+			// Keep buffered final text so KindResult can deduplicate it.
 			if ev.Usage != nil {
 				u := *ev.Usage
-				lastUsage = &u
-				rec(db.Activity{Kind: "usage",
-					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
-					CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens})
+				usage = &u
+				record(db.Activity{
+					Kind:             "usage",
+					InputTokens:      &u.InputTokens,
+					OutputTokens:     &u.OutputTokens,
+					CacheReadTokens:  &u.CacheReadTokens,
+					CacheWriteTokens: &u.CacheWriteTokens,
+				})
 			}
+
 		case harness.KindResult:
 			if ev.Terminal != nil {
 				if ev.Terminal.Reason != harness.ReasonAbortedStreaming {
 					sidequestion.Finish(ctx, ev.Terminal.Messages)
 				}
-				finalText = ev.Terminal.Text
+				reply = ev.Terminal.Text
 				reason = ev.Terminal.Reason
-				// the buffered tail text usually equals Terminal.Text (final answer);
-				// drop it to avoid a duplicate record, the result row carries it.
-				if tkind == "text" && strings.TrimSpace(tbuf.String()) == strings.TrimSpace(ev.Terminal.Text) {
-					tbuf.Reset()
-					tkind = ""
+				if kind == "text" && strings.TrimSpace(buf.String()) == strings.TrimSpace(ev.Terminal.Text) {
+					buf.Reset()
+					kind = ""
 				}
-				flush() // flush any trailing thinking / non-final text
+				flush()
 				sum, detail := ev.Terminal.Text, ev.Terminal.Text
 				if sum == "" || ev.Terminal.Reason == harness.ReasonAbortedTools || ev.Terminal.Reason == harness.ReasonAbortedStreaming {
-					sum, detail = terminalText(ctx, ev.Terminal, lastTool)
+					sum, detail = terminalText(ctx, ev.Terminal, last)
 				}
-				u := ev.Terminal.Usage // cumulative token usage for this session
-				code, _, _, hasAbort := AbortReason(ctx)
-				isErr := ev.Terminal.Err != nil && !(hasAbort && code == "operator_handoff")
-				rec(db.Activity{Kind: "result", IsError: isErr,
-					Summary: firstLine(sum, 400), Detail: detail,
-					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
-					CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens})
+				u := ev.Terminal.Usage
+				code, _, _, aborted := AbortReason(ctx)
+				isErr := ev.Terminal.Err != nil && !(aborted && code == "operator_handoff")
+				record(db.Activity{
+					Kind:             "result",
+					IsError:          isErr,
+					Summary:          firstLine(sum, 400),
+					Detail:           detail,
+					InputTokens:      &u.InputTokens,
+					OutputTokens:     &u.OutputTokens,
+					CacheReadTokens:  &u.CacheReadTokens,
+					CacheWriteTokens: &u.CacheWriteTokens,
+				})
 				if ev.Terminal.Err != nil {
 					rerr = ev.Terminal.Err
 				}
 			}
 		}
 	}
-	flush() // safety: any unflushed text if the stream ended without KindResult
-	return finalText, reason, rerr
+
+	flush()
+	return reply, reason, rerr
 }
 
-func activityWithUsage(activity db.Activity, usage *llm.Usage) db.Activity {
+func withUsage(item db.Activity, usage *llm.Usage) db.Activity {
 	if usage == nil {
-		return activity
+		return item
 	}
 	u := *usage
-	activity.InputTokens = &u.InputTokens
-	activity.OutputTokens = &u.OutputTokens
-	activity.CacheReadTokens = &u.CacheReadTokens
-	activity.CacheWriteTokens = &u.CacheWriteTokens
-	return activity
+	item.InputTokens = &u.InputTokens
+	item.OutputTokens = &u.OutputTokens
+	item.CacheReadTokens = &u.CacheReadTokens
+	item.CacheWriteTokens = &u.CacheWriteTokens
+	return item
 }
 
-// blocksText concatenates the text of a tool-result's content blocks.
-func blocksText(blocks []llm.ContentBlock) string {
-	var b strings.Builder
-	for _, bl := range blocks {
-		if bl.Type == llm.BlockText && bl.Text != "" {
-			if b.Len() > 0 {
-				b.WriteByte('\n')
+// joinText joins all non-empty text blocks from a tool result.
+func joinText(blocks []llm.ContentBlock) string {
+	var buf strings.Builder
+	for _, block := range blocks {
+		if block.Type == llm.BlockText && block.Text != "" {
+			if buf.Len() > 0 {
+				buf.WriteByte('\n')
 			}
-			b.WriteString(bl.Text)
+			buf.WriteString(block.Text)
 		}
 	}
-	return b.String()
+	return buf.String()
 }
 
-// firstLine returns a single-line, rune-capped preview for the summary column.
+// firstLine returns a single-line rune-capped preview.
 func firstLine(s string, max int) string {
 	s = strings.TrimSpace(s)
-	if before, _, found := strings.Cut(s, "\n"); found {
-		s = before
+	if head, _, found := strings.Cut(s, "\n"); found {
+		s = head
 	}
 	if utf8.RuneCountInString(s) > max {
 		s = string([]rune(s)[:max]) + "…"
@@ -232,10 +247,8 @@ func firstLine(s string, max int) string {
 	return s
 }
 
-// Preserve the recorded session's visible messages, excluding thinking blocks.
-// This is audit context; the judge receives only bounded, paired execution
-// evidence selected from it, never assistant prose or thinking blocks.
-func approvalHistory(messages []llm.Message) []db.InterceptContextEntry {
+// history extracts visible session messages for audit context, excluding thinking blocks.
+func history(messages []llm.Message) []db.InterceptContextEntry {
 	var entries []db.InterceptContextEntry
 	for _, message := range messages {
 		for _, block := range message.Content {
@@ -246,7 +259,7 @@ func approvalHistory(messages []llm.Message) []db.InterceptContextEntry {
 			case llm.BlockToolUse:
 				entry.Kind, entry.Tool, entry.ToolUseID, entry.Text = "tool_use", block.Name, block.ID, string(block.Input)
 			case llm.BlockToolResult:
-				entry.Kind, entry.ToolUseID, entry.Text, entry.IsError = "tool_result", block.ToolUseID, blocksText(block.Content), block.IsError
+				entry.Kind, entry.ToolUseID, entry.Text, entry.IsError = "tool_result", block.ToolUseID, joinText(block.Content), block.IsError
 			default:
 				continue
 			}

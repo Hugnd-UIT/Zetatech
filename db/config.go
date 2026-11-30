@@ -26,66 +26,36 @@ type LLMProfile struct {
 	RatePerSecond      float64 `json:"rate_per_second"`
 	RatePerMinute      float64 `json:"rate_per_minute"`
 	// ContextWindowK is the model's context window in K tokens, used to size
-	// compaction thresholds. 0 = use a 200K default; capped at 1000 (1M).
 	ContextWindowK int `json:"context_window_k"`
 	// ThinkingType independently controls the thinking "switch" (thinking.type):
-	// "" = do not send (default); "disabled" = explicitly off; "enabled" = on.
-	// Decoupled from ReasoningEffort.
 	ThinkingType string `json:"thinking_type"`
 	// ReasoningEffort independently controls the thinking "intensity":
-	// "" = do not send (default); "low"/"medium"/"high"/"xhigh"/"max" = the
-	// corresponding intensity. See agent.Config.NewProvider.
 	ReasoningEffort string `json:"reasoning_effort"`
 	IsDefault       bool   `json:"is_default"`
 	// Priority orders the failover chain: higher goes first. The ACTIVE profile
-	// (IsDefault) always heads the chain regardless of this value.
 	Priority int `json:"priority"`
 	// PoolExclude=true keeps this profile out of the failover chain — it stays
-	// usable when an agent/task binds it explicitly, it just never gets picked up
-	// as a fallback target.
 	PoolExclude bool `json:"pool_exclude"`
 	// Streaming selects the wire protocol: true (default) = streaming (SSE);
-	// false = real non-streaming (stream:false, single JSON response via
-	// Provider.Complete). Non-streaming sidesteps flaky gateway SSE at the cost of
-	// live in-run progress. Maps to agent.Config.Stream.
 	Streaming bool `json:"streaming"`
 	// MaxTokens caps a single reply's output in tokens. 0 = send no cap and let
-	// the endpoint's own default apply (the historical behaviour). Unlike
-	// ContextWindowK — the model's total capacity, used locally to size compaction
-	// — this value travels with every request.
 	MaxTokens int `json:"max_tokens"`
 	// MaxTokensField picks the request key carrying MaxTokens, for format
-	// "openai" only: "" = max_tokens (default); "max_completion_tokens" = the
-	// newer key, which OpenAI's reasoning models require and whose budget covers
-	// reasoning tokens plus visible output. Ignored by anthropic and
-	// openai-responses, which name the field themselves.
 	MaxTokensField string `json:"max_tokens_field"`
 	// SessionHeaderKey, when non-empty, names a custom HTTP header sent on every
-	// request built from this profile; its value is the current run's session id
-	// (chat conversation / worker intent). For gateways that key prompt caching
-	// or sticky routing off a session-id header. "" = not sent. Maps to
-	// agent.Config.SessionHeaderKey.
 	SessionHeaderKey string `json:"session_header_key"`
 	// UserAgent, when non-empty, overrides the User-Agent header on every outbound
-	// request built from this profile. "" = don't override (keep the default UA);
-	// old profiles behave exactly as before. Maps to agent.Config.UserAgent.
 	UserAgent string `json:"user_agent"`
 	// Cost ledger: EUR per 1M tokens (0 = unset; cost is computed only when a
-	// price is set). Set through the same profile API/SaveProfile path.
 	PriceInputPerM      float64 `json:"price_input_per_m,omitempty"`
 	PriceOutputPerM     float64 `json:"price_output_per_m,omitempty"`
 	PriceCacheReadPerM  float64 `json:"price_cache_read_per_m,omitempty"`
 	PriceCacheWritePerM float64 `json:"price_cache_write_per_m,omitempty"`
 	// Retry overrides this profile's share of the retry ladder. Zero value =
-	// inherit the global policy (LLMRetryPolicy), so an untouched profile behaves
-	// exactly as before. See RetryOverride.
 	Retry RetryOverride `json:"retry"`
 }
 
 // RetryOverride is one profile's optional override of the three retry layers
-// that are per-endpoint: connect (connection setup) / empty (empty response) /
-// same-provider safety window (stream). Each rule's zero value means "inherit
-// the global policy"; see RetryRule for the -1 / 0 / >0 semantics.
 type RetryOverride struct {
 	Connect RetryRule `json:"connect"`
 	Empty   RetryRule `json:"empty"`
@@ -93,13 +63,11 @@ type RetryOverride struct {
 }
 
 // profileCols is the read column list (hint variant, no api key) shared by the
-// list query; profileColsKey is the same with api_key for the single-row loads.
 const profileRetryCols = `COALESCE(retry_connect_attempts,0),COALESCE(retry_connect_interval_ms,0),COALESCE(retry_empty_attempts,0),COALESCE(retry_empty_interval_ms,0),COALESCE(retry_stream_attempts,0),COALESCE(retry_stream_interval_ms,0)`
 const profileCols = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key_hint,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(price_input_per_m,0),COALESCE(price_output_per_m,0),COALESCE(price_cache_read_per_m,0),COALESCE(price_cache_write_per_m,0),COALESCE(user_agent,''),COALESCE(custom_headers,'')`
 const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(price_input_per_m,0),COALESCE(price_output_per_m,0),COALESCE(price_cache_read_per_m,0),COALESCE(price_cache_write_per_m,0),COALESCE(user_agent,''),COALESCE(custom_headers,'')`
 
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
-// 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
 func scanProfile(sc interface{ Scan(...any) error }, into *string, p *LLMProfile) error {
 	err := sc.Scan(&p.ID, &p.Name, &p.Format, &p.BaseURL, &p.Proxy, &p.Model, into,
 		&p.RatePerSecond, &p.RatePerMinute, &p.ContextWindowK, &p.ReasoningEffort, &p.IsDefault, &p.Priority, &p.PoolExclude, &p.ThinkingType, &p.Streaming,
@@ -150,7 +118,6 @@ func (d *DB) ActiveProfile() (*LLMProfile, error) {
 }
 
 // ProfileByID returns one profile with its api key by id, or nil if not found.
-// Used to run a task on a specific (non-default) LLM profile.
 func (d *DB) ProfileByID(id int64) (*LLMProfile, error) {
 	var p LLMProfile
 	err := scanProfile(d.QueryRow(`SELECT `+profileColsKey+` FROM llm_profiles WHERE id=$1`, id), &p.APIKey, &p)
@@ -161,11 +128,6 @@ func (d *DB) ProfileByID(id int64) (*LLMProfile, error) {
 }
 
 // PoolProfiles returns the failover chain in run order, api keys included: the
-// active profile first, then every other usable profile that isn't excluded, by
-// priority DESC (id ASC to stay stable). Profiles without an api key can't serve
-// a request — except Ollama ('ollama'), which is a keyless local server — so
-// they never enter the chain. The ordering IS the policy — callers walk the
-// slice front to back.
 func (d *DB) PoolProfiles() ([]*LLMProfile, error) {
 	rows, err := d.Query(`SELECT ` + profileColsKey + ` FROM llm_profiles
 WHERE (COALESCE(api_key,'') <> '' OR format='ollama') AND (is_default OR NOT pool_exclude)
@@ -188,8 +150,6 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	// Pasted keys can carry surrounding whitespace; every reader that goes
-	// through ConfigFrom trims, so store the trimmed form or the raw value
-	// leaks into paths that assign it directly (the llm/test fallback).
 	p.APIKey = strings.TrimSpace(p.APIKey)
 	hint := p.APIKeyHint
 	if len(p.APIKey) >= 4 {
@@ -204,7 +164,6 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		return 0, err
 	}
 	// Keep the endpoint and its secret headers in the same SQL write. A second
-	// UPDATE would let a concurrent reader see a new gateway with old headers.
 	replaceHeaders := p.CustomHeaders != "" || p.ClearCustomHeaders
 	if p.Format != "bedrock-gateway" {
 		p.CustomHeaders = ""
@@ -248,7 +207,6 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 }
 
 // saveProfilePrices writes the cost-ledger columns (kept out of the three main
-// statements so the pricing surface stays one small, auditable write).
 func (d *DB) saveProfilePrices(id int64, p *LLMProfile) (sql.Result, error) {
 	return d.Exec(`UPDATE llm_profiles SET price_input_per_m=($1),price_output_per_m=($2),price_cache_read_per_m=($3),price_cache_write_per_m=($4) WHERE id=$5`,
 		p.PriceInputPerM, p.PriceOutputPerM, p.PriceCacheReadPerM, p.PriceCacheWritePerM, id)
@@ -265,10 +223,6 @@ func (d *DB) DeleteProfile(id int64) error {
 }
 
 // DeleteProfileContext removes a non-default profile while preserving the task
-// failover cursor. Reference changes are retried because a task, agent, or
-// conversation may start pointing at the profile between the initial scan and
-// the profile row lock. A bound prevents a continuously changing workload from
-// keeping an HTTP request alive forever.
 func (d *DB) DeleteProfileContext(ctx context.Context, id int64) error {
 	const (
 		maxAttempts = 8
@@ -296,10 +250,6 @@ func (d *DB) deleteProfile(ctx context.Context, id int64) (bool, error) {
 	defer tx.Rollback()
 
 	// Reference setters lock their task/agent/conversation row before an
-	// llm_profiles row can be locked by a foreign-key check. Keep deletion in the
-	// same order: the old profile -> child order deadlocked with a setter's child
-	// -> profile order. Sorting also gives concurrent profile deletions a stable
-	// order when their chains overlap multiple tasks.
 	lockedTasks, err := lockProfileReferenceRows(ctx, tx, `SELECT t.id
 FROM tasks t
 WHERE t.llm_profile_id=$1
@@ -345,10 +295,6 @@ FOR UPDATE`, id)
 		wasActive bool
 	}
 	// A task may have committed a new reference after the first statement took
-	// its snapshot but before this transaction acquired the profile lock. The
-	// profile lock now prevents further references; retry if that committed task
-	// was not part of the task-first lock set. Never acquire a new task lock while
-	// holding the profile lock, because that would recreate the inversion.
 	rows, err := tx.QueryContext(ctx, `SELECT ref_kind, ref_id FROM (
 	SELECT 'task'::text AS ref_kind, t.id AS ref_id
 FROM tasks t
@@ -426,8 +372,6 @@ ORDER BY x.task_id`, id)
 		return false, err
 	}
 	// Only a successor after the deleted cursor is eligible. If there is none,
-	// clear the explicit chain so the task falls back to its Agent/global provider;
-	// profiles before a manually selected cursor must never be revived.
 	for _, task := range affected {
 		if !task.wasActive {
 			if _, err := tx.ExecContext(ctx, `UPDATE tasks SET llm_chain_revision=llm_chain_revision+1 WHERE id=$1`, task.id); err != nil {
@@ -524,13 +468,9 @@ type Agent struct {
 	WrapupPrompt     string `json:"wrapup_prompt"`     // wrap-up prompt (settlement prompt on timeout/step exhaustion); empty = use the built-in code default
 	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // the wrap-up phase's own turn budget; 0 = use the built-in code default (per agent)
 	// Task-level timeout wrap-up prompt (a separate set from per-run; only used by
-	// worker/planner); empty/0 = use the built-in code default.
 	TaskTimeoutWrapupPrompt   string `json:"task_timeout_wrapup_prompt"`
 	TaskTimeoutWrapupMaxTurns int    `json:"task_timeout_wrapup_max_turns"`
 	// P3 trigger post-processing policy (only meaningful for custom agents):
-	// TriggerRunMode  serial|parallel — serial queueing / each trigger spawns its own concurrent conversation
-	// TriggerMergeMode by_task|all|none — serial only: merge by task / merge all / no merge
-	// TriggerMaxParallel — per-agent concurrency cap for parallel only; 0 = unlimited
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
@@ -578,9 +518,6 @@ func (d *DB) GetAgentByKey(key string) (*Agent, error) {
 }
 
 // AgentBindingCounts returns per-agent binding counts in a few grouped queries
-// (NO N+1): visible MCP servers and skills keyed by agent id, and bound tools
-// keyed by agent key (tools.agents is a JSONB array of agent keys). Missing keys
-// mean zero. Used to show "MCP N · Skill N · Tool N" on the agent cards.
 func (d *DB) AgentBindingCounts() (mcp map[int64]int, skill map[int64]int, tools map[string]int, err error) {
 	mcp, skill, tools = map[int64]int{}, map[int64]int{}, map[string]int{}
 	byID := func(q string, into map[int64]int) error {
@@ -625,8 +562,6 @@ func (d *DB) AgentBindingCounts() (mcp map[int64]int, skill map[int64]int, tools
 }
 
 // CreateAgent inserts a custom (builtin=false) conversational agent with role
-// 'assistant'. Returns the new row. Callers validate key/name upstream; the DB
-// enforces key charset + uniqueness and the role check constraint.
 func (d *DB) CreateAgent(key, name, description string) (*Agent, error) {
 	a, err := scanAgent(d.QueryRow(`
 INSERT INTO agents(key, name, description, role, builtin, enabled)
@@ -639,15 +574,12 @@ RETURNING `+agentCols, key, name, description))
 }
 
 // UpdateAgentMeta updates a custom agent's display name + description. Built-in
-// agents are left untouched (guarded by the caller / the builtin flag).
 func (d *DB) UpdateAgentMeta(key, name, description string) error {
 	_, err := d.Exec(`UPDATE agents SET name=$2, description=NULLIF($3,'') WHERE key=$1 AND builtin=false`, key, name, description)
 	return err
 }
 
 // DeleteAgent removes a custom agent. Built-in agents are protected by the
-// builtin=false guard. agent_prompts / agent_prompt_vars / visibility rows cascade
-// via FK; tools.agents bindings for the key are cleaned by the caller.
 func (d *DB) DeleteAgent(key string) error {
 	_, err := d.Exec(`DELETE FROM agents WHERE key=$1 AND builtin=false`, key)
 	return err
@@ -663,8 +595,6 @@ func (d *DB) SetAgentMaxTurns(key string, maxTurns int) error {
 }
 
 // SetAgentLLMProfile binds an agent to a specific LLM profile (id != nil), or clears
-// the binding (id == nil) so the agent follows the task/conversation pin, else the
-// global active profile. Precedence at runtime: agent binding → task/conv pin → active.
 func (d *DB) SetAgentLLMProfile(key string, id *int64) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -673,7 +603,6 @@ func (d *DB) SetAgentLLMProfile(key string, id *int64) error {
 	defer tx.Rollback()
 
 	// DeleteProfile locks reference rows before the profile row. Keep the same
-	// order here so a concurrent rebind cannot form a child/profile deadlock.
 	var agentID int64
 	if err := tx.QueryRow(`SELECT id FROM agents WHERE key=$1 FOR UPDATE`, key).Scan(&agentID); err != nil {
 		if err == sql.ErrNoRows {
@@ -692,7 +621,6 @@ func (d *DB) SetAgentLLMProfile(key string, id *int64) error {
 }
 
 // lockLLMProfileForReference makes the profile side of the shared lock-order
-// protocol explicit. Callers must already own the referencing child row.
 func lockLLMProfileForReference(tx *sql.Tx, profileID *int64) error {
 	if profileID == nil {
 		return nil
@@ -708,37 +636,30 @@ func lockLLMProfileForReference(tx *sql.Tx, profileID *int64) error {
 }
 
 // SetAgentWebSearch toggles whether an agent uses network search (still gated by
-// the global web-search master switch + backend/key config).
 func (d *DB) SetAgentWebSearch(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET web_search=$1 WHERE key=$2`, on, key)
 	return err
 }
 
 // SetAgentInteractiveShell toggles whether an agent gets the interactive shell
-// (persistent PTY session) tool family + Bash prompt linkage (see
-// docs/interactive-shell-design.md §14.2).
 func (d *DB) SetAgentInteractiveShell(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET interactive_shell=$1 WHERE key=$2`, on, key)
 	return err
 }
 
 // SetAgentWrapupPrompt stores an agent's wrap-up (settlement) prompt. Empty string
-// means "use the code built-in default" — resolved at runtime by resolveWrapup.
 func (d *DB) SetAgentWrapupPrompt(key, prompt string) error {
 	_, err := d.Exec(`UPDATE agents SET wrapup_prompt=$1 WHERE key=$2`, prompt, key)
 	return err
 }
 
 // SetAgentWrapupMaxTurns stores the wrap-up phase's own turn budget. 0 means "use
-// the code built-in default" — resolved at runtime by resolveWrapupTurns.
 func (d *DB) SetAgentWrapupMaxTurns(key string, n int) error {
 	_, err := d.Exec(`UPDATE agents SET wrapup_max_turns=$1 WHERE key=$2`, n, key)
 	return err
 }
 
 // SetAgentTaskTimeoutWrapup stores an agent's task-timeout wrap-up prompt (empty =
-// use code built-in default; only worker/planner have one) and its turn budget
-// (0 = default). Resolved at runtime by resolveTaskTimeoutWrapup / …Turns.
 func (d *DB) SetAgentTaskTimeoutWrapup(key, prompt string, maxTurns int) error {
 	_, err := d.Exec(`UPDATE agents SET task_timeout_wrapup_prompt=$1, task_timeout_wrapup_max_turns=$2 WHERE key=$3`, prompt, maxTurns, key)
 	return err
@@ -754,9 +675,6 @@ func (d *DB) SetAgentRunSeconds(key string, runSecs int) error {
 }
 
 // SetAgentTriggerBehavior stores an agent's P3 trigger post-processing policy:
-// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel (for parallel; 0 = unlimited).
-// Enums are whitelist-validated; invalid values fall back to defaults, so dirty
-// data cannot throw off the scheduling pump.
 func (d *DB) SetAgentTriggerBehavior(key, runMode, mergeMode string, maxParallel int) error {
 	switch runMode {
 	case "serial", "parallel":
@@ -811,9 +729,6 @@ func (d *DB) CurrentPrompt(agentID int64) (string, error) {
 }
 
 // SeedPromptIfEmpty writes the code-default template as the agent's first prompt
-// version ONLY when it has none yet (current_prompt_id IS NULL). Mirrors
-// SeedTool's first-insert-only philosophy: a user's edited prompt is never
-// clobbered on restart. Idempotent — a no-op once any version exists.
 func (d *DB) SeedPromptIfEmpty(agentID int64, tmpl string) error {
 	var cur sql.NullInt64
 	if err := d.QueryRow(`SELECT current_prompt_id FROM agents WHERE id=$1`, agentID).Scan(&cur); err != nil {
@@ -827,7 +742,6 @@ func (d *DB) SeedPromptIfEmpty(agentID int64, tmpl string) error {
 }
 
 // ResetPromptToDefault appends the code-default template as a new version and
-// points current at it — the explicit "restore to built-in default" action.
 func (d *DB) ResetPromptToDefault(agentID int64, tmpl string) (int, error) {
 	return d.SavePrompt(agentID, tmpl, "restore to built-in default", "system")
 }
@@ -992,7 +906,6 @@ ON CONFLICT (server_id, tool_name) DO UPDATE SET description=EXCLUDED.descriptio
 }
 
 // UpdateMCPHealth records the outcome of one connect attempt. The WHERE clause
-// skips the write when nothing changed, so per-run wiring does not amplify writes.
 func (d *DB) UpdateMCPHealth(id int64, ok bool, errMsg string) error {
 	_, err := d.Exec(`UPDATE mcp_servers
 		SET last_connect_at = now(), last_connect_ok = $2, last_connect_err = NULLIF($3, '')
@@ -1083,13 +996,6 @@ func (d *DB) SkillAgents(skillName string) ([]int64, error) {
 }
 
 // SetAgentSkillVisibility replaces all skill visibility for an agent.
-//
-// Rows are disabled rather than deleted. Every read path filters on `enabled`, so
-// the visible set is unchanged, but the row survives as the record of an explicit
-// decision: seedBuiltinSkillVisibility is insert-if-absent, so a deleted row would
-// read as "never seeded" on the next start and the builtin skill would come back.
-// DeleteSkillVisibility is the one place that still deletes, because there the
-// skill itself is gone from disk.
 func (d *DB) SetAgentSkillVisibility(agentID int64, names []string) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -1109,11 +1015,6 @@ ON CONFLICT (agent_id,skill_name) DO UPDATE SET enabled=true`, agentID, name); e
 }
 
 // ToggleSkillVisibility sets one (agent, skill_name) visibility on/off.
-//
-// Turning a skill off writes enabled=false instead of removing the row, including
-// when no row exists yet: "explicitly off" and "never seeded" must not look the
-// same to an insert-if-absent seed, or the builtin skill is resurrected on the
-// next start.
 func (d *DB) ToggleSkillVisibility(agentID int64, skillName string, on bool) error {
 	if on {
 		_, err := d.Exec(`INSERT INTO agent_skill_visibility(agent_id,skill_name,enabled) VALUES ($1,$2,true)
@@ -1170,8 +1071,6 @@ func (d *DB) ResourceAgents(kind string, resourceID int64) ([]int64, error) {
 }
 
 // SetAgentVisibilityKind replaces the full set of visible resources of a kind for
-// an agent (agent-side bulk write). Bidirectional with the resource-side view —
-// both read/write the same agent_visibility rows.
 func (d *DB) SetAgentVisibilityKind(agentID int64, kind string, resourceIDs []int64) error {
 	tx, err := d.Begin()
 	if err != nil {

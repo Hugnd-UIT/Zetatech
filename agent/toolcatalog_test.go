@@ -23,7 +23,7 @@ func TestBuiltinToolSeeds(t *testing.T) {
 		}
 		byKey[s.Key] = s
 	}
-	// record_fact is bound to worker (also mainagent, which can log confirmed facts).
+	// record_fact is bound to worker (also Manager, which can log confirmed facts).
 	rf, ok := byKey["record_fact"]
 	hasWorker := false
 	for _, a := range rf.Agents {

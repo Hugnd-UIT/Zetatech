@@ -1,30 +1,30 @@
-# Docker compose -f docker-compose.yml -f docker-compose.linux.yml up -d
+# docker compose -f docker-compose.yml -f docker-compose.linux.yml up -d
 
 services:
   zetatech:
     dns:
       - 172.31.250.1
     depends_on:
-      egress-guard:
+      egress:
         condition: service_started
 
-  egress-guard:
+  egress:
     build:
-      context: ./egress-guard
-    image: zetatech-egress-guard:local
+      context: ./egress
+    image: zetatech-egress:local
     network_mode: host
     cap_add:
       - NET_ADMIN
       - NET_RAW
     environment:
-      # monitor | enforce | off 
+      # monitor | enforce | off
       EGRESS_MODE: ${EGRESS_MODE:-monitor}
       ZETATECH_SUBNET: 172.31.250.0/24
       ZETATECH_GATEWAY: 172.31.250.1
       UPSTREAM_DNS: ${EGRESS_UPSTREAM_DNS:-}
     volumes:
-      - ./egress-guard/lists:/etc/egress-guard:ro
-      - ./egress-guard/logs:/var/log/egress
+      - ./egress/lists:/etc/egress:ro
+      - ./egress/logs:/var/log/egress
     restart: unless-stopped
 
 networks:

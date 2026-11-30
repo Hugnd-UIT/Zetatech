@@ -302,7 +302,7 @@ func TestWorkerExecuteCachePrefixEndToEnd(t *testing.T) {
 			m1.SystemStaticBytes, m1.SystemDynamicBytes, m2.SystemStaticBytes, m2.SystemDynamicBytes)
 	}
 
-	// 3. Planner and mainagent are completely unchanged by ZETATECH_CACHE_PREFIX=1.
+	// 3. Planner and Manager are completely unchanged by ZETATECH_CACHE_PREFIX=1.
 	runPlanner := func() llm.CompletionRequest {
 		prov := &captureReqProvider{}
 		if _, _, err := NewPlanner(prov, "test-model", workDir, nil, 0, 2).Plan(t.Context(), task.ID, as, ts, "goal", nil, passHooks{}, nil); err != nil {
@@ -312,7 +312,7 @@ func TestWorkerExecuteCachePrefixEndToEnd(t *testing.T) {
 	}
 	runMain := func() llm.CompletionRequest {
 		prov := &captureReqProvider{}
-		if _, err := NewMainAgent(prov, "test-model", workDir, nil, 0, 2).Chat(t.Context(), task.ID, 0, as, ts, "goal", "status?", passHooks{}, nil, nil, nil, nil, nil); err != nil {
+		if _, err := NewManager(prov, "test-model", workDir, nil, 0, 2).Chat(t.Context(), task.ID, 0, as, ts, "goal", "status?", passHooks{}, nil, nil, nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		return prov.last()
@@ -330,7 +330,7 @@ func TestWorkerExecuteCachePrefixEndToEnd(t *testing.T) {
 			planOff.DynamicBoundary, len(planOff.System), planOn.DynamicBoundary, len(planOn.System))
 	}
 	if mainOn.DynamicBoundary != mainOff.DynamicBoundary || !slices.Equal(mainOn.System, mainOff.System) {
-		t.Fatalf("mainagent changed under ZETATECH_CACHE_PREFIX=1: off=(%d,len=%d) on=(%d,len=%d)",
+		t.Fatalf("Manager changed under ZETATECH_CACHE_PREFIX=1: off=(%d,len=%d) on=(%d,len=%d)",
 			mainOff.DynamicBoundary, len(mainOff.System), mainOn.DynamicBoundary, len(mainOn.System))
 	}
 }

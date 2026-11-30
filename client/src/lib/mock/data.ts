@@ -1183,7 +1183,7 @@ export const explorationGraph: { nodes: TaskNode[]; edges: Edge[] } = {
       payload: P({ summary: "The admin console is Element-UI; run the default credential list first" }),
       priority: 5,
       state: "consumed",
-      origin: "mainagent",
+      origin: "manager",
       ts: T("2026-11-14T03:20:00Z"),
     },
     {
@@ -1192,7 +1192,7 @@ export const explorationGraph: { nodes: TaskNode[]; edges: Edge[] } = {
       payload: P({ summary: "Attack Jenkins first internally: unauthenticated /script gives direct Groovy RCE" }),
       priority: 6,
       state: "consumed",
-      origin: "mainagent",
+      origin: "manager",
       ts: T("2026-11-13T21:20:00Z"),
     },
     {
@@ -1201,7 +1201,7 @@ export const explorationGraph: { nodes: TaskNode[]; edges: Edge[] } = {
       payload: P({ summary: "Spray the DB credentials from the source internally; likely shared" }),
       priority: 6,
       state: "consumed",
-      origin: "mainagent",
+      origin: "manager",
       ts: T("2026-11-13T23:10:00Z"),
     },
   ],
@@ -2651,19 +2651,19 @@ export const activity: Activity[] = [
     cache_write_tokens: 14000,
   },
 
-  { seq: 70, worker: "mainagent", ts: T("2026-11-14T03:18:00Z"), kind: "user", summary: "Where should we start on the admin console?" },
+  { seq: 70, worker: "manager", ts: T("2026-11-14T03:18:00Z"), kind: "user", summary: "Where should we start on the admin console?" },
   {
     seq: 71,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-14T03:18:06Z"),
     kind: "text",
     summary:
       "admin.acme.com is an Element-UI admin console with no captcha and no rate limit. I suggest the default credential list (admin/admin123) first, then dictionaries. I have injected a high-priority intent for the work agent.",
   },
-  { seq: 72, worker: "mainagent", ts: T("2026-11-14T03:52:00Z"), kind: "user", summary: "Got the admin console; what's the focus next?" },
+  { seq: 72, worker: "manager", ts: T("2026-11-14T03:52:00Z"), kind: "user", summary: "Got the admin console; what's the focus next?" },
   {
     seq: 73,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-14T03:52:08Z"),
     kind: "text",
     summary:
@@ -2671,14 +2671,14 @@ export const activity: Activity[] = [
   },
   {
     seq: 400,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-13T15:42:00Z"),
     kind: "user",
     summary: "Got the shell; how do we proceed?",
   },
   {
     seq: 401,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-13T15:42:10Z"),
     kind: "text",
     summary:
@@ -2686,23 +2686,23 @@ export const activity: Activity[] = [
   },
   {
     seq: 402,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-13T21:22:00Z"),
     kind: "user",
     summary: "Internal scan done; that Jenkins box looks unauthenticated?",
   },
   {
     seq: 403,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-13T21:22:08Z"),
     kind: "text",
     summary:
       "Yes, /script is unauthenticated and gives direct Groovy RCE. I have injected a hint for the worker to hit Jenkins first — once taken, domain credentials can be exported and combined with Kerberoasting against the domain controller.",
   },
-  { seq: 404, worker: "mainagent", ts: T("2026-11-14T00:22:00Z"), kind: "user", summary: "DC01 taken? Give me a summary." },
+  { seq: 404, worker: "manager", ts: T("2026-11-14T00:22:00Z"), kind: "user", summary: "DC01 taken? Give me a summary." },
   {
     seq: 405,
-    worker: "mainagent",
+    worker: "manager",
     ts: T("2026-11-14T00:22:12Z"),
     kind: "text",
     summary:
@@ -2759,7 +2759,7 @@ export const tokenSessions: SessionTokenUsage[] = (() => {
   for (const item of activity) {
     if (item.kind !== "result") continue;
     let session = "";
-    if (item.worker === "mainagent") session = "main";
+    if (item.worker === "manager") session = "main";
     else if (item.worker === "planner") session = "plan";
     else if (item.intent_id) session = `intent:${item.intent_id}`;
     if (!session) continue;
@@ -3110,9 +3110,9 @@ export const agents: Agent[] = [
   },
   {
     id: "3",
-    key: "mainagent",
+    key: "manager",
     name: "Main agent",
-    role: "mainagent",
+    role: "manager",
     builtin: true,
     enabled: true,
     description: "Human-in-the-loop conversations; injects hints / high-priority intents",
@@ -3266,7 +3266,7 @@ export const tools: Tool[] = [
     system: true,
     description: "Runs shell commands in the Kali environment (subject to scope/destructive gates)",
     schema: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
-    agents: ["worker", "mainagent"],
+    agents: ["worker", "manager"],
     enabled: true,
     kind: "builtin",
     calls: 1842,
@@ -3556,7 +3556,7 @@ export const interceptDetails: Record<number, InterceptAudit> = {
 export const conversations: Conversation[] = [
   {
     id: 1,
-    agent_key: "mainagent",
+    agent_key: "manager",
     title: "Discussion on the acme admin entry point",
     llm_profile_id: 1,
     pinned: true,
@@ -3566,7 +3566,7 @@ export const conversations: Conversation[] = [
   },
   {
     id: 2,
-    agent_key: "mainagent",
+    agent_key: "manager",
     title: "Mapping the API authorization bypass surface",
     llm_profile_id: 2,
     created_at: T("2026-11-12T16:00:00Z"),
@@ -3574,7 +3574,7 @@ export const conversations: Conversation[] = [
   },
   {
     id: 3,
-    agent_key: "mainagent",
+    agent_key: "manager",
     title: "Internal lateral movement · DMZ→domain controller attack path planning",
     llm_profile_id: 1,
     created_at: T("2026-11-13T15:45:00Z"),
@@ -3587,14 +3587,14 @@ export const conversationMessages: Record<number, Activity[]> = {
     { seq: 1, worker: "user", ts: T("2026-11-13T10:00:00Z"), kind: "user", summary: "Where is the admin console, and where should we start?" },
     {
       seq: 2,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:04Z"),
       kind: "thinking",
       summary: "First confirm the admin.acme.com login page's stack and protections (captcha/rate limit), then decide between default credentials and dictionaries.",
     },
     {
       seq: 3,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:06Z"),
       kind: "tool_use",
       tool: "bash",
@@ -3603,7 +3603,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 4,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:08Z"),
       kind: "tool_result",
       tool: "bash",
@@ -3613,7 +3613,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 5,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:20Z"),
       kind: "tool_use",
       tool: "bash",
@@ -3623,7 +3623,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 6,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:24Z"),
       kind: "tool_result",
       tool: "bash",
@@ -3633,7 +3633,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 7,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T10:00:30Z"),
       kind: "text",
       summary:
@@ -3642,7 +3642,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     { seq: 8, worker: "user", ts: T("2026-11-14T03:40:00Z"), kind: "user", summary: "Did it work?" },
     {
       seq: 9,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-14T03:40:05Z"),
       kind: "text",
       summary:
@@ -3659,14 +3659,14 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 2,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:00:05Z"),
       kind: "thinking",
       summary: "First probe the API's authentication scheme and a few key endpoint behaviors, then assess IDOR / JWT risks.",
     },
     {
       seq: 3,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:00:10Z"),
       kind: "tool_use",
       tool: "bash",
@@ -3675,7 +3675,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 4,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:00:12Z"),
       kind: "tool_result",
       tool: "bash",
@@ -3685,7 +3685,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 5,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:00:30Z"),
       kind: "tool_use",
       tool: "bash",
@@ -3694,7 +3694,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 6,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:00:31Z"),
       kind: "tool_result",
       tool: "bash",
@@ -3704,7 +3704,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 7,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-12T16:01:00Z"),
       kind: "text",
       summary:
@@ -3721,14 +3721,14 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 2,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T15:45:05Z"),
       kind: "thinking",
       summary: "www-data is insufficient for internal lateral movement; check local privilege escalation first, then do alive-host discovery with the DMZ as pivot after getting root.",
     },
     {
       seq: 3,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T15:45:10Z"),
       kind: "text",
       summary:
@@ -3743,7 +3743,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 5,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T21:05:08Z"),
       kind: "tool_use",
       tool: "bash",
@@ -3752,7 +3752,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 6,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T21:05:12Z"),
       kind: "tool_result",
       tool: "bash",
@@ -3762,7 +3762,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 7,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T21:05:20Z"),
       kind: "text",
       summary:
@@ -3777,7 +3777,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     },
     {
       seq: 9,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-13T23:25:10Z"),
       kind: "text",
       summary:
@@ -3786,7 +3786,7 @@ export const conversationMessages: Record<number, Activity[]> = {
     { seq: 10, worker: "user", ts: T("2026-11-14T00:22:00Z"), kind: "user", summary: "Target taken; summarize the attack chain." },
     {
       seq: 11,
-      worker: "mainagent",
+      worker: "manager",
       ts: T("2026-11-14T00:22:12Z"),
       kind: "text",
       summary:

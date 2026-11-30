@@ -109,7 +109,7 @@ func (s *Server) taskLLMResolutionHandler(w http.ResponseWriter, r *http.Request
 	}
 	roles := map[string]taskLLMResolution{}
 	for responseKey, agentKey := range map[string]string{
-		"mainagent": "mainagent",
+		"manager": "manager",
 		"planner":   "planner",
 		"worker":    "worker",
 	} {

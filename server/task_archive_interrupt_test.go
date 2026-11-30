@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Hugnd-UIT/Zetatech/archivestore"
+	"github.com/Hugnd-UIT/Zetatech/store"
 	pgdb "github.com/Hugnd-UIT/Zetatech/db"
 )
 
@@ -38,7 +38,7 @@ func TestRemoteArchiveInterruptionRecovery(t *testing.T) {
 			}
 			defer m.Close()
 			store, objects := newRecoveryObjectStore(t)
-			s := &Server{ctx: context.Background(), m: m, archiveStore: store}
+			s := &Server{ctx: context.Background(), m: m, archiveStore: st}
 			task, err := m.CreateTask("interruption "+phase, "preserve source", nil, 0, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -250,7 +250,7 @@ func (o *recoveryObjects) has(uri string) bool {
 	_, ok := o.data["/test/"+uri[len("s3://test/"):]]
 	return ok
 }
-func newRecoveryObjectStore(t *testing.T) (*archivestore.Store, *recoveryObjects) {
+func newRecoveryObjectStore(t *testing.T) (*store.Store, *recoveryObjects) {
 	t.Helper()
 	objects := &recoveryObjects{data: map[string][]byte{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -294,11 +294,11 @@ func newRecoveryObjectStore(t *testing.T) (*archivestore.Store, *recoveryObjects
 		}
 	}))
 	t.Cleanup(srv.Close)
-	store, err := archivestore.New(archivestore.Config{Endpoint: srv.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
+	st, err := store.New(store.Config{Endpoint: srv.URL, Bucket: "test", Prefix: "tasks", AccessKey: "test", SecretKey: "test", PathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return store, objects
+	return st, objects
 }
 
 // Neither a rollback conflict nor a temporary-file cleanup failure may discard

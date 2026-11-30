@@ -12,8 +12,6 @@ import (
 )
 
 // =====================================================================
-// Unified assets table
-// =====================================================================
 
 // Asset is a row in the assets table.
 type Asset struct {
@@ -99,8 +97,6 @@ func (d *DB) Assets() *AssetStore {
 func (s *AssetStore) Companies() *CompanyStore { return s.company }
 
 // withCompanyScopeMutation serializes scope resolution and every asset write
-// that consumes its result in one transaction. Nested asset side effects reuse
-// the same transaction through the scoped store.
 func (s *AssetStore) withCompanyScopeMutation(fn func(*AssetStore) (int64, error)) (int64, error) {
 	if s.tx != nil {
 		return fn(s)
@@ -132,8 +128,6 @@ func (s *AssetStore) resolveCompanyWithICP(rootDomain, ipStr, icp string) (*int6
 }
 
 // =====================================================================
-// Helpers
-// =====================================================================
 
 // calcCSegment computes the /24 (IPv4) or /48 (IPv6) network for an IP string.
 func calcCSegment(ipStr string) string {
@@ -161,7 +155,6 @@ func calcCSegment(ipStr string) string {
 }
 
 // normalizeURL lowercases scheme and host, drops userinfo (credentials must
-// never reach assets.url), and strips trailing slash from bare roots.
 func normalizeURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -178,7 +171,6 @@ func normalizeURL(raw string) string {
 }
 
 // stripURLUserinfo removes scheme://userinfo@ when url.Parse cannot. The
-// userinfo is the span before the last @ that still sits in the authority.
 func stripURLUserinfo(raw string) string {
 	i := strings.Index(raw, "://")
 	if i < 0 {
@@ -226,7 +218,6 @@ func marshalJSONBArray(items []map[string]any) (string, error) {
 			return "", err
 		}
 		// PostgreSQL array literal for jsonb[]: each element must be
-		// double-quoted with internal backslashes and double-quotes escaped.
 		s := strings.ReplaceAll(string(b), `\`, `\\`)
 		s = strings.ReplaceAll(s, `"`, `\"`)
 		parts[i] = `"` + s + `"`
@@ -263,8 +254,6 @@ func nullableInt(v int) interface{} {
 	return v
 }
 
-// =====================================================================
-// UpsertRootDomain
 // =====================================================================
 
 // UpsertRootDomainReq is the input for UpsertRootDomain.
@@ -325,16 +314,9 @@ RETURNING id`, domain, icpVal, companyID, taskIDs).Scan(&id)
 }
 
 // ErrAssetIPInvalid marks a non-address value in an asset's ip field. Both
-// insert_assets and the asset API report it per item with the item index, so one
-// bad entry never costs the rest of the batch.
 var ErrAssetIPInvalid = errors.New("invalid asset ip")
 
 // ValidateAssetIP keeps hostnames out of assets.ip. Network attribution casts
-// that column to inet (see try_inet in schema.sql), so a hostname stored here is
-// silently invisible to every IP/CIDR scope rule — the asset simply never gets
-// attributed and nobody can tell why. The message states the fix rather than
-// just the fault, so an agent can correct the item on its next turn. An empty
-// value is accepted: the ip field is optional for service and endpoint assets.
 func ValidateAssetIP(value string) error {
 	if value == "" || net.ParseIP(value) != nil {
 		return nil
@@ -345,8 +327,6 @@ func ValidateAssetIP(value string) error {
 		ErrAssetIPInvalid, value)
 }
 
-// =====================================================================
-// UpsertIP
 // =====================================================================
 
 // UpsertIPReq is the input for UpsertIP.
@@ -459,8 +439,6 @@ WHERE type = 'ip' AND ip = $2`, domain, ipStr)
 }
 
 // =====================================================================
-// UpsertSubdomain
-// =====================================================================
 
 // UpsertSubdomainReq is the input for UpsertSubdomain.
 type UpsertSubdomainReq struct {
@@ -472,7 +450,6 @@ type UpsertSubdomainReq struct {
 }
 
 // UpsertSubdomain idempotently inserts or merges a subdomain asset and triggers
-// side effects: root_domain upsert + IP bound_domains update.
 func (s *AssetStore) UpsertSubdomain(req UpsertSubdomainReq) (id int64, err error) {
 	domain := DomainKey(req.Domain)
 	if domain == "" {
@@ -502,7 +479,6 @@ func (s *AssetStore) UpsertSubdomain(req UpsertSubdomainReq) (id int64, err erro
 	})
 
 	// side effect 2: if A/AAAA record, upsert each IP + bind domain.
-	// RecordValue is []string; each element may itself be comma-separated (legacy).
 	var ipStr string // first valid IP, used for the subdomain row itself
 	if req.RecordType == "A" || req.RecordType == "AAAA" {
 		for _, rv := range req.RecordValue {
@@ -572,8 +548,6 @@ RETURNING id`, domain, rootDomain, recordType, recordValueArr, ipVal, csegVal, i
 	return id, err
 }
 
-// =====================================================================
-// UpsertApp
 // =====================================================================
 
 // UpsertAppReq is the input for UpsertApp.
@@ -685,8 +659,6 @@ RETURNING id`, req.Name, catVal, descVal, icpVal, companyIDVal, companySource, t
 }
 
 // =====================================================================
-// UpsertHTTPService
-// =====================================================================
 
 // UpsertHTTPServiceReq is the input for UpsertHTTPService.
 type UpsertHTTPServiceReq struct {
@@ -702,7 +674,6 @@ type UpsertHTTPServiceReq struct {
 }
 
 // UpsertHTTPService inserts or merges an HTTP service asset. Domain, port,
-// service_name, and root_domain are auto-extracted from URL.
 func (s *AssetStore) UpsertHTTPService(req UpsertHTTPServiceReq) (int64, error) {
 	if req.URL == "" {
 		return 0, fmt.Errorf("url is required")
@@ -826,8 +797,6 @@ RETURNING id`,
 }
 
 // =====================================================================
-// UpsertOtherService
-// =====================================================================
 
 // UpsertOtherServiceReq is the input for UpsertOtherService.
 type UpsertOtherServiceReq struct {
@@ -859,7 +828,6 @@ func (s *AssetStore) UpsertOtherService(req UpsertOtherServiceReq) (int64, error
 		})
 	}
 	// normalize service_name (lowercase) so the (domain,ip,port,service_name)
-	// dedup key doesn't split "SSH" and "ssh" into separate rows.
 	serviceName := strings.ToLower(strings.TrimSpace(req.ServiceName))
 
 	domain := DomainKey(req.Domain)
@@ -957,8 +925,6 @@ RETURNING id`,
 }
 
 // linkHostAssets ensures a service/endpoint's host is also registered as its own
-// root_domain and (when it's a real subdomain, not the apex or an IP) subdomain
-// asset — so those asset types stay populated and can anchor task scope. Best-effort.
 func (s *AssetStore) linkHostAssets(domain, rootDomain string, taskID int64) {
 	if rootDomain != "" {
 		_, _ = s.UpsertRootDomain(UpsertRootDomainReq{Domain: rootDomain, TaskID: taskID})
@@ -968,8 +934,6 @@ func (s *AssetStore) linkHostAssets(domain, rootDomain string, taskID int64) {
 	}
 }
 
-// =====================================================================
-// UpsertEndpoint
 // =====================================================================
 
 // UpsertEndpointReq is the input for UpsertEndpoint.
@@ -982,7 +946,6 @@ type UpsertEndpointReq struct {
 }
 
 // UpsertEndpoint inserts or merges an endpoint asset. Domain, port, root_domain
-// are auto-extracted from the URL.
 func (s *AssetStore) UpsertEndpoint(req UpsertEndpointReq) (int64, error) {
 	if req.URL == "" {
 		return 0, fmt.Errorf("url is required")
@@ -1074,7 +1037,6 @@ RETURNING id`,
 		return 0, err
 	}
 	// side effects: endpoint previously registered none — register its host as
-	// root_domain + subdomain(+IP) so those asset types get populated too.
 	s.linkHostAssets(domain, rootDomain, req.TaskID)
 	if req.IP != "" {
 		_, _ = s.UpsertIP(UpsertIPReq{IP: req.IP, TaskID: req.TaskID})
@@ -1082,8 +1044,6 @@ RETURNING id`,
 	return id, nil
 }
 
-// =====================================================================
-// Query helpers
 // =====================================================================
 
 // QueryByType returns assets rows of a given type, newest first.
@@ -1124,7 +1084,6 @@ func (s *AssetStore) CountByType(typ string) (int, error) {
 }
 
 // QueryByCompany returns assets for a company, optionally filtered by type.
-// limit <= 0 means no limit.
 func (s *AssetStore) QueryByCompany(companyID int64, typ string, limit, offset int) ([]*Asset, error) {
 	q := `SELECT id, type, company_id, array_to_json(task_ids)::text,
        COALESCE(domain,''), COALESCE(root_domain,''), COALESCE(ip,''),
@@ -1232,9 +1191,6 @@ func (s *AssetStore) CountsByTypeForTask(taskID int64) (map[string]int, error) {
 }
 
 // DeleteByTaskID removes assets owned only by taskID and detaches taskID from
-// assets shared with other tasks. Full task deletion uses the coordinated
-// transaction in DeleteTaskCascadePrepared; this method remains for callers
-// that explicitly manage only asset associations.
 func (s *AssetStore) DeleteByTaskID(taskID int64) (int64, error) {
 	res, err := s.db.Exec(`DELETE FROM assets WHERE task_ids = ARRAY[$1]::bigint[]`, taskID)
 	if err != nil {
@@ -1248,8 +1204,6 @@ func (s *AssetStore) DeleteByTaskID(taskID int64) (int64, error) {
 }
 
 // HostsByTask returns the exact HTTP host candidates attached to a task's
-// assets. Domain/IP columns cover root domains, subdomains and non-HTTP
-// services; URL covers HTTP services and endpoints.
 func (s *AssetStore) HostsByTask(taskID int64) ([]string, error) {
 	rows, err := s.db.Query(`
 SELECT COALESCE(domain,''), COALESCE(ip,''), COALESCE(url,'')
@@ -1289,10 +1243,6 @@ FROM assets WHERE $1 = ANY(task_ids)`, taskID)
 }
 
 // HostsForTaskDeletion returns hosts that belong to the task being deleted and
-// are not referenced by any other live task. Current-task candidates include
-// both task_ids ownership and exploration anchors so legacy seeded assets (which
-// were anchor-only) are covered. Protection is host-wide: if another live task
-// references any asset for a candidate host, that host's global traffic remains.
 func (s *AssetStore) HostsForTaskDeletion(taskID, explorationID int64) ([]string, error) {
 	return hostsForTaskDeletion(s.db, taskID, explorationID)
 }
@@ -1302,9 +1252,6 @@ type rowsQuerier interface {
 }
 
 // hostsForTaskDeletion is shared by the read-only AssetStore API and the task
-// deletion transaction. Coordinated traffic deletion must call it through the
-// transaction path so asset/anchor writes stay locked until the task delete is
-// committed.
 func hostsForTaskDeletion(q rowsQuerier, taskID, explorationID int64) ([]string, error) {
 	rows, err := q.Query(`
 WITH current_assets AS (
@@ -1418,13 +1365,6 @@ func (s *AssetStore) DeleteByCompanyID(companyID int64) (int64, error) {
 }
 
 // DeleteByHost hard-deletes every asset whose host exactly matches the given value:
-// root_domain / subdomain / service / endpoint (they carry the host in domain or
-// root_domain) plus an ip asset and its services/endpoints (ip column). The host is
-// normalized the same way it is stored (DomainKey: lowercase/trim/strip trailing dot)
-// so matching is exact, not fuzzy. Passing a root domain also removes its subdomains
-// and their services/endpoints (they carry root_domain = that host); passing a
-// subdomain/IP removes only that host's own assets. Referencing exploration_anchors
-// rows are cleaned by ON DELETE CASCADE. Returns rows deleted, grouped by type.
 func (s *AssetStore) DeleteByHost(host string) (map[string]int64, error) {
 	h := DomainKey(host)
 	if h == "" {

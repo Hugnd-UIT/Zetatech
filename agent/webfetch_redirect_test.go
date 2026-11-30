@@ -101,11 +101,11 @@ func fetchInputJSON(u string) string {
 // redirects to a target no pin covers. The hooks let the call run, so the hop
 // is what the gate sees: each kind must stop at the hop, leave the redirect
 // target untouched and open one request for it. Orchestration-only agents
-// (auto, mainagent) carry no WebFetch at all. The origin is pinned first: the
+// (auto, Manager) carry no WebFetch at all. The origin is pinned first: the
 // hooks never check it here, and the pinned dialer (step 2.1) connects only to
 // a pinned target.
 func TestWebFetchRedirectCheckWiredOnEveryAgentKind(t *testing.T) {
-	for _, kind := range []string{"worker", "planner", "pentest", "chat"} {
+	for _, kind := range []string{"worker", "planner", "pentester", "chat"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newHookReachFixture(t)
 			d := testDB(t)
@@ -133,10 +133,10 @@ func TestWebFetchRedirectCheckWiredOnEveryAgentKind(t *testing.T) {
 				if _, _, err := p.Plan(ctx, f.expID, nil, f.ts, "probe goal", nil, passHooks{}, nil); err != nil {
 					t.Fatal(err)
 				}
-			case "pentest":
+			case "pentester":
 				c := NewChatAgent(prov, "test-model", t.TempDir(), nil, 0)
 				c.SetGuard(guard.New())
-				if _, err := c.Chat(ctx, "pentest", "conv-redirect-pentest", "fetch it", 3, 0, false, nil); err != nil {
+				if _, err := c.Chat(ctx, "pentester", "conv-redirect-pentest", "fetch it", 3, 0, false, nil); err != nil {
 					t.Fatal(err)
 				}
 			case "chat":

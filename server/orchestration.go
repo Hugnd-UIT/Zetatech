@@ -558,7 +558,7 @@ func (s *Server) deriveTaskStatus(t *Task) string {
 func (s *Server) seedOrchestrationTools() {
 	// task-op + platform tools default-bind to the built-in Auto agent (it exists to
 	// operate the platform). SeedTool takes effect on first insert; rows already seeded in old DBs get the binding backfilled by seedAutoDefaultBindings.
-	autoAgents, _ := json.Marshal([]string{"auto"})
+	autoAgents, _ := json.Marshal([]string{"coordinator"})
 	for _, t := range s.orchestrationTools() {
 		schema, _ := json.Marshal(t.InputSchema())
 		bindings := autoAgents
@@ -572,11 +572,11 @@ func (s *Server) seedOrchestrationTools() {
 		bindings := autoAgents
 		if t.Name() == "mcp_status" {
 			// health visibility is for the executors too, not just the platform agent
-			bindings = json.RawMessage(`["auto","worker","pentest"]`)
+			bindings = json.RawMessage(`["coordinator","worker","pentester"]`)
 		}
 		if t.Name() == "ask_operator" {
 			// operator input requests are an executor concern (captcha/OTP walls)
-			bindings = json.RawMessage(`["worker","pentest"]`)
+			bindings = json.RawMessage(`["worker","pentester"]`)
 		}
 		_ = s.m.PG().SeedTool(t.Name(), t.Description(), schema, bindings)
 	}
@@ -783,11 +783,11 @@ func (s *Server) reseedMainAgentPrompt() {
 		return
 	}
 	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // attempt only once regardless of outcome
-	a, err := s.m.pg.GetAgentByKey("mainagent")
+	a, err := s.m.pg.GetAgentByKey("manager")
 	if err != nil || a == nil {
 		return // fresh DB without agent rows yet: seedPrompts seeds the latest default directly, this migration is unnecessary
 	}
-	tmpl := agent.BuiltinPromptSeeds()["mainagent"]
+	tmpl := agent.BuiltinPromptSeeds()["manager"]
 	if tmpl == "" {
 		return
 	}
@@ -810,11 +810,11 @@ func (s *Server) reseedAutoPrompt() {
 		return
 	}
 	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
-	a, err := s.m.pg.GetAgentByKey("auto")
+	a, err := s.m.pg.GetAgentByKey("coordinator")
 	if err != nil || a == nil {
 		return
 	}
-	tmpl := agent.BuiltinPromptSeeds()["auto"]
+	tmpl := agent.BuiltinPromptSeeds()["coordinator"]
 	if tmpl == "" {
 		return
 	}
@@ -991,7 +991,7 @@ func (s *Server) seedAutoReportFindingBinding() {
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	if err := s.m.pg.AddAgentToToolBinding("auto", []string{"report_finding"}); err != nil {
+	if err := s.m.pg.AddAgentToToolBinding("coordinator", []string{"report_finding"}); err != nil {
 		log.Printf("[auto] report_finding default binding failed: %v", err)
 		return
 	}
@@ -1096,7 +1096,7 @@ func (s *Server) seedTaskCredentialBindings() {
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	for _, agentKey := range []string{"worker", "pentest"} {
+	for _, agentKey := range []string{"worker", "pentester"} {
 		if err := s.m.pg.AddAgentToToolBinding(agentKey, []string{"save_task_credential", "list_task_credentials"}); err != nil {
 			log.Printf("[%s] task-credential default binding failed: %v", agentKey, err)
 			return // flag not set; retried on next startup
@@ -1149,7 +1149,7 @@ func (s *Server) seedAutoDefaultBindings() {
 	// Asset & task-goal tools: Auto operating the platform views/registers assets,
 	// manages company scopes, and adds goals/constraints to existing tasks.
 	keys = append(keys, "insert_assets", "add_company_scope", "list_assets", "set_goals", "set_constraints")
-	if err := s.m.pg.AddAgentToToolBinding("auto", keys); err != nil {
+	if err := s.m.pg.AddAgentToToolBinding("coordinator", keys); err != nil {
 		log.Printf("[auto] default binding failed: %v", err)
 		return
 	}
@@ -1164,7 +1164,7 @@ func (s *Server) seedAutoGoalConstraintBindings() {
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	if err := s.m.pg.AddAgentToToolBinding("auto", []string{"set_goals", "set_constraints"}); err != nil {
+	if err := s.m.pg.AddAgentToToolBinding("coordinator", []string{"set_goals", "set_constraints"}); err != nil {
 		log.Printf("[auto] set_goals/set_constraints default binding failed: %v", err)
 		return
 	}

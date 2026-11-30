@@ -38,7 +38,7 @@ const palette = [
 
 function tone(name: string): string {
   if (name === "planner") return "bg-amber-600";
-  if (name === "mainagent") return "bg-primary";
+  if (name === "manager") return "bg-primary";
 
   const match = /#(\d+)/.exec(name);
   const index = match ? (parseInt(match[1], 10) - 1) % palette.length : 0;

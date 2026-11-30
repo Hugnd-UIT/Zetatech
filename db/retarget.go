@@ -10,7 +10,6 @@ import (
 )
 
 // RetargetResult summarizes the rows updated when retargeting a task to a new
-// instance base URL.
 type RetargetResult struct {
 	TaskID             int64  `json:"task_id"`
 	OldHost            string `json:"old_host"`
@@ -34,8 +33,6 @@ func replaceHostCaseInsensitive(text, oldHost, newHost string) (string, bool) {
 }
 
 // RetargetTask updates tasks.goal, explorations.goal, open goal node payloads,
-// task_constraints, and task_scope from oldHost to newBaseURL in a single
-// transaction (no schema migration).
 func (d *DB) RetargetTask(ctx context.Context, taskID int64, oldHost, newBaseURL string) (*RetargetResult, error) {
 	u, err := url.Parse(strings.TrimSpace(newBaseURL))
 	if err != nil || u.Hostname() == "" {
@@ -144,8 +141,6 @@ func (d *DB) RetargetTask(ctx context.Context, taskID int64, oldHost, newBaseURL
 	}
 
 	// Replace task_scope entries matching oldH with newH. A host scope row keeps
-	// its host in the domain column (value is only for icp/keyword rows), and the
-	// coverage queries match on domain.
 	delRes, err := tx.ExecContext(ctx, `DELETE FROM task_scope WHERE task_id=$1 AND kind IN ('root_domain','subdomain') AND LOWER(domain)=$2`, taskID, oldH)
 	if err != nil {
 		return nil, err

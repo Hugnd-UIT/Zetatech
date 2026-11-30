@@ -14,8 +14,8 @@ import (
 
 func TestLoadMigrationsValidation(t *testing.T) {
 	ms, err := loadMigrations(fstest.MapFS{
-		"0010_b.sql": {Data: []byte("SELECT 10;")},
-		"0002_a.sql": {Data: []byte("SELECT 2;")},
+		"0010-b.sql": {Data: []byte("SELECT 10;")},
+		"0002-a.sql": {Data: []byte("SELECT 2;")},
 		"README.md":  {Data: []byte("not a migration")},
 	})
 	if err != nil {
@@ -25,13 +25,13 @@ func TestLoadMigrationsValidation(t *testing.T) {
 		t.Fatalf("want versions [2 10], got %+v", ms)
 	}
 	sum := sha256.Sum256([]byte("SELECT 2;"))
-	if ms[0].checksum != hex.EncodeToString(sum[:]) || ms[0].name != "0002_a.sql" {
+	if ms[0].checksum != hex.EncodeToString(sum[:]) || ms[0].name != "0002-a.sql" {
 		t.Fatalf("migration 0002 = %+v", ms[0])
 	}
 
 	for name, fsys := range map[string]fstest.MapFS{
 		"bad name":          {"2_a.sql": {Data: []byte("SELECT 1;")}},
-		"duplicate version": {"0001_a.sql": {Data: []byte("SELECT 1;")}, "0001_b.sql": {Data: []byte("SELECT 1;")}},
+		"duplicate version": {"0001-a.sql": {Data: []byte("SELECT 1;")}, "0001-b.sql": {Data: []byte("SELECT 1;")}},
 	} {
 		if _, err := loadMigrations(fsys); err == nil {
 			t.Errorf("%s: want error", name)
@@ -136,18 +136,24 @@ func assertEmbeddedApplied(t *testing.T, d *DB) []appliedMigration {
 	want := []struct {
 		version int
 		name    string
-	}{{1, llmRecordsMigration}, {2, llmUsageMigration}, {3, "0003_task_scope_icp_index.sql"}, {4, "0004_llm_usage_ts_index.sql"},
-		{5, "0005_traffic_rewrite_rules.sql"}, {6, "0006_activity_outbox.sql"}, {7, "0007_finding_report_state.sql"},
-		{8, "0008_traffic_evidence_rewrite_flag.sql"}, {9, "0009_llm_context.sql"}, {10, "0010_dashboard_usage_indexes.sql"},
-		{11, "0011_traffic_tamper_hooks.sql"}, {12, "0012_lesson_withdrawn.sql"},
-		{13, "0013_lesson_evidence_history.sql"}, {14, "0014_bedrock_gateway_profiles.sql"},
-		{15, "0015_chat_bridges.sql"},
-		{16, "0016_chat_bridge_access.sql"},
-		{17, "0017_legacy_fact_capture_provenance.sql"},
-		{18, "0018_chat_bridge_share_text.sql"},
-		{19, "0019_chat_bridge_approvals.sql"}}
+	}{
+		{1, llmRecordsMigration},
+		{2, llmUsageMigration},
+		{3, "0003-scope.sql"},
+		{4, "0004-rewrite.sql"},
+		{5, "0005-outbox.sql"},
+		{6, "0006-report.sql"},
+		{7, "0007-evidence.sql"},
+		{8, "0008-context.sql"},
+		{9, "0009-dashboard.sql"},
+		{10, "0010-tamper.sql"},
+		{11, "0011-lesson.sql"},
+		{12, "0012-gateway.sql"},
+		{13, "0013-provenance.sql"},
+		{14, "0014-chat.sql"},
+	}
 	if len(applied) != len(want) {
-		t.Fatalf("schema_migrations = %+v, want versions 1 to 19", applied)
+		t.Fatalf("schema_migrations = %+v, want versions 1 to 14", applied)
 	}
 	for i, w := range want {
 		content, err := fs.ReadFile(migrationsFS(), w.name)
@@ -274,14 +280,14 @@ INSERT INTO migration_probe SELECT count(*) FROM schema_migrations;
 
 func TestMigrationsApplyNewVersionOnceInOrder(t *testing.T) {
 	dsn := scratchDSN(t, "order")
-	fsys := withEmbedded(t, fstest.MapFS{"0003_probe.sql": probeMigration})
+	fsys := withEmbedded(t, fstest.MapFS{"0003-probe.sql": probeMigration})
 	for pass := 1; pass <= 2; pass++ {
 		d, err := openWithMigrations(dsn, fsys)
 		if err != nil {
 			t.Fatalf("pass %d: %v", pass, err)
 		}
 		applied := readApplied(t, d)
-		if len(applied) != 3 || applied[2].version != 3 || applied[2].name != "0003_probe.sql" {
+		if len(applied) != 3 || applied[2].version != 3 || applied[2].name != "0003-probe.sql" {
 			t.Fatalf("pass %d: schema_migrations = %+v", pass, applied)
 		}
 		var runs, before int
@@ -297,7 +303,7 @@ func TestMigrationsApplyNewVersionOnceInOrder(t *testing.T) {
 
 func TestMigrationsFailClosed(t *testing.T) {
 	dsn := scratchDSN(t, "closed")
-	d, err := openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003_probe.sql": probeMigration}))
+	d, err := openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003-probe.sql": probeMigration}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,12 +314,12 @@ func TestMigrationsFailClosed(t *testing.T) {
 		fsys fs.FS
 		want []string
 	}{
-		{"checksum changed", withEmbedded(t, fstest.MapFS{"0003_probe.sql": {Data: append([]byte("-- edited\n"), probeMigration.Data...)}}),
-			[]string{"0003", "0003_probe.sql", "checksum"}},
+		{"checksum changed", withEmbedded(t, fstest.MapFS{"0003-probe.sql": {Data: append([]byte("-- edited\n"), probeMigration.Data...)}}),
+			[]string{"0003", "0003-probe.sql", "checksum"}},
 		{"version missing from binary", withEmbedded(t, fstest.MapFS{}),
-			[]string{"0003", "0003_probe.sql", "missing from this binary"}},
-		{"name changed", withEmbedded(t, fstest.MapFS{"0003_renamed.sql": probeMigration}),
-			[]string{"0003", "0003_probe.sql", "0003_renamed.sql"}},
+			[]string{"0003", "0003-probe.sql", "missing from this binary"}},
+		{"name changed", withEmbedded(t, fstest.MapFS{"0003-renamed.sql": probeMigration}),
+			[]string{"0003", "0003-probe.sql", "0003-renamed.sql"}},
 	}
 	for _, c := range cases {
 		d, err := openWithMigrations(dsn, c.fsys)
@@ -333,8 +339,8 @@ func TestMigrationsFailClosed(t *testing.T) {
 func TestFailingMigrationRollsBackAndBlocksOpen(t *testing.T) {
 	dsn := scratchDSN(t, "fail")
 	fsys := withEmbedded(t, fstest.MapFS{
-		"0003_probe.sql": probeMigration,
-		"0004_broken.sql": {Data: []byte(`
+		"0003-probe.sql": probeMigration,
+		"0004-broken.sql": {Data: []byte(`
 CREATE TABLE migration_broken (x INTEGER);
 SELECT 1/0;
 `)},
@@ -344,13 +350,13 @@ SELECT 1/0;
 		d.Close()
 		t.Fatal("Open succeeded with a failing migration")
 	}
-	if !strings.Contains(err.Error(), "0004") || !strings.Contains(err.Error(), "0004_broken.sql") {
+	if !strings.Contains(err.Error(), "0004") || !strings.Contains(err.Error(), "0004-broken.sql") {
 		t.Errorf("error %q does not name the failing migration", err)
 	}
 
 	// Inspect with the migrations that succeeded: earlier ones stay applied,
 	// the failing one left nothing behind.
-	d, err = openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003_probe.sql": probeMigration}))
+	d, err = openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003-probe.sql": probeMigration}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +384,7 @@ func TestMigrationsRefuseOutOfOrderVersion(t *testing.T) {
 	}
 	d, err := openWithMigrations(dsn, fstest.MapFS{
 		llmRecordsMigration: {Data: records},
-		"0003_probe.sql":    probeMigration,
+		"0003-probe.sql":    probeMigration,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -389,12 +395,12 @@ func TestMigrationsRefuseOutOfOrderVersion(t *testing.T) {
 		t.Fatalf("setup schema_migrations = %+v, want versions 1 and 3", before)
 	}
 
-	d, err = openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003_probe.sql": probeMigration}))
+	d, err = openWithMigrations(dsn, withEmbedded(t, fstest.MapFS{"0003-probe.sql": probeMigration}))
 	if err == nil {
 		d.Close()
 		t.Fatal("Open succeeded with 0002 pending below applied 0003")
 	}
-	for _, w := range []string{llmUsageMigration, "(0002)", "0003_probe.sql", "(0003)", "never inserted"} {
+	for _, w := range []string{llmUsageMigration, "(0002)", "0003-probe.sql", "(0003)", "never inserted"} {
 		if !strings.Contains(err.Error(), w) {
 			t.Errorf("error %q does not mention %q", err, w)
 		}
@@ -431,7 +437,7 @@ func TestLessonWithdrawnMigrationKeepsExistingEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	const migrationName = "0012_lesson_withdrawn.sql"
+	const migrationName = "0011-lesson.sql"
 	migrationSQL, err := fs.ReadFile(migrationsFS(), migrationName)
 	if err != nil {
 		t.Fatal(err)

@@ -11,8 +11,6 @@ import (
 )
 
 // Normalized natural keys (nkey): ported from the old graph/id.go, dropping the
-// StableID hash (PG uses a BIGSERIAL primary key + UNIQUE(type, nkey) for dedup).
-// A child asset's nkey embeds its parent asset's int64 id, encoding the hierarchy into the key.
 
 func DomainKey(fqdn string) string {
 	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
@@ -21,10 +19,6 @@ func DomainKey(fqdn string) string {
 func IPKey(ip string) string { return strings.TrimSpace(ip) }
 
 // RootDomain returns the registrable domain (eTLD+1) for a host and whether the
-// host itself IS that apex (§3.1). Edge cases (§3.1 edge handling): an IP literal or a
-// host publicsuffix can't classify (localhost / internal / non-ICANN TLD) is
-// returned unchanged as its own root with isApex=true — best-effort, never treated
-// as a subdomain.
 func RootDomain(host string) (root string, isApex bool) {
 	h := DomainKey(host)
 	if h == "" || net.ParseIP(h) != nil {
@@ -58,9 +52,6 @@ func ParameterKey(endpointID int64, location, name string) string {
 }
 
 // NormalizeParamName normalizes a parameter name (the "same reference" judgment for
-// endpoint.params elements). Rule: lower + trim, no synonym merging (userId/user_id/uid
-// count as different). Writes and queries share this implementation, so "find same-company
-// endpoints by parameter name" is reproducible.
 func NormalizeParamName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
@@ -79,7 +70,6 @@ var (
 )
 
 // TemplatePath collapses high-cardinality path segments into placeholders so the
-// graph is not flooded by instances: /user/123 -> /user/{id}.
 func TemplatePath(path string) string {
 	if path == "" {
 		return "/"
@@ -103,7 +93,6 @@ func TemplatePath(path string) string {
 }
 
 // SplitURL parses a raw URL into scheme/host/port/urlTemplate/params for building
-// site/endpoint/param keys.
 func SplitURL(raw, method string) (scheme, host string, port int, urlTemplate string, params []string, err error) {
 	u, err := url.Parse(raw)
 	if err != nil {

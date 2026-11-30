@@ -22,10 +22,6 @@ import (
 )
 
 // Secrets at rest: AES-256-GCM, a random nonce per value, AAD "<table>.<column>"
-// ("settings.<key>" for the secret settings).
-// TEXT stores "enc:v1:<base64(nonce||ciphertext)>"; JSONB stores
-// {"__artex_enc":"enc:v1:..."} over the canonical JSON. Empty values stay empty.
-// A value that fails to decrypt is an error, never returned as-is.
 
 const (
 	secretPrefix  = "enc:v1:"
@@ -48,8 +44,6 @@ func (c secretColumn) aad() string {
 }
 
 // rowFilter limits a settings entry to its own row; the key is a code-owned
-// constant from secretSettingKeys, never input. tools.exec covers the
-// user-created tools only: the seeds rewrite the built-in rows in clear.
 func (c secretColumn) rowFilter() string {
 	if c.setting != "" {
 		return ` AND key='` + c.setting + `'`
@@ -102,7 +96,6 @@ var (
 )
 
 // secretSettingKeys are the settings stored encrypted, AAD "settings.<key>".
-// Every other setting stays in clear.
 var secretSettingKeys = []string{"brave_search_api_key", "tavily_search_api_key", "keenable_search_api_key", "web_search_proxy", "global_proxy"}
 
 func secretSettingColumns() []secretColumn {
@@ -114,7 +107,6 @@ func secretSettingColumns() []secretColumn {
 }
 
 // secretSetting returns the secret column of a settings key, ok=false when the
-// key is stored in clear.
 func secretSetting(key string) (secretColumn, bool) {
 	for _, c := range secretColumns {
 		if c.setting != "" && c.setting == key {
@@ -129,15 +121,11 @@ type secretBox struct{ aead cipher.AEAD }
 var activeSecretBox atomic.Pointer[secretBox]
 
 // trafficTraceDomain separates the rewrite-trace fingerprint key from the
-// secret key it is derived from.
 const trafficTraceDomain = "artex-traffic-trace"
 
 var trafficTraceKey atomic.Pointer[[]byte]
 
 // TrafficTraceKey returns the instance sub-key that fingerprints the sensitive
-// values of the capture proxy's rewrite trace: HMAC-SHA256 of the domain under
-// the secret key. Nil until InitSecrets ran. It lives in memory only: it is
-// never written to the database, the trace or an archive.
 func TrafficTraceKey() []byte {
 	if k := trafficTraceKey.Load(); k != nil {
 		return *k
@@ -208,7 +196,6 @@ func isSealed(c secretColumn, v string) bool {
 }
 
 // seal encrypts one column value. JSON is canonicalized first; an empty object
-// or null stays as is, and a top-level key named like the envelope is refused.
 func (b *secretBox) seal(c secretColumn, v string) (string, error) {
 	if !c.json {
 		return b.encrypt(c.aad(), v)
@@ -256,7 +243,6 @@ func sealSecret(c secretColumn, v string) (string, error) {
 }
 
 // openSecret decrypts a value read from column c. A value that is not sealed is
-// a legacy plaintext row (the startup backfill encrypts those) and passes through.
 func openSecret(c secretColumn, v string) (string, error) {
 	if !isSealed(c, v) {
 		return v, nil
@@ -280,8 +266,6 @@ func parseSecretKey(s string) ([]byte, error) {
 }
 
 // InitSecrets loads the key (ZETATECH_SECRET_KEY, else keyDir/secret.key, else a new
-// one, refused when encrypted data exists) and encrypts legacy plaintext, under
-// the schema advisory lock so concurrent instances backfill once.
 func (d *DB) InitSecrets(keyDir string) error {
 	ctx := context.Background()
 	return withSchemaMigrationLock(ctx, d.DB, func(conn *sql.Conn) error {
@@ -369,8 +353,6 @@ func loadSecretKey(ctx context.Context, conn *sql.Conn, keyDir string) ([]byte, 
 }
 
 // backfillSecrets encrypts every plaintext value once; sealed values are
-// skipped, so it is idempotent. Each UPDATE matches the value it read, so a
-// concurrent write is never overwritten.
 func backfillSecrets(ctx context.Context, conn *sql.Conn, box *secretBox) (int, error) {
 	total := 0
 	for _, c := range secretColumns {

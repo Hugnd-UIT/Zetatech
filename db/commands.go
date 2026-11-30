@@ -7,7 +7,6 @@ import (
 )
 
 // CommandRecord is a paired tool_use + tool_result from the activity table
-// (any tool, not just Bash). Command holds the raw tool input (JSON).
 type CommandRecord struct {
 	ID        int64     `json:"id"`
 	ExpID     int64     `json:"exploration_id"`
@@ -20,8 +19,6 @@ type CommandRecord struct {
 }
 
 // commandFilter builds the WHERE clause shared by the tool-execution list and
-// its per-tool tally, so the summary always describes exactly the rows the table
-// pages through. Returns the clause, its args, and the next placeholder index.
 func commandFilter(expID *int64, q string) (string, []any, int) {
 	where := `WHERE u.kind = 'tool_use'`
 	args := []any{}
@@ -48,8 +45,6 @@ type ToolStat struct {
 }
 
 // ToolStats counts executions grouped by tool under the same filters
-// ListCommands takes. Unpaginated on purpose: the tally describes the whole
-// filtered set, not the page currently on screen.
 func (d *DB) ToolStats(expID *int64, q string) ([]ToolStat, error) {
 	where, args, _ := commandFilter(expID, q)
 
@@ -78,8 +73,6 @@ ORDER BY total DESC, tool ASC`, args...)
 }
 
 // ListCommands returns tool executions (tool_use + paired tool_result) across all
-// explorations, with optional filtering and pagination. Covers every tool, not
-// just Bash; q matches the tool name or its input.
 func (d *DB) ListCommands(expID *int64, q string, page, size int) ([]CommandRecord, int, error) {
 	if size <= 0 {
 		size = 50
@@ -145,19 +138,11 @@ type LLMRecord struct {
 	RequestBody  string    `json:"request_body,omitempty"`
 	ResponseBody string    `json:"response_body,omitempty"`
 	// RawRequest / RawResponse are the untouched HTTP bodies exchanged with the
-	// provider — the request as buildBody() sent it (full tool schemas included)
-	// and the raw SSE frames. RequestBody/ResponseBody above are the normalized
-	// view, which drops tool schemas and tool_use blocks entirely. Empty for
-	// records written before this was added, or when the call never reached HTTP.
 	RawRequest  string `json:"raw_request,omitempty"`
 	RawResponse string `json:"raw_response,omitempty"`
 }
 
 // EnsureLLMRecordsTable creates the llm_records table if it does not exist, by
-// re-running the idempotent migration 0001_llm_records.sql. Open already applies
-// it through the migration runner; this stays for callers that want the table
-// guaranteed. It takes the schema lock in its own transaction, so it must not be
-// called while Open holds that lock.
 func (d *DB) EnsureLLMRecordsTable() error {
 	return d.execEmbeddedMigration(llmRecordsMigration)
 }
@@ -233,8 +218,6 @@ func (d *DB) ListLLMRecords(model, session, task string, page, size int) ([]LLMR
 }
 
 // ModelTokenStat is one model's aggregated token usage for a task, summed from the
-// llm_usage metering ledger (see db/llm_usage.go). Calls is the number of LLM calls
-// that hit this model.
 type ModelTokenStat struct {
 	Model            string `json:"model"`
 	Calls            int    `json:"calls"`
@@ -251,7 +234,6 @@ type LLMTask struct {
 }
 
 // LLMTasks returns distinct non-empty task_ids with record counts, most recent
-// first — powers the LLM-records page's task picker.
 func (d *DB) LLMTasks() ([]LLMTask, error) {
 	rows, err := d.Query(`SELECT task_id, COUNT(*) AS n FROM llm_records
 WHERE COALESCE(task_id,'') <> '' GROUP BY task_id ORDER BY MAX(id) DESC`)
@@ -271,7 +253,6 @@ WHERE COALESCE(task_id,'') <> '' GROUP BY task_id ORDER BY MAX(id) DESC`)
 }
 
 // DeleteLLMRecords removes every LLM record for one exact task_id — the same
-// match the page's task picker/filter uses. Returns rows deleted.
 func (d *DB) DeleteLLMRecords(task string) (int64, error) {
 	res, err := d.Exec(`DELETE FROM llm_records WHERE COALESCE(task_id,'') = $1`, task)
 	if err != nil {

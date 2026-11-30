@@ -784,7 +784,7 @@ function mockProfileResolution(profileID: number | undefined, source: TaskLLMRes
   };
 }
 
-function mockRoleResolution(task: Task, agentKey: "mainagent" | "planner" | "worker"): TaskLLMResolution {
+function mockRoleResolution(task: Task, agentKey: "manager" | "planner" | "worker"): TaskLLMResolution {
   const agent = D.agents.find((item) => item.key === agentKey);
   if (agent?.llm_profile_id) {
     const bound = mockProfileResolution(agent.llm_profile_id, "agent_binding");
@@ -1401,7 +1401,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     const task = mockTasks.find((item) => item.id === seg[1]);
     if (!task) throw new Error("task not found");
     return {
-      mainagent: mockRoleResolution(task, "mainagent"),
+      manager: mockRoleResolution(task, "manager"),
       planner: mockRoleResolution(task, "planner"),
       worker: mockRoleResolution(task, "worker"),
     };
@@ -2295,7 +2295,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     const title = String(b.title ?? "").trim() || "New conversation";
     const conversation: Conversation = {
       id: mockConversations.reduce((max, item) => Math.max(max, item.id), 0) + 1,
-      agent_key: String(b.agent_key ?? "mainagent"),
+      agent_key: String(b.agent_key ?? "manager"),
       title,
       llm_profile_id: typeof b.llm_profile_id === "number" ? b.llm_profile_id : undefined,
       pinned: false,

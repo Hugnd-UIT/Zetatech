@@ -23,22 +23,22 @@ func TestGuardPrePostHooksRefreshStatefulLeaseHeartbeat(t *testing.T) {
 	g := New()
 	ctx := intercept.WithStatefulActor(intercept.WithStatefulGuard(context.Background(), sg), "task-g", 10)
 
-	// After 250s (<300s), preToolUse refreshes lastBeat even for a read-only call.
+	// After 250s (<300s), pre refreshes lastBeat even for a read-only call.
 	now = now.Add(250 * time.Second)
-	res := g.preToolUse(ctx, hook.Event{ToolName: "WebFetch", Input: json.RawMessage(`{"url":"https://api.lab.local/health"}`)})
+	res := g.pre(ctx, hook.Event{ToolName: "WebFetch", Input: json.RawMessage(`{"url":"https://api.lab.local/health"}`)})
 	if res.Decision == "block" {
 		t.Fatalf("unexpected block on read-only call: %v", res)
 	}
 	sts := sg.LeaseStatuses("task-g", "api.lab.local")
 	if len(sts) != 1 || sts[0].LastHeartbeatAgeSeconds != 0 || sts[0].AgeSeconds != 250 {
-		t.Fatalf("expected preToolUse heartbeat reset (beat=0, age=250), got %+v", sts)
+		t.Fatalf("expected pre heartbeat reset (beat=0, age=250), got %+v", sts)
 	}
 
-	// After 200s more (total held 450s > 300s), even an errored postToolUse resets lastBeat.
+	// After 200s more (total held 450s > 300s), even an errored post resets lastBeat.
 	now = now.Add(200 * time.Second)
-	g.postToolUse(ctx, hook.Event{ToolName: "Bash", IsError: true, Input: json.RawMessage(`{"command":"sleep 1"}`)})
+	g.post(ctx, hook.Event{ToolName: "Bash", IsError: true, Input: json.RawMessage(`{"command":"sleep 1"}`)})
 	sts = sg.LeaseStatuses("task-g", "api.lab.local")
 	if len(sts) != 1 || sts[0].LastHeartbeatAgeSeconds != 0 || sts[0].AgeSeconds != 450 || sts[0].Stale {
-		t.Fatalf("expected postToolUse(err) heartbeat reset (beat=0, age=450, stale=false), got %+v", sts)
+		t.Fatalf("expected post(err) heartbeat reset (beat=0, age=450, stale=false), got %+v", sts)
 	}
 }

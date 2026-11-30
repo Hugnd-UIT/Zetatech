@@ -15,25 +15,15 @@ import (
 )
 
 // ErrIntentStateConflict marks a failed compare-and-set transition. Callers use
-// it to distinguish an expected control race (HTTP 409) from a storage failure.
 var ErrIntentStateConflict = errors.New("intent state changed concurrently")
 
 // ErrIntentClaimLost marks a heartbeat or a result write rejected by the claim
-// fence: the caller's unclaim token is no longer the intent's current one (its
-// claim expired and another worker took the intent over, or it was already
-// settled). Nothing was written; the caller must stop working on that intent.
 var ErrIntentClaimLost = errors.New("intent claim lost")
 
 // IntentClaimTTL is how long an intent claim stays valid without a heartbeat. A
-// running intent whose last_heartbeat_at is older than this (per the database
-// clock) is considered abandoned — its worker crashed or its process is gone —
-// and may be taken over; a younger claim is live and is never taken over. It is
-// six heartbeat intervals, so a live worker loses its claim only after five
-// consecutive missed heartbeats (about 75s of lost database connectivity).
 const IntentClaimTTL = 90 * time.Second
 
 // IntentClaimHeartbeatInterval is how often a busy worker renews its claim, and
-// how often the engine looks for expired claims to take over.
 const IntentClaimHeartbeatInterval = 15 * time.Second
 
 // newUnclaimToken returns a fresh random claim token (128 bits, hex).
@@ -46,14 +36,6 @@ func newUnclaimToken() (string, error) {
 }
 
 // utf8Clean makes a string safe for a PostgreSQL text column. It (1) replaces
-// invalid UTF-8 byte sequences with U+FFFD and (2) strips NUL (0x00) bytes.
-// Tool output (nmap/curl/… stdout) can carry raw/truncated bytes that PostgreSQL's
-// UTF8 encoding rejects ("invalid byte sequence for encoding UTF8"); without this
-// the INSERT fails and the activity record is silently lost. NUL is *valid* UTF-8
-// (U+0000) so ToValidUTF8 leaves it in place, yet PostgreSQL text still rejects it
-// (SQLSTATE 22021) — so it must be removed separately. JSONB columns need the
-// separate jsonbClean below: json.Marshal encodes a NUL as the escape backslash-u-0000,
-// which the text-type json accepts but jsonb rejects (SQLSTATE 22P05).
 func utf8Clean(s string) string {
 	if strings.IndexByte(s, 0) >= 0 {
 		s = strings.ReplaceAll(s, "\x00", "")
@@ -62,13 +44,6 @@ func utf8Clean(s string) string {
 }
 
 // jsonbClean makes marshaled JSON safe for a PostgreSQL jsonb column. json.Marshal
-// faithfully encodes a NUL byte (U+0000) as the 6-byte escape sequence \u0000; the
-// json type stores it, but jsonb rejects it with "unsupported Unicode escape
-// sequence" (SQLSTATE 22P05). Captured HTTP/tool bytes can carry NULs, so drop the
-// escape — this also covers NULs nested inside json.RawMessage fields, which are
-// copied verbatim into the output. Only a *real* escape is stripped: a \u0000 is
-// genuine when preceded by an even number of backslashes, so an escaped-backslash
-// run such as \\u0000 (the literal text u0000) is left intact.
 func jsonbClean(b []byte) []byte {
 	if !bytes.Contains(b, []byte("\\u0000")) {
 		return b
@@ -133,7 +108,6 @@ type Activity struct {
 	SourceTaskID     int64 `json:"source_task_id,omitempty"`
 	Inherited        bool  `json:"inherited,omitempty"`
 	// MainSeg is the main-agent conversation segment (nil for non-mainagent rows;
-	// nil/0 == the original session). Lets the UI route a mainagent row to its segment.
 	MainSeg *int `json:"main_seg,omitempty"`
 }
 
@@ -147,8 +121,6 @@ type TokenUsage struct {
 }
 
 // SessionTokenUsage is the authoritative completed-run total for one task UI
-// session. Worker sessions are keyed by intent rather than the reusable work#N
-// executor name, so retries and reassignment remain attached to the same row.
 type SessionTokenUsage struct {
 	Session          string `json:"session"`
 	InputTokens      int    `json:"input_tokens"`
@@ -166,8 +138,6 @@ type DailyTokenBucket struct {
 }
 
 // TokenDailyAll aggregates token consumption by calendar day (UTC) for the
-// past `days` days across all explorations. Only kind='result' rows carry token
-// counts (the terminal per-run summary), so there is no double-counting.
 func (d *DB) TokenDailyAll(days int) ([]DailyTokenBucket, error) {
 	if days <= 0 {
 		days = 30
@@ -231,7 +201,6 @@ func (s *ExplorationStore) AddNode(kind string, payload map[string]any, priority
 	}
 	defer tx.Rollback()
 	// Validate fact anchors before creating a node. Key-share locks retain the
-	// checked assets through commit, closing the check/insert deletion race.
 	if kind == KindFact && len(anchors) > 0 {
 		if err := checkFactAnchorAssets(tx, anchors); err != nil {
 			return 0, err
@@ -300,9 +269,6 @@ func (s *ExplorationStore) AddGoal(payload map[string]any, origin string) (int64
 }
 
 // OriginFactID returns this exploration's root fact id — the KindFact node with
-// state='origin' seeded at task creation (the task root). Every intent traces
-// back to it. Returns 0 (no error) when none exists (legacy explorations created
-// under the old 'begin' root, or none yet).
 func (s *ExplorationStore) OriginFactID() (int64, error) {
 	var id int64
 	err := s.db.QueryRow(`SELECT id FROM exploration_nodes WHERE exploration_id=$1 AND kind='fact' AND state='origin' ORDER BY id LIMIT 1`, s.expID).Scan(&id)
@@ -313,10 +279,6 @@ func (s *ExplorationStore) OriginFactID() (int64, error) {
 }
 
 // Anchor records a node→asset reference edge (many-to-many): it captures which
-// global assets an exploration node touched, as lineage/provenance. The asset
-// graph itself is global and shared — anchoring no longer gates visibility (any
-// task may read any asset via search); it only preserves the reasoning trail.
-// Idempotent.
 func (s *ExplorationStore) Anchor(nodeID, assetID int64) error {
 	if nodeID <= 0 || assetID <= 0 {
 		return nil
@@ -334,15 +296,12 @@ ON CONFLICT (exploration_id, src_id, rel, dst_id) DO NOTHING`, s.expID, from, re
 }
 
 // SetNodeState updates any node's state (never deletes). content_version bumps
-// so a folded member's state flip invalidates its digest's cached body (§5.3).
 func (s *ExplorationStore) SetNodeState(id int64, state string) error {
 	_, err := s.db.Exec(`UPDATE exploration_nodes SET state=$1, blocked_reason=NULL, content_version=content_version+1 WHERE id=$2 AND exploration_id=$3`, state, id, s.expID)
 	return err
 }
 
 // UpdateGoalPayload rewrites a goal node's payload text (and optional vulnclass);
-// scoped to kind='goal' so it can never mutate an intent/fact by id. Returns an
-// error if no such goal exists in this exploration.
 func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) error {
 	payload := map[string]any{"text": text}
 	if vulnclass != "" {
@@ -360,9 +319,6 @@ func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) e
 }
 
 // DeleteGoal hard-deletes a goal node; scoped to kind='goal' so it can never drop
-// an intent/fact by id. The edges (spawns) and anchors reference it with ON DELETE
-// CASCADE, so they go with it; activity.node_id is ON DELETE SET NULL. Returns an
-// error if no such goal exists in this exploration.
 func (s *ExplorationStore) DeleteGoal(id int64) error {
 	res, err := s.db.Exec(`DELETE FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal'`, id, s.expID)
 	if err != nil {
@@ -375,19 +331,6 @@ func (s *ExplorationStore) DeleteGoal(id int64) error {
 }
 
 // SetIntentState updates an intent node's state.
-// ResetRunningIntents returns any intent left in 'running' back to 'open' so it
-// is re-claimed. Called on startup: a 'running' intent with no live worker (a
-// backend restart or crashed worker goroutine left it stuck) would otherwise spin
-// forever in the UI. Workers resume from their transcript, so reopening is safe.
-//
-// Only an expired claim is taken over: last_heartbeat_at older than
-// IntentClaimTTL, or NULL (a legacy row claimed before the lease columns
-// existed, whose claimer never heartbeats). A live claim — including one held by
-// another instance on the same database — is left alone. The expiry check and
-// the takeover are one atomic UPDATE on the database clock, and clearing
-// unclaim_token fences the previous claimer out. The engine also calls this
-// periodically, so a claim that was still live at startup is taken over once it
-// expires.
 func (s *ExplorationStore) ResetRunningIntents() (int64, error) {
 	res, err := s.db.Exec(`UPDATE exploration_nodes SET state='open', completed_at=NULL, blocked_reason=NULL, unclaim_token=NULL
 WHERE exploration_id=$1 AND kind='intent' AND state='running'
@@ -403,9 +346,6 @@ WHERE exploration_id=$1 AND kind='intent' AND state='running'
 }
 
 // ReopenIntent flips ONE not-successfully-finished intent (blocked/exhausted/stopped)
-// back to 'open' so a worker re-claims it (graph writes it already produced stay).
-// The worker resumes from its prior LLM transcript instead of restarting from scratch.
-// done/open/running are left untouched. Returns whether a row changed. Used by "rerun".
 func (s *ExplorationStore) ReopenIntent(id int64) (bool, error) {
 	res, err := s.db.Exec(`UPDATE exploration_nodes
 SET state='open', completed_at=NULL, blocked_reason=NULL
@@ -419,8 +359,6 @@ WHERE id=$1 AND exploration_id=$2 AND kind='intent'
 }
 
 // ReopenBlockedIntents flips EVERY 'blocked' intent in this exploration back to 'open'
-// (batch rerun after e.g. an LLM/network outage that blocked many at once). Returns the
-// number reopened. Workers resume from their transcripts; kept graph writes remain.
 func (s *ExplorationStore) ReopenBlockedIntents() (int64, error) {
 	res, err := s.db.Exec(`UPDATE exploration_nodes SET state='open', completed_at=NULL, blocked_reason=NULL
 WHERE exploration_id=$1 AND kind='intent' AND state='blocked'`, s.expID)
@@ -441,8 +379,6 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent'`, state, id, s.expID, termin
 }
 
 // CompareAndSetIntentState transitions one local intent only when its current
-// state still matches expected. It is the state boundary used by pause/resume and
-// worker settlement, so a stale API read cannot overwrite a concurrent finish.
 func (s *ExplorationStore) CompareAndSetIntentState(id int64, expected, state string) (bool, error) {
 	terminal := state == "done" || state == "blocked" || state == "exhausted" || state == "stopped"
 	res, err := s.db.Exec(`UPDATE exploration_nodes
@@ -456,8 +392,6 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state=$4`, state, id, s.
 }
 
 // IntentCleanup summarizes the blackboard records removed when a user cancels
-// one worker intent. Global assets and traffic are deliberately not part of this
-// operation; exploration anchors disappear only because their owning nodes do.
 type IntentCleanup struct {
 	Intents    int64 `json:"intents"`
 	Facts      int64 `json:"facts"`
@@ -466,12 +400,6 @@ type IntentCleanup struct {
 }
 
 // SoftDeleteIntent soft-deletes an open/running/paused intent: it sets
-// state='deleted' and records the user-provided delete reason in the
-// delete_reason field, keeping the intent node and all its outputs/lineage
-// (unlike the old implementation, which attached a separate fact to the graph).
-// Returns the intent's summary from before deletion, for the planner
-// notification. Side conversations are cleaned up together with the deleted
-// state. The caller must stop any running worker first to avoid later writes.
 func (s *ExplorationStore) SoftDeleteIntent(id int64, reason string) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -498,8 +426,6 @@ func (s *ExplorationStore) SoftDeleteIntent(id int64, reason string) (string, er
 		return "", err
 	}
 	// The main intent's audit trail is kept, but the side-question session is
-	// atomically cleaned up with the deleted state (the delayed snapshot would
-	// reject it).
 	if _, err := tx.Exec(`DELETE FROM side_question_sessions WHERE intent_id=$1`, id); err != nil {
 		return "", err
 	}
@@ -514,18 +440,6 @@ func (s *ExplorationStore) SoftDeleteIntent(id int64, reason string) (string, er
 }
 
 // CancelIntent physically deletes an intent plus all exclusively-owned
-// descendant nodes "supported only by that intent" — nodes reachable downward
-// from the intent along yields/derived_from whose every parent (the source of
-// every edge pointing at them) falls inside the deletion set. Goals and origin
-// facts are never deleted; shared nodes still referenced by intents/digests
-// outside the deletion set are kept, so other branches are not broken and no
-// dangling links appear. Each deleted intent gets a token rollup first (to
-// preserve irreversible metering) and then has its activity and side sessions
-// cleaned; a deleted finding has its findings-table row removed first (the
-// node_id FK is ON DELETE SET NULL, otherwise it would be orphaned). Edges are
-// CASCADE-cleaned with the nodes, and the whole cleanup stays in one
-// transaction. The caller must stop any running worker first to prevent later
-// writes.
 func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	var out IntentCleanup
 	tx, err := s.db.Begin()
@@ -535,8 +449,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	defer tx.Rollback()
 
 	// Lock the intent row to confirm it exists (idempotent: already deleted → not
-	// found). State is not checked — hard deletion is valid for any state; the
-	// caller stops a running worker first.
 	if err := tx.QueryRow(`SELECT 1 FROM exploration_nodes
 		WHERE id=$1 AND exploration_id=$2 AND kind='intent' FOR UPDATE`, id, s.expID).Scan(new(int)); err != nil {
 		if err == sql.ErrNoRows {
@@ -546,7 +458,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	}
 
 	// Load the whole graph's nodes (to decide protected) and edges (to compute
-	// downward reachability + the parent sets). The graph is small for real tasks.
 	kind := map[int64]string{}
 	protected := map[int64]bool{}
 	nrows, err := tx.Query(`SELECT id, kind, state FROM exploration_nodes WHERE exploration_id=$1`, s.expID)
@@ -594,9 +505,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	}
 
 	// Exclusive cascade: expand downward from the intent; a node joins the
-	// deletion set if and only if it is unprotected and every parent of it is
-	// already in the set (i.e. it has no incoming path except through deleted
-	// nodes). Iterate to a fixed point.
 	del := map[int64]bool{id: true}
 	for changed := true; changed; {
 		changed = false
@@ -637,8 +545,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	}
 
 	// Each deleted intent: token rollup (preserving irreversible metering), then
-	// clear activity. The rollup row's node_id is NULL, so the node_id-based
-	// deletion below does not hit it.
 	for _, iid := range intentIDs {
 		tokenBuckets, err := intentTokenRollup(tx, s.expID, iid)
 		if err != nil {
@@ -673,7 +579,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	}
 
 	// Delete the findings-table row before deleting the finding node (otherwise a
-	// node_id=NULL orphan is left behind).
 	for _, fid := range findingIDs {
 		if _, err := tx.Exec(`DELETE FROM findings WHERE node_id=$1`, fid); err != nil {
 			return out, err
@@ -681,7 +586,6 @@ func (s *ExplorationStore) CancelIntent(id int64) (IntentCleanup, error) {
 	}
 
 	// Delete the nodes (edges are cleaned up via CASCADE). Delete one by one and
-	// verify row counts to guard against concurrent changes.
 	var removed int64
 	for _, nid := range ids {
 		res, err := tx.Exec(`DELETE FROM exploration_nodes WHERE id=$1 AND exploration_id=$2`, nid, s.expID)
@@ -704,10 +608,6 @@ type tokenUsageBucket struct {
 }
 
 // intentTokenRollup returns exactly-once usage grouped by its original UTC day.
-// Each result terminates one run. A result carrying usage is authoritative; an
-// older error/cancel result without usage falls back to the latest cumulative
-// usage frame since the previous result. A trailing frame represents a run that
-// was interrupted before its terminal result could be persisted.
 func intentTokenRollup(tx *sql.Tx, explorationID, intentID int64) ([]tokenUsageBucket, error) {
 	rows, err := tx.Query(`SELECT kind, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at
 		FROM activity
@@ -757,7 +657,6 @@ func intentTokenRollup(tx *sql.Tx, explorationID, intentID int64) ([]tokenUsageB
 
 		if hasCurrent {
 			// Preserve a partially populated legacy terminal row by filling only its
-			// missing dimensions from the latest cumulative usage frame.
 			if hasPending {
 				if !input.Valid {
 					current.InputTokens = pending.InputTokens
@@ -839,9 +738,6 @@ WHERE exploration_id=$1 AND kind=$2 ORDER BY id DESC LIMIT $3`, s.expID, kind, l
 }
 
 // ListByKindPage returns one newest-first page of nodes of a kind for reverse
-// pagination: up to `limit` nodes with id < `before` (before<=0 = the newest page).
-// hasMore reports whether still-older nodes exist, so a client (e.g. the worker
-// session list) can page past the old fixed cap instead of losing older intents.
 func (s *ExplorationStore) ListByKindPage(kind string, before int64, limit int) ([]*Node, bool, error) {
 	if limit <= 0 {
 		limit = 300
@@ -865,8 +761,6 @@ ORDER BY id DESC LIMIT $4`, s.expID, kind, before, limit+1)
 }
 
 // listByKindPageFiltered is ListByKindPage with an optional summary keyword
-// filter (payload->>'summary' ILIKE %q%). Fetches one extra row so the caller can
-// probe hasMore. Empty q = no filter. Newest-first by id.
 func (s *ExplorationStore) listByKindPageFiltered(kind string, before int64, limit int, q string) ([]*Node, error) {
 	where := `exploration_id=$1 AND kind=$2 AND ($3 <= 0 OR id < $3)`
 	args := []any{s.expID, kind, before}
@@ -885,7 +779,6 @@ WHERE `+where+` ORDER BY id DESC LIMIT $`+fmt.Sprintf("%d", len(args)), args...)
 }
 
 // countByKindFiltered counts nodes of a kind under the same summary filter, for a
-// page's total. Empty q = count all of that kind.
 func (s *ExplorationStore) countByKindFiltered(kind, q string) (int, error) {
 	where := `exploration_id=$1 AND kind=$2`
 	args := []any{s.expID, kind}
@@ -899,10 +792,6 @@ func (s *ExplorationStore) countByKindFiltered(kind, q string) (int, error) {
 }
 
 // CountFinishedIntents counts this exploration's intents in a terminal explored
-// state (done/blocked/exhausted) — graph_overview's done_intents_total, so the planner
-// knows recent_done_intents (capped at a recent window) is a truncated view and
-// stays cautious about "already tried" dedup. Excludes 'stopped' (killed/deleted),
-// matching exactly what recent_done_intents surfaces.
 func (s *ExplorationStore) CountFinishedIntents() (int, error) {
 	var n int
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM exploration_nodes
@@ -911,8 +800,6 @@ WHERE exploration_id=$1 AND kind='intent' AND state IN ('done','blocked','exhaus
 }
 
 // CountOpenIntents counts this exploration's open intents — graph_overview's
-// frontier_open, so the planner knows open_intents (capped at the top-N by
-// priority) is a truncated view and there may be more claimable work.
 func (s *ExplorationStore) CountOpenIntents() (int, error) {
 	var n int
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM exploration_nodes
@@ -951,10 +838,6 @@ type NodeFilter struct {
 }
 
 // NodesPage returns one 1-based page of this exploration's nodes plus the total
-// matching count. The broadcast board reads the graph as a time series, so it
-// pages in SQL rather than pulling the whole graph like Nodes does. Ordering is
-// by id, which is BIGSERIAL and therefore creation order — stable when several
-// nodes share a created_at second.
 func (s *ExplorationStore) NodesPage(f NodeFilter, page, size int) ([]*Node, int, error) {
 	if page < 1 {
 		page = 1
@@ -987,7 +870,6 @@ func (s *ExplorationStore) NodesPage(f NodeFilter, page, size int) ([]*Node, int
 		mark := "$" + fmt.Sprint(len(args))
 		ors := []string{"payload::text ILIKE " + mark, "COALESCE(origin,'') ILIKE " + mark}
 		// A bare number (or the "#"-prefixed form the UI shows, e.g. "#41") is
-		// treated as an exact node-id match, making it easy to jump to a node.
 		if idStr := strings.TrimPrefix(q, "#"); idStr != "" {
 			if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
 				args = append(args, id)
@@ -1022,8 +904,6 @@ func (s *ExplorationStore) NodesPage(f NodeFilter, page, size int) ([]*Node, int
 }
 
 // NodesByIDs loads the given nodes of this exploration in id order. Used to
-// resolve the neighbours of a broadcast-board page without fetching the whole
-// graph.
 func (s *ExplorationStore) NodesByIDs(ids []int64) ([]*Node, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -1045,7 +925,6 @@ WHERE exploration_id=$1 AND id IN (`+strings.Join(marks, ",")+`) ORDER BY id`, a
 }
 
 // EdgesTouching returns every edge with one end among ids — the broadcast board
-// uses it to spell out where a node came from and what it produced.
 func (s *ExplorationStore) EdgesTouching(ids []int64) ([]Edge, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -1104,9 +983,6 @@ func (s *ExplorationStore) Edges(limit int) ([]Edge, error) {
 }
 
 // FactsYielded returns the ids of fact nodes an intent produced (intent --yields-->
-// fact), oldest first. Used to spell out the round's incremental facts to the planner
-// alongside the finished worker's output. Best-effort: returns nil for an intent with
-// no facts (or a missing one).
 func (s *ExplorationStore) FactsYielded(intentID int64) ([]int64, error) {
 	rows, err := s.db.Query(`SELECT n.id
 		FROM exploration_edges e
@@ -1129,10 +1005,6 @@ func (s *ExplorationStore) FactsYielded(intentID int64) ([]int64, error) {
 }
 
 // FindingLineage returns the sub-DAG that leads FROM the exploration root TO the
-// given node: the node itself plus all its ancestors (nodes reverse-reachable by
-// following edges backward), and every edge whose both endpoints are in that set.
-// Used to render "how this finding was reached" — origin → … → finding. Returns
-// empty (not error) for a nonexistent node.
 func (s *ExplorationStore) FindingLineage(nodeID int64) ([]*Node, []Edge, error) {
 	// anc = the node + everything that can reach it via edges (walk src<-dst).
 	nodeRows, err := s.db.Query(`
@@ -1189,8 +1061,6 @@ WHERE exploration_id = $1
 }
 
 // FindingIntents maps each finding id to the intent that produced it (the
-// intent --yields--> finding edge; report_finding links it). Findings with no
-// producing intent are absent. Precise (JOIN, no edge-scan limit).
 func (s *ExplorationStore) FindingIntents() (map[int64]int64, error) {
 	rows, err := s.db.Query(`SELECT e.dst_id, e.src_id
 FROM exploration_edges e
@@ -1212,7 +1082,6 @@ WHERE e.exploration_id=$1 AND e.rel=$2 AND n.kind='finding'`, s.expID, RelYields
 }
 
 // FactOnlyIntent is one intent that yielded facts and no finding — the measurable
-// form of «proved but not registered».
 type FactOnlyIntent struct {
 	IntentID int64
 	Summary  string
@@ -1220,18 +1089,6 @@ type FactOnlyIntent struct {
 }
 
 // FactOnlyIntents returns the intents of this exploration that yielded at least one
-// fact node and zero finding nodes, newest first, capped at limit.
-//
-// Why it exists: on the run record, three runs out of twelve had EVERY
-// fact-producing intent register nothing (3/3, 3/3, 2/2 — llm/agent logs of the
-// 2026-11-22 stand). Facts were proven, findings never reached the registry, and
-// nothing in the graph connected the two, so the planner could not notice.
-// The counter is deliberately about the intent, not the fact: a fact carries no
-// "this is a defect" flag, while an intent that produced facts has finished work
-// whose result the planner can judge.
-//
-// limit<=0 falls back to 10: a planner round acts on a handful, and the whole
-// point is a nudge, not an inventory.
 func (s *ExplorationStore) FactOnlyIntents(limit int) ([]FactOnlyIntent, error) {
 	if limit <= 0 {
 		limit = 10
@@ -1266,8 +1123,6 @@ LIMIT $4`, s.expID, RelYields, KindFact, limit)
 }
 
 // FindingIntentsTerminal is the inherited-history variant: it returns finding
-// lineage only when the producing intent has reached an immutable terminal
-// state. This keeps a source task's live worker topology private.
 func (s *ExplorationStore) FindingIntentsTerminal() (map[int64]int64, error) {
 	rows, err := s.db.Query(`SELECT e.dst_id, e.src_id
 	FROM exploration_edges e
@@ -1306,10 +1161,6 @@ ORDER BY priority DESC, id ASC LIMIT $2`, s.expID, limit)
 }
 
 // HasActiveIntent reports whether this exploration has any intent still in play
-// (state open OR running). Used to decide whether to kick the FIRST planner round:
-// a seeded task's intent may already have been claimed (open→running) by a worker
-// before the check, so counting only 'open' (Frontier) races with worker claim and
-// wrongly kicks a redundant first round. Counting open+running is race-proof.
 func (s *ExplorationStore) HasActiveIntent() (bool, error) {
 	var exists bool
 	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM exploration_nodes
@@ -1318,10 +1169,6 @@ WHERE exploration_id=$1 AND kind='intent' AND state IN ('open','running'))`, s.e
 }
 
 // HasOpenGoal reports whether this exploration still has any goal in state 'open'.
-// false ⇒ all goals are met/abandoned (or the task has no goals) ⇒ enter the
-// goalless (human-dispatched) branch: the planner stops, and whether the task
-// ends is instead decided by whether the frontier is drained. Both met and
-// abandoned count as "settled".
 func (s *ExplorationStore) HasOpenGoal() (bool, error) {
 	var exists bool
 	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM exploration_nodes
@@ -1330,9 +1177,6 @@ WHERE exploration_id=$1 AND kind='goal' AND state='open')`, s.expID).Scan(&exist
 }
 
 // OpenGoalFingerprint returns a stable fingerprint of the open-goal set: the
-// sorted goal ids joined by commas, "" when none. Planner quiet-mode (#79) uses
-// it to tell "the goal set changed since the last planning round" apart from
-// "nothing the plan depends on changed".
 func (s *ExplorationStore) OpenGoalFingerprint() (string, error) {
 	rows, err := s.db.Query(`SELECT id FROM exploration_nodes
 WHERE exploration_id=$1 AND kind='goal' AND state='open' ORDER BY id`, s.expID)
@@ -1358,9 +1202,6 @@ func (s *ExplorationStore) ClaimIntent(id int64, owner string) (bool, error) {
 }
 
 // ClaimIntentToken is ClaimIntent returning the claim's unclaim token ("" when
-// the intent was not claimable). Every claim gets a fresh random token and
-// starts its lease (last_heartbeat_at) in the same statement; the claimer must
-// present the token to HeartbeatIntentClaim and to the SettleIntentClaim* writes.
 func (s *ExplorationStore) ClaimIntentToken(id int64, owner string) (string, error) {
 	token, err := newUnclaimToken()
 	if err != nil {
@@ -1378,9 +1219,6 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state='open'`, owner, id
 }
 
 // ClaimPausedIntentToken is the paused->running counterpart of ClaimIntentToken
-// (the human-message path, which never goes through 'open'). It applies the same
-// column updates as CompareAndSetIntentState(id, "paused", "running") and starts
-// a claim with a fresh token. Returns "" when the intent is no longer paused.
 func (s *ExplorationStore) ClaimPausedIntentToken(id int64) (string, error) {
 	token, err := newUnclaimToken()
 	if err != nil {
@@ -1399,8 +1237,6 @@ WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state='paused'`, id, s.e
 }
 
 // HeartbeatIntentClaim renews the lease of the claim identified by token. It
-// touches the row only while token is the running intent's current unclaim
-// token; otherwise it returns ErrIntentClaimLost and writes nothing.
 func (s *ExplorationStore) HeartbeatIntentClaim(id int64, token string) error {
 	res, err := s.db.Exec(`UPDATE exploration_nodes SET last_heartbeat_at=now()
 WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state='running' AND unclaim_token=$3`, id, s.expID, token)
@@ -1414,10 +1250,6 @@ WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state='running' AND uncl
 }
 
 // SettleIntentClaim is the fenced write of a worker's intent result: it moves
-// the running intent to state and releases the claim, but only while token is
-// still the intent's current unclaim token. A worker whose claim was taken over
-// gets ErrIntentClaimLost and nothing is written. ErrIntentStateConflict means
-// the claim is still the caller's but the intent left 'running' concurrently.
 func (s *ExplorationStore) SettleIntentClaim(id int64, token, state string) error {
 	terminal := state == "done" || state == "blocked" || state == "exhausted" || state == "stopped"
 	res, err := s.db.Exec(`UPDATE exploration_nodes
@@ -1427,8 +1259,6 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state='running' AND uncl
 }
 
 // SettleIntentClaimBlocked is the fenced counterpart of SetIntentBlockedReason:
-// it settles the running intent as blocked with reason under the same token
-// check as SettleIntentClaim.
 func (s *ExplorationStore) SettleIntentClaimBlocked(id int64, token, reason string) error {
 	res, err := s.db.Exec(`UPDATE exploration_nodes
 SET state='blocked', blocked_reason=NULLIF($1,''), completed_at=now(), unclaim_token=NULL
@@ -1437,7 +1267,6 @@ WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state='running' AND uncl
 }
 
 // settleIntentClaimResult turns a fenced settle that matched no row into the
-// explicit rejection: claim lost unless the token is still the current one.
 func (s *ExplorationStore) settleIntentClaimResult(id int64, token string, res sql.Result, err error) error {
 	if err != nil {
 		return err
@@ -1478,7 +1307,6 @@ func (s *ExplorationStore) Stats() (map[string]int, error) {
 // --- activity (poll by global id cursor) ---
 
 // queryRower is the subset of *sql.DB and *sql.Tx that AppendActivity needs,
-// so a replay can insert the activity and delete the outbox row together.
 type queryRower interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
@@ -1503,14 +1331,6 @@ RETURNING id`, s.expID, a.NodeID, utf8Clean(a.Worker), utf8Clean(a.Kind), utf8Cl
 }
 
 // ExplorationDiag probes, at the moment of an activity FK violation (23503), why the
-// parent row is unreachable. It reports whether the exploration row still exists, how
-// many task rows reference it (a live task should keep exactly 1 — and RESTRICT on
-// tasks.exploration_id means the exploration CANNOT be deleted while that row lives),
-// and the current MAX(explorations.id). Together these tell apart the failure modes:
-//   - expExists=false, taskRefs=0 → the whole row set is gone (DB reset / wrong DB).
-//   - expExists=false, taskRefs=1 → impossible under RESTRICT; would mean a broken FK.
-//   - expExists=true              → the write's expID is NOT this exploration (stale/
-//     wrong id in the in-memory store); compare against Store.ID().
 func (d *DB) ExplorationDiag(expID int64) (expExists bool, taskRefs int, maxExpID int64, err error) {
 	err = d.QueryRow(`SELECT
 		EXISTS(SELECT 1 FROM explorations WHERE id=$1),
@@ -1520,7 +1340,6 @@ func (d *DB) ExplorationDiag(expID int64) (expExists bool, taskRefs int, maxExpI
 }
 
 // TokenTotal sums token usage across ALL workers for this exploration (whole-task
-// total). Same source as TokenStatsByWorker (kind='result' rows), just ungrouped.
 func (s *ExplorationStore) TokenTotal() (TokenUsage, error) {
 	var u TokenUsage
 	err := s.db.QueryRow(`SELECT
@@ -1532,8 +1351,6 @@ func (s *ExplorationStore) TokenTotal() (TokenUsage, error) {
 }
 
 // TokenTotalsAll returns the whole-task token total for every exploration in one
-// query (exploration_id → total), so the task list can show per-task consumption
-// without a query per row.
 func (d *DB) TokenTotalsAll() (map[int64]TokenUsage, error) {
 	rows, err := d.Query(`SELECT exploration_id,
 		COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
@@ -1556,10 +1373,6 @@ func (d *DB) TokenTotalsAll() (map[int64]TokenUsage, error) {
 }
 
 // LastActivityAll returns the unix time of the most recent activity per
-// exploration (exploration_id → max created_at epoch), one query for all tasks.
-// Persisted (unlike Engine.LastActivity's in-memory map), so it survives restarts
-// and gives terminal-state tasks a stable "ran until" time for computing run
-// duration.
 func (d *DB) LastActivityAll() (map[int64]int64, error) {
 	rows, err := d.Query(`SELECT exploration_id, EXTRACT(EPOCH FROM MAX(created_at))::bigint FROM activity GROUP BY exploration_id`)
 	if err != nil {
@@ -1581,8 +1394,6 @@ func (d *DB) LastActivityAll() (map[int64]int64, error) {
 type GoalCounts struct{ Total, Met int }
 
 // FindingSeverityCounts breaks a task's findings down by severity for the task
-// list (records outside the severity whitelist or with an empty severity are
-// not counted in any bucket).
 type FindingSeverityCounts struct{ Critical, High, Medium, Low int }
 
 // TaskListMetrics contains the aggregates rendered in task lists.
@@ -1595,11 +1406,6 @@ type TaskListMetrics struct {
 }
 
 // taskListMetricsQuery is the select shared by TaskListMetricsAll and
-// TaskListMetrics; each appends its own WHERE on task. The lateral lookups use
-// the per-exploration indexes instead of grouping the complete activity history
-// on every poll. latest_activity orders by the column activity.created_at, so
-// idx_act_latest (exploration_id, created_at DESC) serves the LIMIT 1; ordering
-// by the output alias would sort every activity row of the task.
 const taskListMetricsQuery = `
 		SELECT task.exploration_id,
 		       COALESCE(token_metrics.input_tokens,0),
@@ -1692,8 +1498,6 @@ func (d *DB) TaskListMetricsAll() (map[int64]TaskListMetrics, error) {
 }
 
 // TaskListMetrics returns the same aggregates for the one live task of
-// exploration expID, with the same laterals as TaskListMetricsAll. A missing or
-// deleted task gives zero metrics, as a missing key of TaskListMetricsAll does.
 func (d *DB) TaskListMetrics(expID int64) (TaskListMetrics, error) {
 	_, metrics, err := scanTaskListMetrics(d.QueryRow(taskListMetricsQuery+` AND task.exploration_id=$1`, expID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -1703,7 +1507,6 @@ func (d *DB) TaskListMetrics(expID int64) (TaskListMetrics, error) {
 }
 
 // GoalCountsAll returns goal totals (total / met) per exploration id, one query
-// for all tasks — used by listTasks so the task list shows progress for every task.
 func (d *DB) GoalCountsAll() (map[int64]GoalCounts, error) {
 	rows, err := d.Query(`
 		SELECT exploration_id,
@@ -1729,7 +1532,6 @@ func (d *DB) GoalCountsAll() (map[int64]GoalCounts, error) {
 }
 
 // TokenStatsByWorker sums token usage per worker for this exploration (from the
-// kind='result' records that carry usage). Used by the per-agent token display.
 func (s *ExplorationStore) TokenStatsByWorker() ([]TokenUsage, error) {
 	rows, err := s.db.Query(`SELECT COALESCE(worker,''),
 		COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
@@ -1752,12 +1554,10 @@ func (s *ExplorationStore) TokenStatsByWorker() ([]TokenUsage, error) {
 }
 
 // TokenStatsBySession aggregates every persisted completed run, independent of
-// activity-history pagination. Main/planner use fixed keys; Worker executions use
-// their intent node id, even when a different work#N process handled a retry.
 func (s *ExplorationStore) TokenStatsBySession() ([]SessionTokenUsage, error) {
 	rows, err := s.db.Query(`SELECT
 		CASE
-			WHEN COALESCE(a.worker,'')='mainagent' THEN 'main:' || COALESCE(a.main_seg,0)::text
+			WHEN COALESCE(a.worker,'')='manager' THEN 'main:' || COALESCE(a.main_seg,0)::text
 			WHEN COALESCE(a.worker,'')='planner' THEN 'plan'
 			WHEN n.id IS NOT NULL THEN 'intent:' || n.id::text
 			ELSE ''
@@ -1768,7 +1568,7 @@ func (s *ExplorationStore) TokenStatsBySession() ([]SessionTokenUsage, error) {
 	LEFT JOIN exploration_nodes n
 	  ON n.id=a.node_id AND n.exploration_id=a.exploration_id AND n.kind='intent'
 	WHERE a.exploration_id=$1 AND a.kind='result'
-	  AND (COALESCE(a.worker,'') IN ('mainagent','planner') OR n.id IS NOT NULL)
+	  AND (COALESCE(a.worker,'') IN ('manager','planner') OR n.id IS NOT NULL)
 	GROUP BY session_key
 	ORDER BY session_key`, s.expID)
 	if err != nil {
@@ -1787,7 +1587,6 @@ func (s *ExplorationStore) TokenStatsBySession() ([]SessionTokenUsage, error) {
 }
 
 // ActivityList returns steps after sinceID (exclusive), optionally filtered by node.
-// Returns items and the new cursor (max id seen).
 func (s *ExplorationStore) ActivityList(nodeID *int64, sinceID int64, limit int) ([]Activity, int64, error) {
 	if limit <= 0 {
 		limit = 300
@@ -1823,17 +1622,11 @@ FROM activity WHERE exploration_id=$1 AND id>$2 ORDER BY id LIMIT $3`, s.expID, 
 }
 
 // ActivityContainingEvidence returns the newest activity recorded for nodeID
-// whose summary or full detail contains one of the given evidence lines (#124
-// row 1). ok is false when no recorded activity carries any of them. The match
-// is literal and case-sensitive: evidence has to quote the recorded output, not
-// paraphrase it. Callers pass only substantive lines, so a command name alone
-// cannot tie a claim to an activity.
 func (s *ExplorationStore) ActivityContainingEvidence(nodeID int64, lines []string) (id int64, createdAt time.Time, ok bool, err error) {
 	if nodeID <= 0 || len(lines) == 0 {
 		return 0, time.Time{}, false, nil
 	}
 	// One query across all lines: the newest matching activity wins, not the
-	// newest match for whichever line came first.
 	err = s.db.QueryRow(`SELECT id, created_at FROM activity a
 WHERE exploration_id=$1 AND node_id=$2
   AND EXISTS (SELECT 1 FROM unnest($3::text[]) AS line
@@ -1850,9 +1643,6 @@ ORDER BY id DESC LIMIT 1`, s.expID, nodeID, lines).Scan(&id, &createdAt)
 }
 
 // ToolResultActivityContainingEvidence returns the newest tool_result activity
-// recorded for nodeID in THIS exploration whose summary or detail contains one
-// of the given verbatim evidence lines. Restricting to kind='tool_result'
-// ensures assistant prose or thinking rows cannot corroborate tool_output facts.
 func (s *ExplorationStore) ToolResultActivityContainingEvidence(nodeID int64, lines []string) (id int64, createdAt time.Time, ok bool, err error) {
 	if nodeID <= 0 || len(lines) == 0 {
 		return 0, time.Time{}, false, nil
@@ -1873,9 +1663,6 @@ ORDER BY id DESC LIMIT 1`, s.expID, nodeID, lines).Scan(&id, &createdAt)
 }
 
 // ActivityMatchesProvenance checks that activityID exists in THIS task's
-// exploration with the expected provenance kind: when wantOperator is true,
-// the row must be a human turn (worker='user' AND kind='user'); otherwise it
-// must be a recorded tool_result row.
 func (s *ExplorationStore) ActivityMatchesProvenance(activityID int64, wantOperator bool) (bool, error) {
 	if activityID <= 0 {
 		return false, nil
@@ -1893,7 +1680,6 @@ WHERE exploration_id=$1 AND id=$2 AND kind='tool_result')`, s.expID, activityID)
 }
 
 // OperatorActivityContainingQuote matches the full quote in a human turn on
-// this intent. A worker can also emit kind=user when it asks for help.
 func (s *ExplorationStore) OperatorActivityContainingQuote(nodeID int64, quote string) (id int64, err error) {
 	if nodeID <= 0 || quote == "" {
 		return 0, nil
@@ -1909,9 +1695,6 @@ ORDER BY id DESC LIMIT 1`, s.expID, nodeID, quote).Scan(&id)
 }
 
 // ActivityListForTerminalIntent is the inherited, incremental-read boundary.
-// The intent state check and activity read happen in one statement so a source
-// intent reopened between API-level checks cannot expose its new in-flight trace.
-// Model reasoning and accounting rows are never inherited.
 func (s *ExplorationStore) ActivityListForTerminalIntent(nodeID, sinceID int64, limit int) ([]Activity, int64, error) {
 	if limit <= 0 {
 		limit = 300
@@ -1946,15 +1729,6 @@ func (s *ExplorationStore) ActivityListForTerminalIntent(nodeID, sinceID int64, 
 }
 
 // ActivitySessionFilter selects one UI "session" within a task's activity stream.
-// Exactly one field is meaningful:
-//   - Main == true  → the main-agent session (worker="mainagent") for one segment
-//     (MainSeg; nil/0 = the original segment, which also matches legacy NULL rows).
-//   - Worker != ""  → filter by worker name (Plan = "planner").
-//     The Goal Agent's round-0 decomposition is also persisted with
-//     worker="planner", so the Plan session fully covers Goal+Planner.
-//   - NodeID != nil → a Worker session, filtered by node_id (= intent id).
-//
-// A zero value (all empty) matches the whole task (no session filter).
 type ActivitySessionFilter struct {
 	Worker  string
 	NodeID  *int64
@@ -1972,9 +1746,9 @@ func (f ActivitySessionFilter) cond(argStart int) (string, []any) {
 			seg = *f.MainSeg
 		}
 		if seg == 0 { // original segment also owns legacy rows with NULL main_seg
-			return " AND worker='mainagent' AND COALESCE(main_seg,0)=0", nil
+			return " AND worker='manager' AND COALESCE(main_seg,0)=0", nil
 		}
-		return fmt.Sprintf(" AND worker='mainagent' AND main_seg=$%d", argStart), []any{seg}
+		return fmt.Sprintf(" AND worker='manager' AND main_seg=$%d", argStart), []any{seg}
 	case f.Worker != "":
 		return fmt.Sprintf(" AND worker=$%d", argStart), []any{f.Worker}
 	default:
@@ -1983,10 +1757,6 @@ func (f ActivitySessionFilter) cond(argStart int) (string, []any) {
 }
 
 // ActivityPage returns one page for reverse (newest-first) pagination of a session:
-// up to `limit` steps ending before id `before` (exclusive; before<=0 = the latest
-// page), returned in ASCENDING id order for direct display. hasMore reports whether
-// still-older steps exist before the returned window (so the client can stop loading
-// on scroll-up). Summary-only columns — detail is lazy-loaded via ActivityDetail.
 func (s *ExplorationStore) ActivityPage(f ActivitySessionFilter, before int64, limit int) ([]Activity, bool, error) {
 	if limit <= 0 {
 		limit = 200
@@ -2032,8 +1802,6 @@ ORDER BY id DESC LIMIT $%d`, cond, beforeArg, beforeArg, limitArg)
 }
 
 // ActivityPageForTerminalIntent is the inherited session-history boundary. It
-// combines ownership, terminal-state and row-kind checks in one query, closing
-// the race where a previously completed source intent is reopened before paging.
 func (s *ExplorationStore) ActivityPageForTerminalIntent(nodeID, before int64, limit int) ([]Activity, bool, error) {
 	if limit <= 0 {
 		limit = 200
@@ -2076,9 +1844,6 @@ func (s *ExplorationStore) ActivityPageForTerminalIntent(nodeID, before int64, l
 }
 
 // ActivityMaxID returns the task's current maximum activity id (0 when empty). It is
-// the task-level snapshot cursor handed to the SSE stream so history (id<=cursor) and
-// the live tail (id>cursor) meet with no gap — deliberately task-level, not per
-// session, since one SSE covers the whole task.
 func (s *ExplorationStore) ActivityMaxID() (int64, error) {
 	var max sql.NullInt64
 	err := s.db.QueryRow(`SELECT MAX(id) FROM activity WHERE exploration_id=$1`, s.expID).Scan(&max)
@@ -2089,9 +1854,6 @@ func (s *ExplorationStore) ActivityMaxID() (int64, error) {
 }
 
 // MainSession is one resettable main-agent conversation segment of a task. Segment 0
-// is the original session (implicit, never stored); further segments are created by
-// "New conversation" to start the main agent on a clean transcript while the
-// task's graph, assets and goal stay shared.
 type MainSession struct {
 	Seq       int       `json:"seq"`
 	CreatedAt time.Time `json:"created_at"`
@@ -2105,7 +1867,6 @@ func (s *ExplorationStore) CurrentMainSeg() (int, error) {
 }
 
 // ListMainSessions returns every main-session segment newest-first, always including
-// the implicit original segment 0. Segment 0 carries no stored timestamp.
 func (s *ExplorationStore) ListMainSessions() ([]MainSession, error) {
 	rows, err := s.db.Query(`SELECT seq, created_at FROM main_sessions WHERE exploration_id=$1 ORDER BY seq DESC`, s.expID)
 	if err != nil {
@@ -2128,8 +1889,6 @@ func (s *ExplorationStore) ListMainSessions() ([]MainSession, error) {
 }
 
 // NewMainSession creates the next main-session segment (seq = current+1) and returns
-// it. It touches only main_sessions — the task's exploration graph/assets/goal are
-// untouched, so the new session starts with a clean transcript over the same task.
 func (s *ExplorationStore) NewMainSession() (MainSession, error) {
 	var m MainSession
 	err := s.db.QueryRow(`
@@ -2150,8 +1909,6 @@ func (s *ExplorationStore) ActivityDetail(id int64) (string, error) {
 }
 
 // scanTrace reads the summary-only column set shared by the worker-trace tools
-// (ActivityTrace / ActivityTraceSearch). Detail is never selected here — it is
-// pulled separately, on demand, via ActivityByIDs.
 func scanTrace(rows *sql.Rows) ([]Activity, error) {
 	out := []Activity{}
 	for rows.Next() {
@@ -2167,9 +1924,6 @@ func scanTrace(rows *sql.Rows) ([]Activity, error) {
 const traceCols = `id, node_id, COALESCE(worker,''), COALESCE(kind,''), COALESCE(tool,''), is_error, COALESCE(summary,'')`
 
 // ActivityTrace lists one work's steps (by intent/node id) for the trace tools:
-// summaries only (detail is lazy — fetch via ActivityByIDs). thinking/usage rows
-// are dropped so the caller sees the work's actions + observations, not the
-// model's internal reasoning or token-accounting noise.
 func (s *ExplorationStore) ActivityTrace(nodeID int64, limit int) ([]Activity, error) {
 	if limit <= 0 {
 		limit = 500
@@ -2185,7 +1939,6 @@ ORDER BY id LIMIT $3`, s.expID, nodeID, limit)
 }
 
 // ActivityTraceForTerminalIntent returns one inherited work trace only while its
-// source intent is still terminal at query time.
 func (s *ExplorationStore) ActivityTraceForTerminalIntent(nodeID int64, limit int) ([]Activity, error) {
 	if limit <= 0 {
 		limit = 500
@@ -2205,9 +1958,6 @@ func (s *ExplorationStore) ActivityTraceForTerminalIntent(nodeID int64, limit in
 }
 
 // ActivityTraceSearch finds steps whose summary OR detail matches q
-// (case-insensitive), returning summaries only. nodeID != nil scopes to one work;
-// nil searches across ALL works (node_id IS NOT NULL — planner/main steps have no
-// node_id, so this cleanly means "worker traces"). thinking/usage rows dropped.
 func (s *ExplorationStore) ActivityTraceSearch(nodeID *int64, q string, limit int) ([]Activity, error) {
 	if limit <= 0 {
 		limit = 100
@@ -2232,7 +1982,6 @@ AND (summary ILIKE $2 OR detail ILIKE $2) ORDER BY id LIMIT $3`, s.expID, like, 
 }
 
 // ActivityTraceSearchForTerminalIntent is the scoped inherited search variant;
-// terminal eligibility is evaluated by the same statement that reads the rows.
 func (s *ExplorationStore) ActivityTraceSearchForTerminalIntent(nodeID int64, q string, limit int) ([]Activity, error) {
 	if limit <= 0 {
 		limit = 100
@@ -2254,7 +2003,6 @@ func (s *ExplorationStore) ActivityTraceSearchForTerminalIntent(nodeID int64, q 
 }
 
 // ActivityTraceSearchTerminalIntents searches inherited worker history without
-// exposing planner/main rows or work that is still open/running in the source.
 func (s *ExplorationStore) ActivityTraceSearchTerminalIntents(q string, limit int) ([]Activity, error) {
 	if limit <= 0 {
 		limit = 100
@@ -2276,7 +2024,6 @@ func (s *ExplorationStore) ActivityTraceSearchTerminalIntents(q string, limit in
 }
 
 // AssetRef is a compact exploration node (intent/fact/finding) that references an
-// asset via an anchor — for the coverage graph's node drawer.
 type AssetRef struct {
 	ID           int64  `json:"id"`
 	Kind         string `json:"kind"`
@@ -2287,7 +2034,6 @@ type AssetRef struct {
 }
 
 // AssetRefs returns the intents / facts / findings in THIS exploration anchored to
-// the given asset id (newest first) — what this task tested / concluded about it.
 func (s *ExplorationStore) AssetRefs(assetID int64) ([]AssetRef, error) {
 	if assetID <= 0 {
 		return []AssetRef{}, nil
@@ -2323,9 +2069,6 @@ ORDER BY en.id DESC`, assetID, s.expID)
 }
 
 // ActivityTraceSearchExcluding keyword-searches every node's steps in this
-// exploration EXCEPT one node's own (excludeNodeID) — so a worker's
-// search_all_worker_traces doesn't return its own in-progress trace (which is
-// already in its context). excludeNodeID<=0 → no exclusion (searches all nodes).
 func (s *ExplorationStore) ActivityTraceSearchExcluding(excludeNodeID int64, q string, limit int) ([]Activity, error) {
 	if excludeNodeID <= 0 {
 		return s.ActivityTraceSearch(nil, q, limit)
@@ -2346,8 +2089,6 @@ AND (summary ILIKE $3 OR detail ILIKE $3) ORDER BY id LIMIT $4`, s.expID, exclud
 }
 
 // ActivityByIDs loads full detail for specific step ids (the trace drill-down),
-// scoped to this exploration. thinking rows are skipped (never returned, even if
-// their id is asked for). Order is ascending id, not the input order.
 func (s *ExplorationStore) ActivityByIDs(ids []int64) ([]Activity, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -2377,9 +2118,6 @@ FROM activity WHERE exploration_id=$1 AND kind<>'thinking' AND id IN (`+strings.
 }
 
 // ActivityByIDsForTerminalIntents is the inherited-detail read boundary. It
-// deliberately excludes node-less planner/main rows, non-intent activities, live
-// source work, and thinking. Local callers that need legacy behavior use
-// ActivityByIDs instead.
 func (s *ExplorationStore) ActivityByIDsForTerminalIntents(ids []int64) ([]Activity, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -2413,8 +2151,6 @@ func (s *ExplorationStore) ActivityByIDsForTerminalIntents(ids []int64) ([]Activ
 }
 
 // AddStandaloneFinding writes a finding to the standalone findings table, which
-// persists across task deletion (task_id / node_id become NULL when the task or
-// exploration node is deleted). taskID and nodeID may be 0 (stored as NULL).
 func (s *ExplorationStore) AddStandaloneFinding(taskID, nodeID int64, vulnclass, name, severity, summary, evidence, worker string, assetIDs []int64) (int64, error) {
 	return s.db.AddFinding(taskID, nodeID, vulnclass, name, severity, summary, evidence, worker, assetIDs)
 }
@@ -2423,4 +2159,30 @@ func (s *ExplorationStore) AddStandaloneFinding(taskID, nodeID int64, vulnclass,
 func (s *ExplorationStore) UpdateNodePayload(id int64, raw json.RawMessage) error {
 	_, err := s.db.Exec(`UPDATE exploration_nodes SET payload=$1, content_version=content_version+1 WHERE id=$2 AND exploration_id=$3`, string(raw), id, s.expID)
 	return err
+}
+
+// DiscardOpenIntent compensates a follow-up creation when task admission fails.
+func (s *ExplorationStore) DiscardOpenIntent(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM activity WHERE exploration_id=$1 AND node_id=$2`, s.expID, id); err != nil {
+		return err
+	}
+	res, err := tx.Exec(`DELETE FROM exploration_nodes
+		WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state='open'`, id, s.expID)
+	if err != nil {
+		return err
+	}
+	removed, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if removed != 1 {
+		return fmt.Errorf("open intent %d was not available for admission rollback", id)
+	}
+	return tx.Commit()
 }
