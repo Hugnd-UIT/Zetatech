@@ -9,7 +9,7 @@ export const APP_CONFIG = {
   version: packageJson.version,
   copyright: `© ${year}, ZETATECH.`,
   meta: {
-    title: t("ZETATECH — Autonomous Penetration Testing Console"),
+    title: t("ZETATECH — Agentic pentesting console"),
     description: t("Console for the LLM-driven autonomous penetration testing system"),
   },
 };

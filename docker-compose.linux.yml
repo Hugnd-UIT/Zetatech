@@ -1,7 +1,7 @@
 # docker compose -f docker-compose.yml -f docker-compose.linux.yml up -d
 
 services:
-  zetatech:
+  app:
     dns:
       - 172.31.250.1
     depends_on:

@@ -14,7 +14,8 @@ import (
 	"strconv"
 )
 
-// Versioned migrations, applied by Open after schema.sql (rules in the package
+// Versioned migrations, applied by Open after schema.sql.
+//go:embed migrations/*.sql
 var embeddedMigrationFiles embed.FS
 
 // Embedded migration files that EnsureLLMRecordsTable / EnsureLLMUsageTable

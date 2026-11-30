@@ -9,7 +9,7 @@ docker compose exec -T postgres sh -c \
   'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < harden/rules.sql
 
-docker compose restart zetatech
+docker compose restart app
 
 docker compose exec -T postgres sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 SELECT id, name, action, priority, timeout_seconds, timeout_action

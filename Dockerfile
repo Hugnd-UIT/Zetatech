@@ -19,7 +19,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:dc40a13b61304647ed
 WORKDIR /src
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN for i in 1 2 3 4 5; do GOPROXY=https://proxy.golang.org,direct go mod download && exit 0; sleep 2; done; exit 1
 
 COPY . .
 COPY --from=web /src/web/out ./server/webui/dist
