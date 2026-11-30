@@ -1,7 +1,7 @@
 /**
- * api-recon coverage-mode preload script — reference template
+ * api-recon coverage-mode preload script â€” reference template
  *
- * ⚠ Not a turnkey product: adjust for the target site before injecting.
+ * âš  Not a turnkey product: adjust for the target site before injecting.
  * Common edits: loginPathRe, stubs, neutralize.fields/success, apiPattern, mockTier, forward
  *
  * document-start injection (CDP addScriptToEvaluateOnNewDocument or a userscript)
@@ -43,7 +43,7 @@
   function trunc(s, n) {
     n = n || CONFIG.respMax || 600;
     s = String(s == null ? '' : s);
-    return s.length > n ? s.slice(0, n) + '…' : s;
+    return s.length > n ? s.slice(0, n) + 'â€¦' : s;
   }
 
   function extractApiUrlsFromText(text) {

@@ -5,10 +5,7 @@ import "fmt"
 // TierConfig controls multi-tier consolidation.
 type TierConfig struct {
 	Enabled bool
-	// MaxTier is the terminal level, 2 or 3 (default 3). It is not an extension
-	// point — the tier rule prompts are hand-written per tier and stop at 3.
-	// It exists as a TEST lever: reaching the terminal-tier guard at MaxTier=3
-	// needs ~100 compressions of synthetic conversation, at MaxTier=2 about ten.
+	// MaxTier is the terminal level, 2 or 3 (default 3).
 	MaxTier Tier
 	// Tier2Trigger is how many active tier-1 blocks trigger a tier-2 nudge.
 	Tier2Trigger int
@@ -20,8 +17,7 @@ type TierConfig struct {
 type NudgeConfig struct {
 	// MaxContextLimitPct is the bottom of the pressure band.
 	MaxContextLimitPct float64
-	// MinContextLimitPct is both the first-sight floor and the usage floor for
-	// count-based tier triggers.
+	// MinContextLimitPct is both the first-sight floor and the usage floor for count-based tier triggers.
 	MinContextLimitPct float64
 	// EmergencyThresholdPct is where the voice turns urgent.
 	EmergencyThresholdPct float64
@@ -31,17 +27,14 @@ type NudgeConfig struct {
 	GrowthFloor int
 	GrowthCap   int
 
-	// MinGrowthFloor and MinGrowthRatio derive the cadence gate: how much the
-	// context must grow before another nudge is warranted.
+	// MinGrowthFloor and MinGrowthRatio derive the cadence gate: how much the context must grow before another nudge is war....
 	MinGrowthFloor int
 	MinGrowthRatio float64
 
-	// Tier2GrowthMultiplier scales the adaptive growth into the pending-token
-	// threshold for tier 2 and 3.
+	// Tier2GrowthMultiplier scales the adaptive growth into the pending-token threshold for tier 2 and 3.
 	Tier2GrowthMultiplier float64
 
-	// MinPressureBenefitTokens is the minimum reclaimable amount worth spending a
-	// turn on while under pressure. nil means max(5000, round(limit*0.01)).
+	// MinPressureBenefitTokens is the minimum reclaimable amount worth spending a turn on while under pressure.
 	MinPressureBenefitTokens *int
 }
 
@@ -52,16 +45,13 @@ type TruncateConfig struct {
 
 // CompressConfig bounds what the model may submit.
 type CompressConfig struct {
-	// MinCompressRange is the per-batch character floor, applied atomically:
-	// a batch below it is rejected whole. Block-boundary ranges are exempt —
-	// tier 2/3 compress summaries, which are short by construction.
+	// MinCompressRange is the per-batch character floor, applied atomically: a batch below it is rejected whole.
 	MinCompressRange int
 	MinSummaryLength int
 	MaxSummaryLength int
 }
 
-// Config is the full knob set. DefaultConfig supplies values converged on
-// upstream over months of production use; changing one is rarely a good idea.
+// Config is the full knob set.
 type Config struct {
 	ModelContextLimit int
 
@@ -75,13 +65,11 @@ type Config struct {
 	// IsToolProtected, when set, extends ProtectedTools with a host predicate.
 	IsToolProtected func(toolName string) bool
 
-	// PreserveRecentMessages and PreserveRecentTokens define the soft protected
-	// zone at the tail of the conversation.
+	// PreserveRecentMessages and PreserveRecentTokens define the soft protected zone at the tail of the conversation.
 	PreserveRecentMessages int
 	PreserveRecentTokens   int
 
-	// MaxCompressAttempts is the consecutive failure/ignore limit before nudging
-	// is suppressed. Suppression lifts once the context grows by growthFloor.
+	// MaxCompressAttempts is the consecutive failure/ignore limit before nudging is suppressed.
 	MaxCompressAttempts int
 }
 
@@ -118,8 +106,7 @@ func DefaultConfig(modelContextLimit int) Config {
 	}
 }
 
-// ValidateConfig returns warnings, not errors: a questionable knob degrades
-// behaviour but must never take down a session. Callers log and continue.
+// ValidateConfig returns warnings, not errors: a questionable knob degrades behaviour but must never take down a session.
 func ValidateConfig(c Config) []string {
 	var w []string
 	add := func(format string, args ...any) { w = append(w, fmt.Sprintf(format, args...)) }
@@ -146,7 +133,7 @@ func ValidateConfig(c Config) []string {
 			c.Tiers.Tier3Trigger, c.Tiers.Tier2Trigger)
 	}
 	if c.Tiers.MaxTier != 2 && c.Tiers.MaxTier != 3 {
-		add("Tiers.MaxTier must be 2 or 3, got %d — the tier rule prompts only cover up to 3",
+		add("Tiers.MaxTier must be 2 or 3, got %d â€” the tier rule prompts only cover up to 3",
 			c.Tiers.MaxTier)
 	}
 	if c.Compress.MinSummaryLength >= c.Compress.MaxSummaryLength {

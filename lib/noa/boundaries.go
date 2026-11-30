@@ -6,12 +6,9 @@ import "fmt"
 type BoundaryKind string
 
 const (
-	// BoundaryMessage means both endpoints were message refs: raw conversation
-	// is being compressed, producing a tier-1 block.
+	// BoundaryMessage means both endpoints were message refs: raw conversation is being compressed, producing a tier-1 block.
 	BoundaryMessage BoundaryKind = "message"
-	// BoundaryBlock means at least one endpoint was a block id: existing blocks
-	// are being consolidated, producing a higher tier. Such a range is exempt
-	// from the per-batch character floor, since summaries are short by design.
+	// BoundaryBlock means at least one endpoint was a block id: existing blocks are being consolidated, producing a higher....
 	BoundaryBlock BoundaryKind = "block"
 )
 
@@ -24,10 +21,7 @@ type boundaryRef struct {
 	num int
 }
 
-// ParseBoundary classifies one endpoint of a requested range. Message refs and
-// block ids share the field, so the leading letter is what tells them apart —
-// without it "175" could mean either, and the whole tier mechanism would have
-// nothing to branch on.
+// ParseBoundary classifies one endpoint of a requested range.
 func ParseBoundary(s string) (boundaryRef, bool) {
 	if n, ok := RefToIndex(s); ok {
 		return boundaryRef{kind: BoundaryMessage, raw: IndexToRef(n), num: n}, true
@@ -40,17 +34,13 @@ func ParseBoundary(s string) (boundaryRef, bool) {
 	return boundaryRef{}, false
 }
 
-// BoundaryNotFoundKind explains why an endpoint could not be resolved. The
-// distinction drives which corrective text the model is given.
+// BoundaryNotFoundKind explains why an endpoint could not be resolved.
 type BoundaryNotFoundKind string
 
 const (
-	// NotFoundUnknown means the ref belongs to no message in this session: a
-	// typo, or a ref carried over from a different session generation. Refs are
-	// never reassigned, so a compression in this session cannot have caused it.
+	// NotFoundUnknown means the ref belongs to no message in this session: a typo, or a ref carried over from a different s....
 	NotFoundUnknown BoundaryNotFoundKind = "unknown"
-	// NotFoundConsumed means the ref is known but its content is already folded
-	// into a block — the model is trying to compress something twice.
+	// NotFoundConsumed means the ref is known but its content is already folded into a block â€” the model is trying to com....
 	NotFoundConsumed BoundaryNotFoundKind = "consumed"
 	// NotFoundInvalid means the string did not parse as a ref or block id.
 	NotFoundInvalid BoundaryNotFoundKind = "invalid"
@@ -70,8 +60,7 @@ type ResolvedRange struct {
 	StartIndex int
 	EndIndex   int
 	Kind       BoundaryKind
-	// MessageIDs are the ids inside [StartIndex, EndIndex], with rendered
-	// summaries excluded (they are projections, not content).
+	// MessageIDs are the ids inside [StartIndex, EndIndex], with rendered summaries excluded (they are projections, not con....
 	MessageIDs []string
 	// NestedBlockIDs are the active blocks whose anchor falls inside the span.
 	NestedBlockIDs []string
@@ -125,10 +114,7 @@ func newResolveContext(messages []CoreMessage, state CompressionState) *resolveC
 	return rc
 }
 
-// activeOwnerAnchor finds the visible anchor of an active block that absorbed a
-// child covering rawID. A ref that points into an absorbed child is not stale —
-// the content is still represented, just one tier up — so the endpoint snaps to
-// the owner rather than failing.
+// activeOwnerAnchor finds the visible anchor of an active block that absorbed a child covering rawID.
 func (rc *resolveContext) activeOwnerAnchor(rawID string) (int, string, bool) {
 	for _, owner := range rc.state.Blocks {
 		if !owner.Active || len(owner.DirectBlockIDs) == 0 {
@@ -200,9 +186,6 @@ func (rc *resolveContext) resolveAnchorIndex(ref boundaryRef) (int, string, *Bou
 }
 
 // ResolveBoundaries maps a requested range onto the current view.
-//
-// Reversed endpoints are swapped rather than rejected: the model meant a span,
-// and the order it wrote it in carries no information.
 func ResolveBoundaries(startRef, endRef string, messages []CoreMessage, state CompressionState) (ResolvedRange, *BoundaryNotFoundError) {
 	start, ok := ParseBoundary(startRef)
 	if !ok {

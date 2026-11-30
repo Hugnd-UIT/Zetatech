@@ -9,8 +9,7 @@ import (
 	"syscall"
 )
 
-// createNewProcessGroup isolates the child from our console so it survives the
-// per-turn context.
+// createNewProcessGroup isolates the child from our console so it survives the per-turn context.
 const createNewProcessGroup = 0x00000200 // CREATE_NEW_PROCESS_GROUP
 
 func setDetached(cmd *exec.Cmd) {

@@ -1,14 +1,4 @@
 // Package intercept implements the user-configurable tool-call interception layer.
-// Rules are loaded from the database, cached in memory, and evaluated in priority
-// order (highest first) on every PreToolUse event. Three actions are supported:
-//
-//   - allow: immediately permits the call, skipping lower-priority rules.
-//   - deny:  blocks the call and returns a message to the model.
-//   - ask:   blocks the call, creates an intercept_pending record, writes an
-//     activity to the active conversation, then waits for the user to approve or
-//     deny via the /api/intercept/pending/{id}/decide endpoint.
-//
-// The timeout behaviour is configurable at runtime via SetTimeoutConfig.
 package intercept
 
 import (
@@ -18,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,8 +22,7 @@ import (
 // ctxKey is the unexported context key type to avoid collisions.
 type ctxKey int
 
-// ConvIDKey stores the active conversation ID in a context.Context so the
-// interceptor can associate "ask" pending records with the right conversation.
+// ConvIDKey stores the active conversation ID in a context.Context so the interceptor can associate "ask" pending recor....
 const ConvIDKey ctxKey = 0
 
 // WithConvID returns a child context carrying convID.
@@ -56,9 +46,7 @@ const (
 
 type taskCtxInfo struct{ taskID, agentName string }
 
-// WithTaskContext injects task metadata and an emit function into ctx so that
-// HandleAsk can tag pending records and write intercept_request activities to
-// the task's exploration stream (making them appear inline in session transcripts).
+// WithTaskContext injects task metadata and an emit function into ctx so that HandleAsk can tag pending records and wri....
 func WithTaskContext(ctx context.Context, taskID, agentName string, emit func(db.Activity)) context.Context {
 	ctx = context.WithValue(ctx, taskInfoCtxKey, taskCtxInfo{taskID, agentName})
 	if emit != nil {
@@ -82,16 +70,10 @@ func taskEmitFromCtx(ctx context.Context) func(db.Activity) {
 // targetScopeCtxKey is a separate unexported key type for the target-gate scope.
 type targetScopeCtxKey struct{}
 
-// DefaultTargetWaitBound is how long a gated tool call may wait for a human
-// decision on an unpinned target before it fails with the request left open.
+// DefaultTargetWaitBound is how long a gated tool call may wait for a human decision on an unpinned target before it fa....
 const DefaultTargetWaitBound = 300 * time.Second
 
-// TargetScope is what an approval for an asset target is bound to: one task
-// (TaskID) or one conversation (ConversationID), never both. Enabled reports the
-// scope's opt-in flag and is read on every gated call; nil means the gate is off.
-// WaitBound caps the wait for a human decision; 0 means never wait.
-// Interceptor is the one that owns the gate of this session, so that code
-// holding only a context (an HTTP redirect callback) can reach it.
+// TargetScope is what an approval for an asset target is bound to: one task (TaskID) or one conversation (ConversationI....
 type TargetScope struct {
 	TaskID         string
 	ConversationID int64
@@ -102,8 +84,7 @@ type TargetScope struct {
 	AssessmentIdentity config.AssessmentIdentity // operator-configured identity of this task only
 }
 
-// WithTargetScope returns a child context carrying the target-gate scope of the
-// session that runs on it.
+// WithTargetScope returns a child context carrying the target-gate scope of the session that runs on it.
 func WithTargetScope(ctx context.Context, s TargetScope) context.Context {
 	return context.WithValue(ctx, targetScopeCtxKey{}, s)
 }
@@ -114,9 +95,7 @@ func TargetScopeFromContext(ctx context.Context) (s TargetScope, ok bool) {
 	return s, ok
 }
 
-// compiledRule is an InterceptRule with the regex pre-compiled (nil for string rules)
-// and the argv tokens pre-parsed (nil for non-argv rules). bad marks a deny or
-// ask rule whose pattern does not compile: it matches every call, as a deny.
+// compiledRule is an InterceptRule with the regex pre-compiled (nil for string rules) and the argv tokens pre-parsed (n....
 type compiledRule struct {
 	db.InterceptRule
 	re   *regexp.Regexp
@@ -124,8 +103,7 @@ type compiledRule struct {
 	bad  bool
 }
 
-// compileRule prepares a rule for matching. ok is false for a rule whose
-// pattern does not compile; see loadLocked for what happens to it.
+// compileRule prepares a rule for matching.
 func compileRule(r db.InterceptRule) (compiledRule, bool) {
 	cr := compiledRule{InterceptRule: r}
 	switch r.MatchType {
@@ -145,9 +123,7 @@ func compileRule(r db.InterceptRule) (compiledRule, bool) {
 	return cr, true
 }
 
-// pendingManager tracks in-flight approval requests via per-waiter channels. A
-// classic ask has one waiter; a target request can have several (every call
-// that names the same host waits on the same row).
+// pendingManager tracks in-flight approval requests via per-waiter channels.
 type pendingManager struct {
 	mu sync.Mutex
 	ch map[int64][]chan bool
@@ -193,19 +169,13 @@ func (p *pendingManager) remove(id int64, ch chan bool) {
 	p.ch[id] = waiters
 }
 
-// Reviewer runs the LLM fallback judge for one tool call and returns its verdict
-// as a Decision (Action ∈ allow|ask|deny; empty Action means the reply could not
-// be parsed). It is injected by the server layer so the intercept package stays
-// free of any llm dependency. profileID == 0 means "use the active/default profile".
+// Reviewer runs the LLM fallback judge for one tool call and returns its verdict as a Decision (Action âˆˆ allow|ask|de....
 type Reviewer func(ctx context.Context, profileID int64, prompt string, input ReviewInput) (Decision, error)
 
-// Completer runs one model completion for the closed-question judge and returns
-// the raw reply text and the profile it used. The reply is parsed and decided
-// here, in code; the server layer only carries the text.
+// Completer runs one model completion for the closed-question judge and returns the raw reply text and the profile it used.
 type Completer func(ctx context.Context, profileID int64, system, user string) (text string, usedProfileID int64, err error)
 
-// Interceptor loads intercept rules from the database and evaluates them on
-// tool calls. It is safe for concurrent use.
+// Interceptor loads intercept rules from the database and evaluates them on tool calls.
 type Interceptor struct {
 	db           *db.DB
 	mu           sync.RWMutex
@@ -215,38 +185,28 @@ type Interceptor struct {
 	pending      *pendingManager
 	reviewer     Reviewer  // nil = freeform LLM fallback judge not wired
 	completer    Completer // nil = closed-question judge not wired
-	// upstreamProxy reports whether target traffic leaves through an upstream
-	// egress proxy (nil = no). Injected by the server layer.
+	// upstreamProxy reports whether target traffic leaves through an upstream egress proxy (nil = no).
 	upstreamProxy func() bool
-	// toolProxy reports whether one tool's own configuration routes its traffic
-	// through a proxy (nil = no). Injected by the server layer.
+	// toolProxy reports whether one tool's own configuration routes its traffic through a proxy (nil = no).
 	toolProxy func(string) bool
-	// derivedExempt lists the endpoints of the platform's own services (nil =
-	// none). Injected by the server layer. See SetDerivedExemptions.
+	// derivedExempt lists the endpoints of the platform's own services (nil = none).
 	derivedExempt func() []string
-	// targets is what the target gate reads and writes; resolve resolves the
-	// names it checks. firstUse holds the exemptions and pin versions whose first
-	// use this process has logged.
+	// targets is what the target gate reads and writes; resolve resolves the names it checks.
 	targets  targetStore
 	resolve  *resolveCache
 	firstUse sync.Map
-	// dial is the base dialer of PinnedDialer: every connection it lets through
-	// is opened here. See SetBaseDialer.
+	// dial is the base dialer of PinnedDialer: every connection it lets through is opened here.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
-// SetUpstreamProxyCheck installs the function that reports whether an upstream
-// egress proxy is configured. Behind one the proxy chooses the address it
-// connects to, so a target approval given while it is set is name-only.
+// SetUpstreamProxyCheck installs the function that reports whether an upstream egress proxy is configured.
 func (i *Interceptor) SetUpstreamProxyCheck(f func() bool) {
 	i.mu.Lock()
 	i.upstreamProxy = f
 	i.mu.Unlock()
 }
 
-// SetToolProxyCheck installs the function that reports whether a tool sends its
-// own traffic through a proxy. The proxy then chooses the address it connects
-// to, so a target approval for that call is name-only. Passing nil disables it.
+// SetToolProxyCheck installs the function that reports whether a tool sends its own traffic through a proxy.
 func (i *Interceptor) SetToolProxyCheck(f func(string) bool) {
 	i.mu.Lock()
 	i.toolProxy = f
@@ -267,28 +227,22 @@ func (i *Interceptor) SetCompleter(c Completer) {
 	i.mu.Unlock()
 }
 
-// defaultEnabledTools is the hard-coded set of tools that enter the intercept
-// rule system when no intercept_enabled_tools setting has been saved.
+// defaultEnabledTools is the hard-coded set of tools that enter the intercept rule system when no intercept_enabled_too....
 var defaultEnabledTools = []string{
 	"Bash", "WebFetch", "web_search",
 	"shell_open", "shell_send",
 	"Write", "Edit", "MultiEdit",
-	// ExecuteExtraTool dispatches MCP and deferred tools, and Monitor starts a
-	// background command; both execute third-party or shell commands, so they
-	// belong in the default gate with the rest.
+	// ExecuteExtraTool dispatches MCP and deferred tools, and Monitor starts a background command; both execute third-party....
 	"ExecuteExtraTool", "Monitor",
 }
 
-// New creates an Interceptor backed by d. The rule cache is lazy-loaded on
-// first use.
+// New creates an Interceptor backed by d.
 func New(d *db.DB) *Interceptor {
 	return &Interceptor{db: d, pending: newPendingManager(),
 		targets: dbTargetStore{d}, resolve: newResolveCache(systemResolver{}), dial: baseDial}
 }
 
 // Invalidate clears the in-memory rule cache and the enabled-tools cache.
-// The next call to Match or IsToolEnabled will reload from the database.
-// Call this after any CRUD operation on rules or tool config.
 func (i *Interceptor) Invalidate() {
 	i.mu.Lock()
 	i.cached = nil
@@ -296,9 +250,7 @@ func (i *Interceptor) Invalidate() {
 	i.mu.Unlock()
 }
 
-// loadLocked reads the rules and the enabled-tools setting. It installs both or,
-// when either read fails, neither: the callers then fail closed (IsToolEnabled
-// answers true, the matchers deny). The error is logged once per outage.
+// loadLocked reads the rules and the enabled-tools setting.
 func (i *Interceptor) loadLocked() error {
 	rules, err := i.db.ListInterceptRules()
 	var val string
@@ -337,15 +289,12 @@ func (i *Interceptor) loadLocked() error {
 	return nil
 }
 
-// storeUnreadableDecision is what the matchers answer when the rules cannot be
-// loaded: a deny, so that a call is never let through unchecked.
+// storeUnreadableDecision is what the matchers answer when the rules cannot be loaded: a deny, so that a call is never....
 func storeUnreadableDecision() Decision {
 	return Decision{Action: "deny", Message: "the intercept rules could not be loaded, so the call cannot be checked; it is blocked until the rule store is readable again"}
 }
 
-// enabledToolsFromSetting maps the stored intercept_enabled_tools value to the
-// gate's set. A malformed value must not silently disable the gate, so it falls
-// back to the same defaults as an unset setting.
+// enabledToolsFromSetting maps the stored intercept_enabled_tools value to the gate's set.
 func enabledToolsFromSetting(val string, ok bool) map[string]bool {
 	m := make(map[string]bool, len(defaultEnabledTools))
 	for _, n := range defaultEnabledTools {
@@ -385,10 +334,7 @@ func (i *Interceptor) rules() ([]compiledRule, error) {
 	return i.cached, nil
 }
 
-// IsToolEnabled returns true if the named tool is in the intercept-enabled set
-// (i.e. it should enter the rule-matching path). Uses the same double-check lock
-// pattern as rules(). When the set cannot be loaded it answers true for every
-// tool, so the call reaches the rule path, where Match denies it.
+// IsToolEnabled returns true if the named tool is in the intercept-enabled set (i.e.
 func (i *Interceptor) IsToolEnabled(name string) bool {
 	i.mu.RLock()
 	if i.enabledTools != nil {
@@ -408,9 +354,7 @@ func (i *Interceptor) IsToolEnabled(name string) bool {
 	return i.enabledTools[name]
 }
 
-// GetEnabledTools returns the ordered list of tool names that are currently
-// configured to enter the intercept rule system. When the setting has never been
-// saved the hard-coded default list is returned.
+// GetEnabledTools returns the ordered list of tool names that are currently configured to enter the intercept rule system.
 func (i *Interceptor) GetEnabledTools() ([]string, error) {
 	val, ok, err := i.db.GetSetting("intercept_enabled_tools")
 	if err != nil {
@@ -428,8 +372,7 @@ func (i *Interceptor) GetEnabledTools() ([]string, error) {
 	return names, nil
 }
 
-// SetEnabledTools persists the list of tool names that should enter the intercept
-// rule system, then invalidates the cache so the next call picks up the new list.
+// SetEnabledTools persists the list of tool names that should enter the intercept rule system, then invalidates the cac....
 func (i *Interceptor) SetEnabledTools(tools []string) error {
 	b, err := json.Marshal(tools)
 	if err != nil {
@@ -461,7 +404,7 @@ type Decision struct {
 
 // --- LLM fallback judge ---
 
-// Judge settings keys (stored in the settings KV table). See docs §3.
+// Judge settings keys (stored in the settings KV table). See docs Â§3.
 const (
 	settingJudgeEnabled          = "llm_judge_enabled"
 	settingJudgeProfileID        = "llm_judge_profile_id"
@@ -473,15 +416,13 @@ const (
 	settingJudgeMode             = "llm_judge_mode"
 )
 
-// Judge modes: closed asks the code-owned questions and decides in code;
-// freeform is the original allow/ask/deny prompt.
+// Judge modes: closed asks the code-owned questions and decides in code; freeform is the original allow/ask/deny prompt.
 const (
 	JudgeModeClosed   = "closed"
 	JudgeModeFreeform = "freeform"
 )
 
-// Judge default values. A judge that fails never allows by default: an invalid
-// reply or a failed call goes to a human.
+// Judge default values.
 const (
 	defaultJudgeTimeoutSecs      = 15
 	defaultJudgeFailAction       = "ask"
@@ -489,8 +430,7 @@ const (
 	defaultJudgeAskTimeoutAction = "deny"
 )
 
-// JudgeConfig is the resolved LLM-fallback-judge configuration. Prompt is always
-// non-empty (falls back to DefaultJudgePrompt).
+// JudgeConfig is the resolved LLM-fallback-judge configuration.
 type JudgeConfig struct {
 	Enabled           bool   `json:"enabled"`
 	Mode              string `json:"mode"`       // closed|freeform
@@ -502,9 +442,7 @@ type JudgeConfig struct {
 	AskTimeoutAction  string `json:"ask_timeout_action"` // allow|deny
 }
 
-// judgeConfig reads the judge configuration from settings, applying defaults for
-// missing/invalid keys. Read fresh on each fallback judgement — the LLM call that
-// follows dwarfs a few KV reads, and freshness avoids a cache-invalidation path.
+// judgeConfig reads the judge configuration from settings, applying defaults for missing/invalid keys.
 func (i *Interceptor) judgeConfig() JudgeConfig {
 	c := JudgeConfig{
 		Enabled:           i.db.GetBool(settingJudgeEnabled, false),
@@ -556,12 +494,10 @@ func (i *Interceptor) getSettingChoice(key, def string, allowed ...string) strin
 	return def
 }
 
-// GetJudgeConfig returns the resolved judge configuration for the API/UI. Prompt
-// is the effective prompt (built-in template when unset), so the UI can prefill.
+// GetJudgeConfig returns the resolved judge configuration for the API/UI.
 func (i *Interceptor) GetJudgeConfig() JudgeConfig { return i.judgeConfig() }
 
-// SetJudgeConfig persists the judge configuration. An empty Prompt clears the
-// override (the built-in template is used again).
+// SetJudgeConfig persists the judge configuration.
 func (i *Interceptor) SetJudgeConfig(c JudgeConfig) error {
 	if err := i.db.SetBool(settingJudgeEnabled, c.Enabled); err != nil {
 		return err
@@ -573,8 +509,7 @@ func (i *Interceptor) SetJudgeConfig(c JudgeConfig) error {
 	if err := i.db.SetSetting(settingJudgeProfileID, strconv.FormatInt(c.ProfileID, 10)); err != nil {
 		return err
 	}
-	// Store the prompt only when it differs from the built-in template, so version
-	// updates to DefaultJudgePrompt flow through for users who never customized it.
+	// Store the prompt only when it differs from the built-in template, so version updates to DefaultJudgePrompt flow throu....
 	promptToStore := ""
 	if strings.TrimSpace(c.Prompt) != "" && strings.TrimSpace(c.Prompt) != strings.TrimSpace(DefaultJudgePrompt) {
 		promptToStore = c.Prompt
@@ -597,14 +532,7 @@ func (i *Interceptor) SetJudgeConfig(c JudgeConfig) error {
 	return nil
 }
 
-// Judge runs the LLM fallback judge for a tool call that matched no rule. It
-// returns (Decision, true) when the judge produced a terminal verdict, or
-// (Decision{}, false) when the fallback is disabled or not wired (caller then
-// keeps the current behavior: allow). In closed mode (the default) the decision
-// is code-owned and every failure is ask (see judgeClosed). In freeform mode a
-// model error or an unparseable reply falls back to the configured FailAction.
-// Ask verdicts carry the human-approval timeout so the existing HandleAsk
-// consumes them unchanged.
+// Judge runs the LLM fallback judge for a tool call that matched no rule.
 func (i *Interceptor) Judge(ctx context.Context, tool string, arguments json.RawMessage) (Decision, bool) {
 	cfg := i.judgeConfig()
 	i.mu.RLock()
@@ -644,8 +572,7 @@ func judgeWith(ctx context.Context, cfg JudgeConfig, rv Reviewer, cp Completer, 
 		// Never sets err and always returns allow, ask or deny: every failure is ask.
 		out, modelInput = judgeClosed(cctx, cp, cfg.ProfileID, policy, tool, arguments)
 	case contextErr != nil:
-		// Invalid current arguments cannot be reviewed faithfully, regardless of
-		// the configured model-failure strategy. A human must resolve the input.
+		// Invalid current arguments cannot be reviewed faithfully, regardless of the configured model-failure strategy.
 		out = Decision{Action: "ask", ModelFallback: true, Message: "review context incomplete, manual confirmation required: " + contextErr.Error()}
 	default:
 		modelInput, _ = json.Marshal(input)
@@ -660,7 +587,7 @@ func judgeWith(ctx context.Context, cfg JudgeConfig, rv Reviewer, cp Completer, 
 	default:
 		out = Decision{ProfileID: out.ProfileID, ModelFallback: true, Action: cfg.FailAction, Message: "model output unparsable, applying failure policy"}
 	}
-	// A model verdict never carries a rule; keep RuleID 0 (→ NULL) for history.
+	// A model verdict never carries a rule; keep RuleID 0 (â†’ NULL) for history.
 	out.RuleID = 0
 	if len(modelInput) > 0 {
 		out.ModelInput = modelInput
@@ -681,9 +608,7 @@ func judgeWith(ctx context.Context, cfg JudgeConfig, rv Reviewer, cp Completer, 
 	return out, true
 }
 
-// JudgeReason is the reason stored for a judge verdict: the model's message, or
-// a label for the action when it gave none, carrying db.ModelReasonPrefix so
-// the db readers record decision_source='model'.
+// JudgeReason is the reason stored for a judge verdict: the model's message, or a label for the action when it gave non....
 func JudgeReason(action, message string) string {
 	if message == "" {
 		return db.ModelReasonPrefix + " " + judgeActionLabel(action)
@@ -708,9 +633,6 @@ func judgeActionLabel(action string) string {
 }
 
 // Match evaluates the rule list (priority DESC) against a tool call.
-// Returns (Decision, true) for the first matching enabled rule, or
-// (Decision{}, false) if no rule matches. When the rules cannot be loaded it
-// returns a deny.
 func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	rules, err := i.rules()
 	if err != nil {
@@ -737,16 +659,10 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	return Decision{}, false
 }
 
-// builtinRulePrefix marks the rules seeded by the platform (db.seedDefaultInterceptRules
-// and its v2/v3 migrations).
+// builtinRulePrefix marks the rules seeded by the platform (db.seedDefaultInterceptRules and its v2/v3 migrations).
 const builtinRulePrefix = "[built-in]"
 
-// MatchBuiltin is Match restricted to the built-in deny rules: the enabled rules
-// whose name starts with "[built-in]" and whose action is deny, on the tools that
-// enter the rule system. It returns the first match in priority order. User rules,
-// allow and ask rules, and the judge are not consulted. The planner and the main
-// agent use it (#124, F11). An interceptor without a database and without loaded
-// rules matches nothing. When the rules cannot be loaded it returns a deny.
+// MatchBuiltin is Match restricted to the built-in deny rules: the enabled rules whose name starts with "[built-in]" an....
 func (i *Interceptor) MatchBuiltin(toolName string, input []byte) (Decision, bool) {
 	i.mu.RLock()
 	loaded := i.cached != nil
@@ -780,10 +696,7 @@ func (i *Interceptor) MatchBuiltin(toolName string, input []byte) (Decision, boo
 	return Decision{}, false
 }
 
-// SetRulesForTest installs rules (in priority order) as the loaded rule set, with
-// the default intercept-enabled tools, on an interceptor that may have no
-// database. It is a test seam for the guard package, which cannot reach the
-// unexported cache; production code loads the rules from the database.
+// SetRulesForTest installs rules (in priority order) as the loaded rule set, with the default intercept-enabled tools,....
 func (i *Interceptor) SetRulesForTest(rules []db.InterceptRule) {
 	out := []compiledRule{}
 	for _, r := range rules {
@@ -811,10 +724,6 @@ func ruleMatches(r compiledRule, toolName string, input []byte) bool {
 	}
 	if r.MatchType == "argv" {
 		// Bash only, on the parsed command; match_target is always tool_input.
-		// Allow rules stay strictly limited to a single simple command with
-		// exact derived prefix and denylist enforcement. Deny and ask rules
-		// walk every call in a compound Bash command, stripping known wrappers
-		// and recursing into eval / shell -c payloads.
 		if r.Action == "allow" {
 			if CheckArgvAllow(r.argv) != nil {
 				return false
@@ -852,12 +761,7 @@ func defaultMessage(action, name string) string {
 	}
 }
 
-// Log records an allow/deny rule or model decision into intercept_pending as an ALREADY-decided
-// row (status = "allowed" | "denied"), for observability. Unlike HandleAsk it does NOT
-// block and needs no user action — it makes explicit review decisions visible on the history
-// page (GET /api/intercept/history) and the task's intercept list. Best-effort: a DB
-// error is swallowed so logging never changes the tool call's outcome. The pending list
-// (status='pending') is unaffected, so it still shows only asks awaiting a decision.
+// Log records an allow/deny rule or model decision into intercept_pending as an ALREADY-decided row (status = "allowed"....
 func (i *Interceptor) Log(ctx context.Context, convID int64, dec Decision, toolName string, input []byte, status string) {
 	if i.db == nil {
 		return // no store to record into (SetRulesForTest)
@@ -870,14 +774,7 @@ func (i *Interceptor) Log(ctx context.Context, convID int64, dec Decision, toolN
 	}
 }
 
-// HandleAsk creates a pending approval record and blocks until the user decides
-// (via /api/intercept/pending/{id}/decide) or the per-rule timeout elapses.
-// Returns true if the user approved.
-//
-// convID == 0 means no active conversation (background pentest task). The
-// pending record is still created (conversation_id = NULL) so the approvals
-// page shows it and the sidebar badge lights up. The worker thread blocks just
-// like in a chat session — the user must visit the approvals page to unblock it.
+// HandleAsk creates a pending approval record and blocks until the user decides (via /api/intercept/pending/{id}/decide....
 func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision, toolName string, input []byte) bool {
 	ruleID := dec.RuleID
 	taskID, agentName := taskInfoFromCtx(ctx)
@@ -892,9 +789,7 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 	i.bindResult(ctx, pendingID, audit)
 	ch := i.pending.add(pendingID)
 	defer i.pending.remove(pendingID, ch)
-	// Polling clients can decide after INSERT commits but before the channel is
-	// registered. Re-read after registration so that decision cannot be lost;
-	// later decisions will be delivered through ch.
+	// Polling clients can decide after INSERT commits but before the channel is registered.
 	if saved, err := i.db.GetInterceptDetail(pendingID); err == nil && saved != nil && saved.Status != "pending" {
 		return saved.Status == "allowed" || (saved.Audit != nil && saved.Audit.EffectiveAction == "allow")
 	}
@@ -914,8 +809,7 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 		// Chat session: write inline card to the conversation stream.
 		_, _ = i.db.AppendConvActivity(convID, activity)
 	} else if taskEmit != nil {
-		// Task worker: emit to the exploration activity stream so it appears
-		// inline in the session transcript (the emit fn stamps NodeID + Worker).
+		// Task worker: emit to the exploration activity stream so it appears inline in the session transcript (the emit fn stam....
 		taskEmit(activity)
 	}
 
@@ -964,11 +858,7 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 
 var ErrAlreadyDecided = errors.New("approval already decided or does not exist; please refresh the list")
 
-// Decide resolves a pending request. Called by the HTTP decide endpoint.
-// approver (subject of the session token) and remoteAddr identify the human
-// behind the decision; they are recorded in the row's audit. On a target
-// request "allowed" also pins the addresses the request displayed, and both
-// values go to the pin: a human decision is the only thing that creates a pin.
+// Decide resolves a pending request.
 func (i *Interceptor) Decide(pendingID int64, allowed bool, approver, remoteAddr string) error {
 	status := "denied"
 	if allowed {
@@ -996,4 +886,17 @@ func (i *Interceptor) Decide(pendingID int64, allowed bool, approver, remoteAddr
 	}
 	i.pending.resolve(pendingID, allowed)
 	return nil
+}
+
+// ApplyAssessmentUserAgent adds the task's configured User-Agent unless explicitly supplied.
+func ApplyAssessmentUserAgent(req *http.Request) bool {
+	scope, ok := TargetScopeFromContext(req.Context())
+	if !ok || scope.TaskID == "" || scope.ConversationID != 0 || !scope.AssessmentIdentity.AllowsOrigin(req.URL) {
+		return false
+	}
+	if _, explicit := req.Header["User-Agent"]; explicit {
+		return false
+	}
+	req.Header.Set("User-Agent", scope.AssessmentIdentity.UserAgent())
+	return true
 }

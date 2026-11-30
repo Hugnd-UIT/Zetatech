@@ -11,8 +11,7 @@ type RebuildInput struct {
 	SessionID   string
 	ArchiveRoot string
 	CountTokens TokenCountFn
-	// CreatedAt and Now stamp rebuilt blocks; this package does not read the
-	// clock.
+	// CreatedAt and Now stamp rebuilt blocks; this package does not read the clock.
 	CreatedAt string
 	Now       int64
 }
@@ -22,31 +21,16 @@ type RebuildResult struct {
 	State CompressionState
 	// Replayed is how many compressions were reapplied.
 	Replayed int
-	// Skipped is how many recorded calls were passed over (they failed then, and
-	// replaying them would fail identically).
+	// Skipped is how many recorded calls were passed over (they failed then, and replaying them would fail identically).
 	Skipped  int
 	Warnings []string
 }
 
-// RebuildStateFromLog reconstructs compression state from the conversation
-// itself.
-//
-// This works — and needs no model — because the summaries were never derived
-// from anything: the model wrote them as arguments to its Compress calls, and
-// the host recorded those calls verbatim. Replaying the calls returns the
-// BYTE-IDENTICAL summaries, not an approximation of them.
-//
-// That is the practical difference from summarise-on-demand compaction, whose
-// summary is a model response: lose it and it must be regenerated, and the
-// regenerated text differs.
-//
-// Each call is replayed against the view AS IT WAS at that point, so refs
-// resolve the way they did originally.
+// RebuildStateFromLog reconstructs compression state from the conversation itself.
 func RebuildStateFromLog(in RebuildInput) RebuildResult {
 	res := RebuildResult{State: CreateInitialState(in.SessionID, in.ArchiveRoot)}
 
-	// A call whose result reported failure is skipped: it created nothing then
-	// and would create nothing now.
+	// A call whose result reported failure is skipped: it created nothing then and would create nothing now.
 	succeeded := map[string]bool{}
 	for _, m := range in.Messages {
 		if m.ContentType != CTToolResult || m.ToolName != CompressToolName || m.ToolCallID == "" {
@@ -69,9 +53,7 @@ func RebuildStateFromLog(in RebuildInput) RebuildResult {
 			continue
 		}
 
-		// Replay against the history up to and including this call. The refs in
-		// the arguments were resolved against that view, so anything later would
-		// shift what they point at.
+		// Replay against the history up to and including this call.
 		prefix := in.Messages[:i+1]
 		turn := ProcessTurn(ProcessTurnInput{
 			Messages: prefix, State: res.State, Config: in.Config, CountTokens: in.CountTokens,
@@ -95,10 +77,6 @@ func RebuildStateFromLog(in RebuildInput) RebuildResult {
 }
 
 // RunPruneOnly projects the view without any of the pressure machinery.
-//
-// Used when noa is switched off: the compression state still has to be applied
-// so the history stays the size it was compressed to, but nudging, truncation
-// and hide-compress-calls all belong to a system that is no longer running.
 func RunPruneOnly(msgs []CoreMessage, state CompressionState, cfg Config) ([]CoreMessage, CompressionState) {
 	ensureMaps(&state)
 	io := NodeIO{Messages: append([]CoreMessage(nil), msgs...), State: state}

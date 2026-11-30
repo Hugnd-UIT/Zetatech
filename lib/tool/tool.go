@@ -1,8 +1,4 @@
-// Package tool defines the CoreTool contract and the built-in file/shell tools
-// that give the agent its hands. Every tool is self-describing: a name and
-// description for the model, a JSON-Schema input, behavioral flags used by the
-// scheduler (read-only / concurrency-safe), a permission self-check, and a Call
-// method. New tools are built through Build, which applies fail-closed defaults.
+// Package tool defines the CoreTool contract and the built-in file/shell tools that give the agent its hands.
 package tool
 
 import (
@@ -22,30 +18,16 @@ type ProgressInfo struct {
 type ToolContext struct {
 	WorkingDir string
 	AgentID    string
-	// ToolUseID is the id of the tool_use block this call answers. Tools that
-	// need to refer back to their own call in the conversation — to anchor
-	// something to it, or to recognise it later — read it here.
+	// ToolUseID is the id of the tool_use block this call answers.
 	ToolUseID      string
 	MaxOutputChars int
-	// OutputDir, when set, makes oversized tool output spill to a file there
-	// (full content preserved) instead of being discarded by truncation; the
-	// tool returns a head + a pointer to the file. Empty disables spilling.
+	// OutputDir, when set, makes oversized tool output spill to a file there (full content preserved) instead of being disc....
 	OutputDir string
 	// Emit reports progress; may be nil. Safe to call from the tool goroutine.
 	Emit func(ProgressInfo)
-	// Tasks is the background-task manager for this session; may be nil (background
-	// execution disabled). Tools use it to spawn, read, and stop background work.
+	// Tasks is the background-task manager for this session; may be nil (background execution disabled).
 	Tasks *Manager
-	// Env holds extra "KEY=VALUE" entries injected into the environment of Bash
-	// subprocesses (both foreground and background). Applied on top of the parent
-	// process environment, so these override inherited values. Used e.g. to route
-	// child-command HTTP through a proxy + trust a CA, without affecting the
-	// agent's own process.
-	//
-	// Empty does NOT mean "inherit unchanged": children always get the
-	// non-interactive defaults (PAGER, GIT_PAGER, SYSTEMD_PAGER,
-	// DEBIAN_FRONTEND — see tool.nonInteractiveEnv), which override any value
-	// inherited for those four keys. Naming one here is how a host takes it back.
+	// Env holds extra "KEY=VALUE" entries injected into the environment of Bash subprocesses (both foreground and background).
 	Env []string
 }
 
@@ -55,21 +37,11 @@ func (tc *ToolContext) progress(msg string) {
 	}
 }
 
-// Result is the outcome of a tool call. Content is the tool_result payload fed
-// back to the model.
+// Result is the outcome of a tool call.
 type Result struct {
 	Content []llm.ContentBlock
 	IsError bool
-	// Extra holds additional messages the tool injects into the conversation
-	// right after its tool_result (e.g. the Skill tool emits the invoked skill's
-	// instructions as an independent user message rather than burying them in the
-	// tool_result). Appended in order; nil for ordinary tools.
-	//
-	// Extra is a privileged channel reserved for the host: it carries
-	// instructions the model must follow, so the untrusted-output boundary does
-	// not frame it (framing it would break skills). It must never carry target
-	// content or raw tool output; that goes in Content, which the boundary
-	// frames.
+	// Extra holds additional messages the tool injects into the conversation right after its tool_result (e.g.
 	Extra []llm.Message
 }
 
@@ -104,8 +76,7 @@ type CoreTool interface {
 	Call(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error)
 }
 
-// Spec declares a tool. Build fills unset behavioral fields with fail-closed
-// defaults (FR-04.2): not read-only, not concurrency-safe, requires approval.
+// Spec declares a tool.
 type Spec struct {
 	Name        string
 	Description string
@@ -116,18 +87,7 @@ type Spec struct {
 	Permissions func(ctx context.Context, input json.RawMessage, pc permission.Context) permission.Decision
 	Run         func(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error)
 
-	// RawInput hands Run whatever the model produced, skipping the schema check
-	// the harness otherwise applies first.
-	//
-	// Schema stays required and is still advertised to the model — the two are
-	// separate jobs. Schema tells the model what to send; validation decides what
-	// gets through. A tool that repairs malformed arguments itself needs the
-	// first and is defeated by the second: a truncated or fence-wrapped call is
-	// not valid JSON, so it would be rejected before Run ever saw it, and the
-	// repair could never run.
-	//
-	// Only set this on a tool that treats its input as untrusted bytes and
-	// answers every shape with a Result rather than an error.
+	// RawInput hands Run whatever the model produced, skipping the schema check the harness otherwise applies first.
 	RawInput bool
 }
 
@@ -142,10 +102,6 @@ func (t *builtTool) Prompt() string              { return t.spec.Prompt }
 func (t *builtTool) InputSchema() map[string]any { return t.spec.Schema }
 
 // AcceptsRawInput reports whether this tool parses its own arguments.
-//
-// Deliberately not on CoreTool: that interface is public, and adding a method
-// would break every host implementing it. The harness asks for it with an
-// optional type assertion, the same way it discovers ContextView.
 func (t *builtTool) AcceptsRawInput() bool { return t.spec.RawInput }
 
 func (t *builtTool) IsReadOnly(in json.RawMessage) bool {
@@ -176,8 +132,7 @@ func (t *builtTool) Call(ctx context.Context, in json.RawMessage, tc *ToolContex
 // readOnlyTrue / concurrentTrue are shared helpers for read tools.
 func always(json.RawMessage) bool { return true }
 
-// allowReadOnly is a permission self-check that auto-allows (used by read tools;
-// the pipeline also auto-allows read-only, this makes intent explicit).
+// allowReadOnly is a permission self-check that auto-allows (used by read tools; the pipeline also auto-allows read-onl....
 func allowReadOnly(context.Context, json.RawMessage, permission.Context) permission.Decision {
 	return permission.Allowed()
 }

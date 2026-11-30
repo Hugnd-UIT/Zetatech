@@ -1,10 +1,4 @@
-// Package llm defines a vendor-neutral message model and a pluggable Provider
-// interface, with adapters that speak the Anthropic Messages API and the OpenAI
-// Chat Completions API. The internal model mirrors Anthropic's content-block
-// shape (the richer superset, including thinking and structured tool results);
-// the OpenAI adapter translates at its boundary. This lets the harness be
-// written once against a single representation while remaining compatible with
-// any model reachable through either wire format.
+// Package llm defines a vendor-neutral message model and a pluggable Provider interface, with adapters that speak the A....
 package llm
 
 import "encoding/json"
@@ -25,23 +19,18 @@ const (
 	BlockThinking   BlockType = "thinking"
 	BlockToolUse    BlockType = "tool_use"
 	BlockToolResult BlockType = "tool_result"
-	// BlockRedactedThinking is Anthropic's encrypted thinking block. Its opaque
-	// Data must be replayed verbatim, like a thinking block's signature.
+	// BlockRedactedThinking is Anthropic's encrypted thinking block.
 	BlockRedactedThinking BlockType = "redacted_thinking"
 )
 
-// ContentBlock is one piece of message content. Which fields are populated
-// depends on Type. This is the Anthropic content-block union.
+// ContentBlock is one piece of message content.
 type ContentBlock struct {
 	Type BlockType `json:"type"`
 
 	// Text block.
 	Text string `json:"text,omitempty"`
 
-	// Thinking block (extended thinking). Anthropic requires the field to be
-	// named "thinking" (not "text") and requires "signature" when replaying
-	// the block in multi-turn history. The field is required even when empty
-	// (display-omitted thinking), so MarshalJSON always emits it for this type.
+	// Thinking block (extended thinking).
 	Thinking  string `json:"thinking,omitempty"`
 	Signature string `json:"signature,omitempty"`
 
@@ -53,32 +42,7 @@ type ContentBlock struct {
 	Name  string          `json:"name,omitempty"`
 	Input json.RawMessage `json:"input,omitempty"`
 
-	// ThoughtSignature is Gemini's opaque per-tool-call token, present on a
-	// tool_use block only when the model was reached through Gemini's
-	// OpenAI-compatible endpoint (generativelanguage.googleapis.com/.../openai).
-	// A Gemini thinking model requires this value to be echoed back verbatim on
-	// the same tool call when the turn is replayed in multi-turn history;
-	// otherwise the API rejects the request with "Function call is missing a
-	// thought_signature in functionCall parts."
-	// See https://ai.google.dev/gemini-api/docs/thinking#signatures.
-	//
-	// It is provider-scoped state that outlives the provider that issued it:
-	// transcripts persist llm.Message verbatim, so a session recorded against
-	// Gemini can be resumed, summarized or sub-agented with a DIFFERENT provider
-	// configured. Two consequences, handled in opposite ways:
-	//
-	//   - Anthropic: ContentBlock is marshaled straight into anthropicReq, so a
-	//     populated field would become an unknown key inside a tool_use block
-	//     and draw "Extra inputs are not permitted". filterThinkingBlocks
-	//     clears it on the way out; this field must never reach that wire.
-	//   - Other OpenAI-compatible gateways: toOpenAIMessages replays it
-	//     unconditionally, because the alternative — sniffing the base URL for
-	//     Google's host — silently drops the signature for anyone reaching
-	//     Gemini through a proxy or Vertex-style path, re-breaking the exact
-	//     rejection this field exists to prevent. Over-sending costs a 400 only
-	//     on a gateway that both forbids unknown fields AND is being fed a
-	//     history recorded elsewhere; that fails loudly and is recoverable,
-	//     whereas a dropped signature fails on every Gemini turn.
+	// ThoughtSignature is Gemini's opaque per-tool-call token, present on a tool_use block only when the model was reached....
 	ThoughtSignature string `json:"thought_signature,omitempty"`
 
 	// ToolResult: the outcome of a tool, fed back to the model.
@@ -87,11 +51,7 @@ type ContentBlock struct {
 	IsError   bool           `json:"is_error,omitempty"`
 }
 
-// MarshalJSON keeps the "thinking" key on thinking blocks even when it is
-// empty: Anthropic returns {"thinking":"","signature":...} when thinking
-// display is omitted, and replaying it without the key is rejected with
-// "missing field thinking". A thinking block is written in exactly the shape
-// Anthropic sends it; every other block marshals as before.
+// MarshalJSON keeps the "thinking" key on thinking blocks even when it is empty: Anthropic returns {"thinking":"","sign....
 func (b ContentBlock) MarshalJSON() ([]byte, error) {
 	if b.Type == BlockThinking {
 		return json.Marshal(struct {
@@ -166,12 +126,7 @@ func (u *Usage) Add(o Usage) {
 	u.CacheWriteTokens += o.CacheWriteTokens
 }
 
-// MergeEcho folds a usage report that may re-echo fields already counted by an
-// earlier event (Anthropic repeats the input side in message_start and
-// message_delta): echoed input/cache fields take the max instead of summing,
-// while output keeps accumulating. Emulations that report zeros in
-// message_start and real counts only in message_delta are thereby recovered
-// instead of lost.
+// MergeEcho folds a usage report that may re-echo fields already counted by an earlier event (Anthropic repeats the inp....
 func (u *Usage) MergeEcho(o Usage) {
 	u.OutputTokens += o.OutputTokens
 	if o.InputTokens > u.InputTokens {
@@ -194,22 +149,15 @@ type ToolSchema struct {
 
 // CompletionRequest is a single, provider-neutral model invocation.
 type CompletionRequest struct {
-	// System is the host-controlled system prompt, in segments. The SDK injects
-	// no presets (design decision 1). Segments are joined with blank lines.
+	// System is the host-controlled system prompt, in segments.
 	System []string
-	// DynamicBoundary is the index in System separating cacheable static prefix
-	// from per-request dynamic content; providers may set a cache breakpoint
-	// there (FR-02.2). 0 disables.
+	// DynamicBoundary is the index in System separating cacheable static prefix from per-request dynamic content; providers....
 	DynamicBoundary int
 	Messages        []Message
 	Tools           []ToolSchema
 	MaxTokens       int
 	Temperature     *float64
 	Stop            []string
-	// Thinking overrides the provider's thinking mode for THIS request only:
-	// "" inherits Config.ThinkingType; "enabled"/"disabled" force that mode.
-	// Compaction's summary call sets "disabled" so the summarizer never spends
-	// tokens on reasoning and never replays thinking blocks (which Anthropic
-	// rejects when thinking is off).
+	// Thinking overrides the provider's thinking mode for THIS request only: "" inherits Config.ThinkingType; "enabled"/"di....
 	Thinking string
 }

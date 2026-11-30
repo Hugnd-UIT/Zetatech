@@ -7,10 +7,6 @@ import (
 )
 
 // isRenderedSummaryMessage identifies a summary this package rendered.
-//
-// All four conditions are load-bearing. The id prefix alone would let a
-// host-authored message that happens to share the naming be silently deleted by
-// a rebuild, so role, content type and the header text are checked too.
 func isRenderedSummaryMessage(m CoreMessage) bool {
 	if !strings.HasPrefix(m.ID, SummaryIDPrefix) {
 		return false
@@ -20,8 +16,7 @@ func isRenderedSummaryMessage(m CoreMessage) bool {
 		strings.HasPrefix(m.Text, SummaryHeader)
 }
 
-// ArchiveTag renders the pointer that lets the model (or a human) find a
-// block's original content on disk. It is the last line of every summary.
+// ArchiveTag renders the pointer that lets the model (or a human) find a block's original content on disk.
 func ArchiveTag(b CompressionBlock) string {
 	var sb strings.Builder
 	sb.WriteString(`<noa-archive block="`)
@@ -38,13 +33,12 @@ func ArchiveTag(b CompressionBlock) string {
 	return sb.String()
 }
 
-// RenderSummaryMessage builds the message that stands in for a compressed
-// range: header, the model's summary, and the archive pointer.
+// RenderSummaryMessage builds the message that stands in for a compressed range: header, the model's summary, and the a....
 func RenderSummaryMessage(b CompressionBlock) CoreMessage {
 	var sb strings.Builder
 	sb.WriteString(SummaryHeader)
 	if b.Topic != "" {
-		sb.WriteString(" — ")
+		sb.WriteString(" â€” ")
 		sb.WriteString(b.Topic)
 	}
 	if s := strings.TrimSpace(b.Summary); s != "" {
@@ -61,8 +55,7 @@ func RenderSummaryMessage(b CompressionBlock) CoreMessage {
 	}
 }
 
-// prune replaces every compressed range with its summary and repairs whatever
-// the substitution broke.
+// prune replaces every compressed range with its summary and repairs whatever the substitution broke.
 func prune(io NodeIO, _ PipelineContext) NodeIO {
 	covered := CoveredMessageIDs(io.State)
 	if len(covered) == 0 {
@@ -70,18 +63,6 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 	}
 
 	// Reconcile the coverage set for integrity BEFORE anything is dropped.
-	// CoveredMessageIDs is the union over every active block's effective span, so
-	// it can slice a unit that a single block's compress-time turn-integrity check
-	// (run on that block's DIRECT ids) never saw whole — across two blocks, or
-	// after a tier promotion changed a block's effective coverage. Two units must
-	// stay wholly in or wholly out of coverage, or the rebuilt request is rejected:
-	//   - a thinking turn — an assistant act kept while its reasoning run is hidden
-	//     leaves a tool_calls message with no reasoning_content, which strict
-	//     thinking providers 400 on;
-	//   - a Compress exchange — its call is exempt from orphan stripping, so a
-	//     half-covered pair leaves an assistant tool_calls with no tool result.
-	// Both only ever un-cover messages, so neither can create a new split, and a
-	// single pass reaches a fixed point.
 	keepReasoningForVisibleTurns(io.Messages, covered)
 	keepCompressPairsWhole(io.Messages, covered)
 
@@ -113,8 +94,7 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 	for _, b := range ActiveBlocks(io.State) {
 		insertAt := 0
 		if i, ok := indexOf[SummaryMessageID(b.BlockID)]; ok {
-			// The summary is already in view — keep it where it is, so the byte
-			// layout stays stable across turns and the prefix cache holds.
+			// The summary is already in view â€” keep it where it is, so the byte layout stays stable across turns and the prefix c....
 			insertAt = i
 			anchoredSummaryIDs[SummaryMessageID(b.BlockID)] = true
 		} else {
@@ -132,8 +112,7 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 		anchors = append(anchors, anchor{insertAt: insertAt, block: b, blockNum: n})
 	}
 
-	// Stable order: by insertion point, then by block number so two blocks
-	// anchored at the same index always render in creation order.
+	// Stable order: by insertion point, then by block number so two blocks anchored at the same index always render in crea....
 	sort.SliceStable(anchors, func(i, j int) bool {
 		if anchors[i].insertAt != anchors[j].insertAt {
 			return anchors[i].insertAt < anchors[j].insertAt
@@ -150,9 +129,7 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 		}
 		switch {
 		case i == firstUserIndex:
-			// The first user message is the session's task definition. Losing it
-			// costs the model the reason it is doing any of this, so it survives
-			// even when a block claims to cover it.
+			// The first user message is the session's task definition.
 			out = append(out, m)
 		case covered[m.ID]:
 			// Replaced by the summary already emitted at this block's anchor.
@@ -175,10 +152,6 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 }
 
 // stripOrphanedToolCalls drops a tool call whose result is gone.
-//
-// Compress is exempt: its call is the addressable anchor of a block's summary in
-// the conversation flow, and it must survive even after hide-compress-calls has
-// removed the result.
 func stripOrphanedToolCalls(msgs []CoreMessage) []CoreMessage {
 	haveResult := map[string]bool{}
 	for _, m := range msgs {
@@ -197,8 +170,7 @@ func stripOrphanedToolCalls(msgs []CoreMessage) []CoreMessage {
 	return out
 }
 
-// stripOrphanedToolResults drops a result whose call is gone. Sent verbatim it
-// makes strict providers reject the request.
+// stripOrphanedToolResults drops a result whose call is gone.
 func stripOrphanedToolResults(msgs []CoreMessage) []CoreMessage {
 	haveCall := map[string]bool{}
 	for _, m := range msgs {
@@ -216,12 +188,7 @@ func stripOrphanedToolResults(msgs []CoreMessage) []CoreMessage {
 	return out
 }
 
-// stripOrphanedReasoning drops a reasoning run that no longer precedes an
-// assistant act.
-//
-// This is a hot path, not dead code: Norma projects thinking blocks explicitly,
-// and Anthropic rejects a replayed request whose thinking block has lost the
-// tool_use it belonged to.
+// stripOrphanedReasoning drops a reasoning run that no longer precedes an assistant act.
 func stripOrphanedReasoning(msgs []CoreMessage) []CoreMessage {
 	keep := make([]bool, len(msgs))
 	for i := range keep {
@@ -252,20 +219,7 @@ func stripOrphanedReasoning(msgs []CoreMessage) []CoreMessage {
 	return out
 }
 
-// keepReasoningForVisibleTurns un-covers the reasoning run of any turn that
-// keeps a visible assistant act.
-//
-// A thinking provider validates that every assistant message replaying tool_calls
-// carries the reasoning_content it was produced with. If coverage hides the run
-// while an act of the same turn survives, the rebuilt assistant message loses
-// that content and the request 400s ("reasoning_content ... must be passed back").
-// Widening the other way — hiding the act too — would drop work the model still
-// needs, so the run is freed to stay beside its act, not the act cut to match a
-// hidden run.
-//
-// A turn whose acts are ALL covered is left untouched: its reasoning stays
-// covered and, with nothing visible pointing back to it, stripOrphanedReasoning
-// removes it later.
+// keepReasoningForVisibleTurns un-covers the reasoning run of any turn that keeps a visible assistant act.
 func keepReasoningForVisibleTurns(msgs []CoreMessage, covered map[string]bool) {
 	for _, g := range ComputeTurnGroups(msgs) {
 		if len(g.ReasoningIdx) == 0 {
@@ -287,19 +241,7 @@ func keepReasoningForVisibleTurns(msgs []CoreMessage, covered map[string]bool) {
 	}
 }
 
-// keepCompressPairsWhole un-covers both halves of a Compress exchange whenever
-// coverage caught only one of them.
-//
-// AdjustBoundariesForToolPairs deliberately excludes Compress from range
-// widening — it is hard-protected and never itself compressed — so a range
-// boundary can fall between a Compress call and its result and leave the union
-// covering just one side. Because stripOrphanedToolCalls exempts the Compress
-// call, a covered-away result would strand that call as an unpaired tool_calls
-// message, which strict providers reject ("tool_calls must be followed by tool
-// messages"). Freeing both halves keeps the pair intact in the view.
-//
-// A pair with one half missing from msgs entirely cannot be reconciled here; the
-// provider-layer send guard is the final backstop for that.
+// keepCompressPairsWhole un-covers both halves of a Compress exchange whenever coverage caught only one of them.
 func keepCompressPairsWhole(msgs []CoreMessage, covered map[string]bool) {
 	callMsgID := map[string]string{}
 	resultMsgID := map[string]string{}
@@ -317,7 +259,7 @@ func keepCompressPairsWhole(msgs []CoreMessage, covered map[string]bool) {
 		cID, okCall := callMsgID[tcid]
 		rID, okResult := resultMsgID[tcid]
 		if !okCall || !okResult {
-			continue // a missing half — left to the send guard
+			continue // a missing half â€” left to the send guard
 		}
 		if covered[cID] != covered[rID] {
 			delete(covered, cID)

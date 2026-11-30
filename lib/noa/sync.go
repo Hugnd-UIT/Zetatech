@@ -1,11 +1,6 @@
 package noa
 
-// syncBlocks reconciles block liveness against the messages actually present,
-// and prunes the token snapshot down to live refs.
-//
-// A block goes inactive when it has been absorbed by a higher tier, or when
-// neither its covered messages nor its rendered summary are present any more
-// (the host trimmed history, or a resume started from a shorter view).
+// syncBlocks reconciles block liveness against the messages actually present, and prunes the token snapshot down to liv....
 func syncBlocks(io NodeIO, _ PipelineContext) NodeIO {
 	state := CloneState(io.State)
 
@@ -21,8 +16,7 @@ func syncBlocks(io NodeIO, _ PipelineContext) NodeIO {
 		}
 	}
 
-	// Snapshot pruning: entries for refs no longer in view are dead weight. The
-	// length check keeps the common case (nothing changed) allocation-free.
+	// Snapshot pruning: entries for refs no longer in view are dead weight.
 	if len(state.TokenSnapshot) != len(liveRefs) {
 		kept := make(map[string]int, len(liveRefs))
 		for ref, n := range state.TokenSnapshot {
@@ -53,8 +47,7 @@ func syncBlocks(io NodeIO, _ PipelineContext) NodeIO {
 	return io
 }
 
-// blockStillPresent reports whether a block still stands for something in view:
-// any covered message, or its own rendered summary.
+// blockStillPresent reports whether a block still stands for something in view: any covered message, or its own rendere....
 func blockStillPresent(b CompressionBlock, present map[string]bool) bool {
 	if present[SummaryMessageID(b.BlockID)] {
 		return true

@@ -8,8 +8,7 @@ import (
 	"syscall"
 )
 
-// setDetached puts the child in its own process group so it survives the
-// per-turn context and can be killed as a whole tree.
+// setDetached puts the child in its own process group so it survives the per-turn context and can be killed as a whole....
 func setDetached(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}

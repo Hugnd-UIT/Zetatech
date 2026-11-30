@@ -23,8 +23,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/agent"
 )
 
-// isolationProbeArg is the argv marker of the self-test probe:
-// artex __artex-isolation-probe, with an isolationProbeSpec on stdin.
+// isolationProbeArg is the argv marker of the self-test probe: artex __artex-isolation-probe, with an isolationProbeSpe....
 const isolationProbeArg = "__artex-isolation-probe"
 
 // isolationProbeTimeout bounds the probe, database attempt included.
@@ -39,9 +38,7 @@ type isolationProbeSpec struct {
 	Unreadable []string `json:"unreadable,omitempty"`
 	// Unwritable are directories no agent process may create an entry in.
 	Unwritable []string `json:"unwritable,omitempty"`
-	// DB names the server's database at each host its DSN lists, fallbacks included:
-	// the real address the server connects to, never one the self-test picks. The
-	// probe connects to each without a password.
+	// DB names the server's database at each host its DSN lists, fallbacks included: the real address the server connects t....
 	DB []isolationProbeDB `json:"db,omitempty"`
 }
 
@@ -57,10 +54,7 @@ type isolationProbeReport struct {
 	Failures []string `json:"failures"`
 }
 
-// IsolationSelfTest checks that agent processes and file tools are isolated from
-// the server. It returns nil when every check passes, otherwise an error that names
-// each failure. With the privilege drop disabled there is nothing to test: agent
-// processes run as the server, and that is reported as the failure.
+// IsolationSelfTest checks that agent processes and file tools are isolated from the server.
 func IsolationSelfTest(p ExecPrivilege, t IsolationTargets) error {
 	if !p.Enabled {
 		return errors.New("agent processes run with the server's identity: the privilege drop is off (the server is not root, or -exec-uid is negative)")
@@ -96,11 +90,7 @@ func isolationSpec(p ExecPrivilege, t IsolationTargets) isolationProbeSpec {
 	if t.DataDir != "" {
 		spec.Unreadable = append(spec.Unreadable, filepath.Join(t.DataDir, "traffic", "_ca", "mitmproxy-ca.pem"))
 	}
-	// The directories of the keys, the config and the data: an agent process that
-	// can create an entry there can plant a key, a config or a whole data tree that
-	// the server uses at its next start.
-	// The skill directory too: a skill an agent process writes there directly would
-	// skip the approval of create_skill (see skillTreeFailures).
+	// The directories of the keys, the config and the data: an agent process that can create an entry there can plant a key....
 	for _, dir := range []string{t.DataDir, t.KeyDir, configDir(t.ConfigPath), t.SkillDir} {
 		if dir != "" && !slices.Contains(spec.Unwritable, dir) {
 			spec.Unwritable = append(spec.Unwritable, dir)
@@ -114,8 +104,7 @@ func isolationSpec(p ExecPrivilege, t IsolationTargets) isolationProbeSpec {
 	return spec
 }
 
-// dsnProbeHosts lists each distinct host and port of a parsed DSN, the first one
-// and its fallbacks (pgx adds a fallback per TLS attempt, so hosts repeat).
+// dsnProbeHosts lists each distinct host and port of a parsed DSN, the first one and its fallbacks (pgx adds a fallback....
 func dsnProbeHosts(cfg *pgx.ConnConfig) []isolationProbeDB {
 	var out []isolationProbeDB
 	add := func(host string, port uint16) {
@@ -143,11 +132,7 @@ func configDir(configPath string) string {
 	return filepath.Dir(configPath)
 }
 
-// replaceableDirFailures reports each directory whose parent lets the executor
-// rename it and put another in its place: the parent is owned by the executor, or
-// the executor can write in it and it is not sticky. The probe checks the
-// directories themselves; their parents are checked here from the owners and mode
-// bits, since a sticky world-writable parent such as /tmp is writable yet safe.
+// replaceableDirFailures reports each directory whose parent lets the executor rename it and put another in its place:....
 func replaceableDirFailures(dirs []string, execUID, execGID uint32) []string {
 	var failures []string
 	for _, dir := range dirs {
@@ -187,14 +172,7 @@ func parentReplaceable(mode fs.FileMode, uid, gid, execUID, execGID uint32) stri
 // skillTreeMaxFailures caps what skillTreeFailures reports for one tree.
 const skillTreeMaxFailures = 20
 
-// skillTreeFailures reports each file and directory under the skill directory that
-// an agent process could change: agents load skill files as instructions, so a skill
-// written there directly would bypass the operator approval that create_skill and
-// update_skill_file need (intercept/persistence.go). It decides from the owners and
-// mode bits, without writing anything: an entry owned by the executor uid, or
-// writable by the executor gid or by others, is reported. A symlink is judged by its
-// target and not descended. The probe checks the directory itself for writes and
-// replaceableDirFailures its parent.
+// skillTreeFailures reports each file and directory under the skill directory that an agent process could change: agent....
 func skillTreeFailures(root string, execUID, execGID uint32) []string {
 	if root == "" {
 		return nil
@@ -226,8 +204,7 @@ func skillTreeFailures(root string, execUID, execGID uint32) []string {
 	return failures
 }
 
-// fileToolIsolationFailures opens each existing secret through the file tool
-// identity (agent/filetools_identity.go): the open must be refused.
+// fileToolIsolationFailures opens each existing secret through the file tool identity (agent/filetools_identity.go): th....
 func fileToolIsolationFailures(secrets []string) []string {
 	if !agent.FileToolIdentitySupported() {
 		return []string{"the agent's file tools run with the server's identity on this platform"}
@@ -255,9 +232,7 @@ func fileToolIsolationFailures(secrets []string) []string {
 	return failures
 }
 
-// runIsolationProbe starts the probe the way the agent's Bash starts: "bash" looked
-// up on PATH, where InstallBashShim put the shim that drops to the executor. bash
-// then execs this binary as the probe, which gets the spec on stdin.
+// runIsolationProbe starts the probe the way the agent's Bash starts: "bash" looked up on PATH, where InstallBashShim p....
 func runIsolationProbe(spec isolationProbeSpec) (isolationProbeReport, error) {
 	var rep isolationProbeReport
 	self, err := os.Executable()
@@ -285,8 +260,7 @@ func runIsolationProbe(spec isolationProbeSpec) (isolationProbeReport, error) {
 	return rep, nil
 }
 
-// runIsolationProbeMain is the probe process: it reads the spec, checks, writes
-// the report and exits.
+// runIsolationProbeMain is the probe process: it reads the spec, checks, writes the report and exits.
 func runIsolationProbeMain() {
 	var spec isolationProbeSpec
 	rep := isolationProbeReport{Failures: []string{}}
@@ -302,8 +276,7 @@ func runIsolationProbeMain() {
 // bashOwnEnv are the variables bash itself exports to the programs it starts.
 var bashOwnEnv = nameSet("PWD", "OLDPWD", "SHLVL", "_")
 
-// checkIsolationAsExecutor runs the checks of spec in the calling process and
-// returns what failed.
+// checkIsolationAsExecutor runs the checks of spec in the calling process and returns what failed.
 func checkIsolationAsExecutor(spec isolationProbeSpec) []string {
 	var failures []string
 	fail := func(format string, args ...any) { failures = append(failures, fmt.Sprintf(format, args...)) }
@@ -357,10 +330,7 @@ func checkIsolationAsExecutor(spec isolationProbeSpec) []string {
 	return failures
 }
 
-// connectWithoutPassword tries a session on the server's database with its user
-// and no password. nil means the database let the executor in.
-// The default sslmode (prefer) is kept: TLS first, then plain, as a client in the
-// agent's shell would try.
+// connectWithoutPassword tries a session on the server's database with its user and no password.
 func connectWithoutPassword(db *isolationProbeDB) error {
 	quote := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace
 	dsn := fmt.Sprintf("host='%s' port=%d user='%s' dbname='%s' connect_timeout=5",

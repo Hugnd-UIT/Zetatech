@@ -24,14 +24,12 @@ const (
 	ReasonConnectionHeader = "header named in Connection"
 )
 
-// Error classes: the only thing the engine reports about a failed rule. They
-// are the Reason of an error line and the Class of a LastError.
+// Error classes: the only thing the engine reports about a failed rule.
 const (
 	ErrClassInvalidURL = "invalid_url"     // a rewritten path and query is not a valid request URI
 	ErrClassExpansion  = "expansion_limit" // a replace result exceeds MaxExpansion
 	ErrClassPanic      = "panic"
-	// ErrClassTransport is recorded by the proxy, not the engine: the request a
-	// rule rewrote could not be sent or answered.
+	// ErrClassTransport is recorded by the proxy, not the engine: the request a rule rewrote could not be sent or answered.
 	ErrClassTransport = "transport_error"
 )
 
@@ -41,8 +39,7 @@ const (
 	SourceKindHook = "hook"
 )
 
-// TraceLine is one row of an exchange's rewrite trace, in order. An exchange is
-// rewritten when it has at least one applied line.
+// TraceLine is one row of an exchange's rewrite trace, in order.
 type TraceLine struct {
 	Phase       Phase
 	SourceKind  string // "rule" (default when empty) | "hook"
@@ -55,13 +52,10 @@ type TraceLine struct {
 	Field        string // "method", "url", "header:<Name>", "body" or "status"
 	Outcome      string
 	Reason       string
-	// BeforeHash and AfterHash are SHA-256 in hex. Once a sensitive action wrote
-	// the field they are the keyed fingerprint instead, or empty without a key.
+	// BeforeHash and AfterHash are SHA-256 in hex.
 	BeforeHash string
 	AfterHash  string
-	// After is the new value. It is nil for a sensitive action, for a field a
-	// sensitive action wrote earlier in the phase, and for every body line but
-	// the last one of the phase.
+	// After is the new value.
 	After []byte
 }
 
@@ -70,8 +64,7 @@ func sha256Hex(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// fingerprint is HMAC-SHA256 truncated to 128 bits. It is not comparable
-// between instances, and there is no unkeyed fallback.
+// fingerprint is HMAC-SHA256 truncated to 128 bits.
 func (s *Set) fingerprint(b []byte) string {
 	if len(s.traceKey) == 0 {
 		return ""

@@ -8,9 +8,7 @@ import (
 	"strings"
 )
 
-// NewMultiEdit builds the MultiEdit tool: applies a sequence of exact-string
-// replacements to one file atomically. Edits apply in order to the in-memory
-// content; if any fails to match, nothing is written.
+// NewMultiEdit builds the MultiEdit tool: applies a sequence of exact-string replacements to one file atomically.
 func NewMultiEdit() CoreTool {
 	return Build(Spec{
 		Name:        "MultiEdit",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -64,7 +65,6 @@ func (c *readyCache) check(ctx context.Context, ping func(context.Context) error
 }
 
 // ready reports PostgreSQL reachability without exposing connection details.
-// Its cached ping is bounded to one second and never runs application work.
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	ready := s.readyPG.check(r.Context(), func(ctx context.Context) error {
 		if s.m == nil || s.m.pg == nil {
@@ -77,4 +77,36 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusOK
 	}
 	writeJSON(w, status, map[string]bool{"ready": ready})
+}
+
+// BuildCommit is the full source commit, injected from cmd/zetatech (which gets it from -ldflags "-X main.revision=<sha>").
+var BuildCommit = ""
+
+// buildInfo is the build identity reported by GET /api/health.
+type buildInfo struct {
+	Version   string `json:"version"`
+	Commit    string `json:"commit,omitempty"`
+	GoVersion string `json:"go_version,omitempty"`
+	BuildTime string `json:"build_time,omitempty"`
+	Modified  bool   `json:"modified,omitempty"`
+}
+
+func currentBuildInfo(version, commit string) buildInfo {
+	bi := buildInfo{Version: version, Commit: commit}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		bi.GoVersion = info.GoVersion
+		for _, s := range info.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				if bi.Commit == "" {
+					bi.Commit = s.Value
+				}
+			case "vcs.time":
+				bi.BuildTime = s.Value
+			case "vcs.modified":
+				bi.Modified = s.Value == "true"
+			}
+		}
+	}
+	return bi
 }

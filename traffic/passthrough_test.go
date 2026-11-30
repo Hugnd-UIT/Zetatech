@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 func TestHostOnly(t *testing.T) {
@@ -23,7 +23,7 @@ func TestHostOnly(t *testing.T) {
 }
 
 func TestProxyCausedErr(t *testing.T) {
-	proxy := []string{
+	proxies := []string{
 		"protocol error: received DATA on a HEAD request",
 		"http2: server sent GOAWAY",
 		"malformed HTTP response",
@@ -33,7 +33,7 @@ func TestProxyCausedErr(t *testing.T) {
 		"read: connection reset by peer",
 		"context deadline exceeded",
 	}
-	for _, s := range proxy {
+	for _, s := range proxies {
 		if !proxyCausedErr(errors.New(s)) {
 			t.Errorf("expected proxy-caused: %q", s)
 		}
@@ -47,22 +47,22 @@ func TestProxyCausedErr(t *testing.T) {
 
 func TestMaybePassthroughFlagsHostOnce(t *testing.T) {
 	tr := &Traffic{}
-	f := &mproxy.Flow{Request: &mproxy.Request{URL: &url.URL{Host: "target.test:443"}}}
+	f := &proxy.Flow{Request: &proxy.Request{URL: &url.URL{Host: "target.test:443"}}}
 
-	// Target-caused error → do NOT flag (keep MITM + recording).
+	// Target-caused error â†’ do NOT flag (keep MITM + recording).
 	tr.maybePassthrough(f, errors.New("connection refused"))
 	if _, ok := tr.pass.Load("target.test"); ok {
 		t.Fatal("target-caused error must not flag passthrough")
 	}
 
-	// Proxy-caused error → flag the host for transparent passthrough.
+	// Proxy-caused error â†’ flag the host for transparent passthrough.
 	tr.maybePassthrough(f, errors.New("protocol error: received DATA on a HEAD request"))
 	if _, ok := tr.pass.Load("target.test"); !ok {
 		t.Fatal("proxy-caused error must flag passthrough")
 	}
 
 	// The shouldIntercept rule uses hostOnly(req.Host); the CONNECT host carries a
-	// port, so it must resolve to the same flagged key → intercept=false (tunnel).
+	// port, so it must resolve to the same flagged key â†’ intercept=false (tunnel).
 	if _, tunnel := tr.pass.Load(hostOnly("target.test:443")); !tunnel {
 		t.Fatal("flagged host must be recognized for the CONNECT form with port")
 	}

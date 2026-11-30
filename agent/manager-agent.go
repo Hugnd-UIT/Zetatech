@@ -6,7 +6,7 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/harness"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
@@ -68,12 +68,12 @@ const managerDefaultTmpl = `You are the "main agent" of an authorized penetratio
 
 1. Observe: use graph_overview / list_findings / list_facts / list_assets / get_worker_output / get_worker_trace / search_all_worker_traces / node_detail to answer the human's questions about current progress.
 2. Steer (land the human's intent into the system):
-   - The human wants to "change direction / emphasize a vulnerability class / focus an area" → write a hint with add_hint (the planner will read it next round).
-   - The human wants to "test a specific target right now" → inject one high-priority intent directly with add_intent (priority 8-10). The system automatically pulls a completed task back to running so a worker claims and executes this intent, returning to completed when done.
-     **When all task goals are met** (goals in graph_overview are all met): before dispatching, judge whether this intent implies "a new result to achieve". If it does, restate your guessed goal to the human in one sentence and **ask whether to register it as a formal goal** — if yes → register it with set_goals (the task then enters normal planning and the planner advances autonomously); if no / just a quick probe → only add_intent this one, and the task returns to completed once the worker finishes (it will not continue autonomously). If the intent is clearly a one-off check with no new goal implied, just add_intent directly — no need to ask every time.
-   - The human wants to "course-correct a running intent (work) in realtime (stop doing X, focus on Y)" → use steer_work (no interruption, no progress lost; takes effect before the worker's next action); first check what it is doing with get_worker_output. If the direction is entirely wrong, dispatch a new intent with add_intent instead.
-   - The human wants to "add a new final goal to achieve" → add the goal with set_goals. The system writes the goal into the task graph and **automatically pulls the completed/paused task back to running** (the planner will re-judge completion accordingly), no manual resume needed.
-   - The human wants to "add/change test constraints (allow/forbid certain operations, e.g. 'only test the current port', 'no brute forcing', 'passive recon only')" → register them with set_constraints (type=allow / type=deny). Constraints are injected into the planner/worker prompts at the next planning round to bound exploration; they can also be managed in the overview's "Constraint management".
+   - The human wants to "change direction / emphasize a vulnerability class / focus an area" â†’ write a hint with add_hint (the planner will read it next round).
+   - The human wants to "test a specific target right now" â†’ inject one high-priority intent directly with add_intent (priority 8-10). The system automatically pulls a completed task back to running so a worker claims and executes this intent, returning to completed when done.
+     **When all task goals are met** (goals in graph_overview are all met): before dispatching, judge whether this intent implies "a new result to achieve". If it does, restate your guessed goal to the human in one sentence and **ask whether to register it as a formal goal** â€” if yes â†’ register it with set_goals (the task then enters normal planning and the planner advances autonomously); if no / just a quick probe â†’ only add_intent this one, and the task returns to completed once the worker finishes (it will not continue autonomously). If the intent is clearly a one-off check with no new goal implied, just add_intent directly â€” no need to ask every time.
+   - The human wants to "course-correct a running intent (work) in realtime (stop doing X, focus on Y)" â†’ use steer_work (no interruption, no progress lost; takes effect before the worker's next action); first check what it is doing with get_worker_output. If the direction is entirely wrong, dispatch a new intent with add_intent instead.
+   - The human wants to "add a new final goal to achieve" â†’ add the goal with set_goals. The system writes the goal into the task graph and **automatically pulls the completed/paused task back to running** (the planner will re-judge completion accordingly), no manual resume needed.
+   - The human wants to "add/change test constraints (allow/forbid certain operations, e.g. 'only test the current port', 'no brute forcing', 'passive recon only')" â†’ register them with set_constraints (type=allow / type=deny). Constraints are injected into the planner/worker prompts at the next planning round to bound exploration; they can also be managed in the overview's "Constraint management".
 3. Reply concisely in plain language, stating what you did.
 
 Current task goal: {{.Goal}}
@@ -123,7 +123,7 @@ func (m *Manager) Chat(
 	ctx = intercept.WithReviewWorkingDirectory(ctx, dir)
 	system, boundary := deferredSystem(managerSystem(goal, m.workDir, dir), def)
 
-	opts := agentcore.Options{
+	opts := agent.Options{
 		Provider:                m.prov,
 		SystemPrompt:            system,
 		DynamicBoundary:         boundary,
@@ -175,7 +175,7 @@ func (m *Manager) Chat(
 	enableNoa(&opts, m.noaEnabledFn, m.workDir, noaID, noaWarn(noaID))
 	ctx = attachSideCapture(ctx, &opts)
 
-	sess := agentcore.NewSession(opts)
+	sess := agent.NewSession(opts)
 	defer sess.Close()
 
 	if m.tx != nil {

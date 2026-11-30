@@ -12,13 +12,7 @@ import (
 	"github.com/andybalholm/brotli"
 )
 
-// decodeBody undoes a single Content-Encoding layer (gzip, deflate or br) and
-// returns at most limit decoded bytes. The proxy records bodies as they crossed
-// the wire, so a compressed body has to be decoded before its text can be
-// indexed or matched. ok is false when the body is not encoded, the encoding is
-// unsupported or stacked, or nothing decodes. A truncated or corrupt stream
-// yields what decoded before the error. The output is bounded because the body
-// comes from the target.
+// decodeBody undoes a single Content-Encoding layer (gzip, deflate or br) and returns at most limit decoded bytes.
 func decodeBody(header http.Header, body []byte, limit int) (out []byte, ok bool) {
 	enc := strings.ToLower(strings.TrimSpace(header.Get("Content-Encoding")))
 	if enc == "" || enc == "identity" || len(body) == 0 || strings.Contains(enc, ",") {
@@ -51,9 +45,7 @@ func decodeBody(header http.Header, body []byte, limit int) (out []byte, ok bool
 	return out, true
 }
 
-// indexBody returns the full-text index text of a compressed body. ok is false
-// when the body is not one decodeBody handles, and the index text spill
-// computes stands. It does no locking, so callers run it before taking wmu.
+// indexBody returns the full-text index text of a compressed body.
 func indexBody(header http.Header, body []byte) (text string, ok bool) {
 	ct := header.Get("Content-Type")
 	if isBinaryBody(ct, nil) {

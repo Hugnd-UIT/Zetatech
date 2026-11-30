@@ -14,19 +14,14 @@ import (
 	"unicode/utf8"
 )
 
-// Workspace file manager — browse / view / edit / download / upload / delete the
-// shared work dir (s.m.dir), where all agents write their artifacts. Every path is
-// confined to the work dir root (traversal via ".." is neutralised). All routes sit
-// behind requireAuth (see Handler()).
+// Workspace file manager â€” browse / view / edit / download / upload / delete the shared work dir (s.m.dir), where all....
 
 const (
 	maxWorkspaceRead   = 2 << 20   // 2 MiB: files bigger than this aren't inlined for view/edit (download instead)
 	maxWorkspaceUpload = 512 << 20 // 512 MiB per upload request
 )
 
-// wsResolveConfined maps a user-supplied relative path to a canonicalized path
-// inside the work dir, resolving symlinks in every component and rejecting any
-// traversal, broken symlink, symlink loop, or target that escapes s.m.dir.
+// wsResolveConfined maps a user-supplied relative path to a canonicalized path inside the work dir, resolving symlinks....
 func (s *Server) wsResolveConfined(rel string) (confinedPath, bool) {
 	cp, err := resolveWithinRoot(s.m.dir, rel, true)
 	if err != nil {
@@ -38,17 +33,10 @@ func (s *Server) wsResolveConfined(rel string) (confinedPath, bool) {
 	return cp, true
 }
 
-// workspaceDeniedPrefixes are platform-internal subtrees under the data dir
-// that the workspace file manager must not expose. traffic/_ca holds the
-// capture proxy CA private key; traffic/_index holds the SQLite exchange index;
-// traffic/_blobs holds the captured bodies the index refers to by hash.
+// workspaceDeniedPrefixes are platform-internal subtrees under the data dir that the workspace file manager must not ex....
 var workspaceDeniedPrefixes = []string{"traffic/_ca", "traffic/_index", "traffic/_blobs"}
 
-// workspacePathDenied reports whether realPath lands in a platform-internal
-// subtree. It compares the canonicalized path relative to the real root, so a
-// symlink alias cannot reach a denied directory. Segments are lower-cased and
-// trailing dots/spaces are trimmed because Windows resolves those spellings to
-// the same directory.
+// workspacePathDenied reports whether realPath lands in a platform-internal subtree.
 func workspacePathDenied(realRoot, realPath string) bool {
 	rel, err := filepath.Rel(realRoot, realPath)
 	if err != nil {
@@ -71,9 +59,7 @@ func workspacePathDenied(realRoot, realPath string) bool {
 	return false
 }
 
-// workspaceHoldsDenied reports whether a platform-internal subtree lies beneath
-// path, so that removing path would remove it too. Segments are normalised as
-// in workspacePathDenied.
+// workspaceHoldsDenied reports whether a platform-internal subtree lies beneath path, so that removing path would remov....
 func workspaceHoldsDenied(realRoot, path string) bool {
 	rel, err := filepath.Rel(realRoot, path)
 	if err != nil {
@@ -159,8 +145,7 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "entries": out})
 }
 
-// GET /api/workspace/read?path=<rel> — inline text for view/edit. Binary or oversize
-// files return {binary:true}/{too_large:true} with no content (use download instead).
+// GET /api/workspace/read?path=<rel> â€” inline text for view/edit.
 func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -193,7 +178,7 @@ func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "size": fi.Size(), "binary": false, "content": string(data)})
 }
 
-// POST /api/workspace/write  {path, content} — create/overwrite a text file.
+// POST /api/workspace/write  {path, content} â€” create/overwrite a text file.
 func (s *Server) wsWrite(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Path    string `json:"path"`
@@ -246,8 +231,7 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "path": s.wsRel(abs)})
 }
 
-// DELETE /api/workspace/delete?path=<rel> — removes a file or a directory tree
-// (confined to the work dir; the root itself can't be deleted).
+// DELETE /api/workspace/delete?path=<rel> â€” removes a file or a directory tree (confined to the work dir; the root it....
 func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -258,8 +242,7 @@ func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "cannot delete the workspace root directory")
 		return
 	}
-	// entryPath is what RemoveAll removes: a symlink is removed as a link, a
-	// directory with everything beneath it.
+	// entryPath is what RemoveAll removes: a symlink is removed as a link, a directory with everything beneath it.
 	if workspaceHoldsDenied(cp.realRoot, cp.entryPath) {
 		writeErr(w, 400, "cannot delete a directory that holds platform data (the capture CA, index and blob store)")
 		return
@@ -275,7 +258,7 @@ func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// GET /api/workspace/download?path=<rel> — stream a file as an attachment.
+// GET /api/workspace/download?path=<rel> â€” stream a file as an attachment.
 func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	cp, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -294,7 +277,7 @@ func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, abs)
 }
 
-// POST /api/workspace/upload?path=<dir> — multipart form field "file" (one or more).
+// POST /api/workspace/upload?path=<dir> â€” multipart form field "file" (one or more).
 func (s *Server) wsUpload(w http.ResponseWriter, r *http.Request) {
 	dir, ok := s.wsResolveConfined(r.URL.Query().Get("path"))
 	if !ok {
@@ -358,10 +341,7 @@ func saveUpload(hdr *multipart.FileHeader, dest string) error {
 	return err
 }
 
-// refuseUploadSymlink rejects a destination that is already a symlink. os.Create
-// follows one, including a dangling link that Stat reports as missing, so an
-// agent that can write the uploads directory could aim the server's write at
-// another path. Lstat sees the link itself.
+// refuseUploadSymlink rejects a destination that is already a symlink.
 func refuseUploadSymlink(dest string) error {
 	fi, err := os.Lstat(dest)
 	if err != nil {

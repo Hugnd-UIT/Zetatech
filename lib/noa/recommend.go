@@ -5,13 +5,7 @@ import (
 	"strings"
 )
 
-// ComputeProtectedRefs is the SOFT protected zone: the tail of the conversation
-// the model must not compress, because the current step is probably still using
-// it.
-//
-// Distinct from Config.ProtectedTools, which is a hard, permanent exclusion.
-// This zone slides forward as the conversation grows — a message protected now
-// becomes compressible later.
+// ComputeProtectedRefs is the SOFT protected zone: the tail of the conversation the model must not compress, because th....
 func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config) map[string]bool {
 	out := map[string]bool{}
 	covered := CoveredMessageIDs(state)
@@ -33,9 +27,7 @@ func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config
 		if !ok || ref == BlockedRef {
 			continue
 		}
-		// Bulky, inherently re-obtainable output does not occupy a slot in the
-		// recency window — otherwise a single large Read would push everything
-		// else out of protection. It stays fully compressible either way.
+		// Bulky, inherently re-obtainable output does not occupy a slot in the recency window â€” otherwise a single large Read....
 		if IsNeverPreserveRecentTool(m) {
 			continue
 		}
@@ -59,8 +51,7 @@ func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config
 		}
 	}
 	if cfg.PreserveRecentMessages > 0 {
-		// The most recent user message carries the live instruction; compressing
-		// it changes the task.
+		// The most recent user message carries the live instruction; compressing it changes the task.
 		for i := len(visible) - 1; i >= 0; i-- {
 			if visible[i].isUser {
 				out[visible[i].ref] = true
@@ -71,8 +62,7 @@ func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config
 	return out
 }
 
-// Recommendation is what the nudge shows the model: what it may compress, what
-// it may not, and whether there is anything worth doing at all.
+// Recommendation is what the nudge shows the model: what it may compress, what it may not, and whether there is anythin....
 type Recommendation struct {
 	CompressibleRanges []RangeInfo
 	ProtectedRanges    []ProtectedRange
@@ -89,8 +79,7 @@ type scanned struct {
 	gapBefore bool
 }
 
-// BuildCompressibleRanges walks the view once and groups contiguous
-// compressible messages, breaking the run wherever something interrupts it.
+// BuildCompressibleRanges walks the view once and groups contiguous compressible messages, breaking the run wherever so....
 func BuildCompressibleRanges(msgs []CoreMessage, state CompressionState, cfg Config,
 	protectedRefs map[string]bool, count TokenCountFn) ([]RangeInfo, []ProtectedRange) {
 
@@ -115,8 +104,7 @@ func BuildCompressibleRanges(msgs []CoreMessage, state CompressionState, cfg Con
 	for _, m := range msgs {
 		ref, hasRef := state.MessageRefs.ByRaw[m.ID]
 		if m.ID == "" || !hasRef || ref == BlockedRef {
-			// Unaddressable: it interrupts nothing, because the model could not
-			// have named it either way.
+			// Unaddressable: it interrupts nothing, because the model could not have named it either way.
 			continue
 		}
 		switch {
@@ -158,10 +146,6 @@ func BuildCompressibleRanges(msgs []CoreMessage, state CompressionState, cfg Con
 }
 
 // groupCompressible cuts the scanned run into ranges.
-//
-// A group also breaks at a user message once the group already holds three
-// messages: user turns are natural seams, and a summary that spans several
-// unrelated requests is much harder to write well.
 func groupCompressible(items []scanned) []RangeInfo {
 	var out []RangeInfo
 	var cur *RangeInfo
@@ -202,9 +186,7 @@ func groupCompressible(items []scanned) []RangeInfo {
 	return out
 }
 
-// MergeRangesToThreshold coalesces adjacent ranges until each batch clears
-// minChars, so the model is not handed fragments that would fail the atomic
-// size gate the moment it submits them.
+// MergeRangesToThreshold coalesces adjacent ranges until each batch clears minChars, so the model is not handed fragmen....
 func MergeRangesToThreshold(ranges []RangeInfo, minChars int) []RangeInfo {
 	if minChars <= 0 || len(ranges) == 0 {
 		return ranges
@@ -250,9 +232,6 @@ func MergeRangesToThreshold(ranges []RangeInfo, minChars int) []RangeInfo {
 }
 
 // ViableRanges drops fragments too small to be worth a turn.
-//
-// Without this filter a tiny range dragged into a batch makes the whole batch
-// fail the character gate, and models tend to resubmit the identical batch.
 func ViableRanges(ranges []RangeInfo) []RangeInfo {
 	out := make([]RangeInfo, 0, len(ranges))
 	for _, r := range ranges {

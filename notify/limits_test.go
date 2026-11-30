@@ -128,16 +128,16 @@ func TestMessageLimitsApplyToDigestAssets(t *testing.T) {
 
 // TestFeishuUntruncatedItemStaysWithinBodyLimit is the guard that goes with
 // "0 = no truncation". Feishu custom bots reject a request body over 20 KB as a
-// whole, so an unbounded summary or asset list would not arrive shortened — it
+// whole, so an unbounded summary or asset list would not arrive shortened â€” it
 // would not arrive at all. The body measured here is the real one sent on the
 // wire, signature included.
 func TestFeishuUntruncatedItemStaysWithinBodyLimit(t *testing.T) {
 	const feishuBodyLimit = 20000
 
 	huge := limitsItem()
-	huge.DetailURL = "https://artex.local/function/findings/detail?id=42"
+	huge.DetailURL = "https://zetatech.local/function/findings/detail?id=42"
 	// 36000 bytes of CJK: also checks that the cut lands on a character boundary.
-	huge.Summary = strings.Repeat("漏洞摘要", 3000)
+	huge.Summary = strings.Repeat("æ¼æ´žæ‘˜è¦", 3000)
 	huge.Assets = nil
 	for i := 0; i < 1500; i++ {
 		huge.Assets = append(huge.Assets, "host"+itoa(i+1)+".example.com")
@@ -150,7 +150,7 @@ func TestFeishuUntruncatedItemStaysWithinBodyLimit(t *testing.T) {
 	}{
 		{"single push", Message{Items: []Item{huge}, Limits: &Limits{}}, 0},
 		{"digest whose first item is oversized", Message{
-			Batch: true, WindowMinutes: 30, HomeURL: "https://artex.local/function/findings",
+			Batch: true, WindowMinutes: 30, HomeURL: "https://zetatech.local/function/findings",
 			Items: []Item{huge, huge}, Limits: &Limits{},
 		}, 1},
 	}

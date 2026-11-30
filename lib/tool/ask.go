@@ -25,23 +25,18 @@ type Question struct {
 
 // Answer is the user's response to a Question.
 type Answer struct {
-	// Selected holds the chosen option label(s). For free-form input the host
-	// may return the typed text here.
+	// Selected holds the chosen option label(s).
 	Selected []string
 }
 
-// AskUserFunc is the host's question callback (a CLI prompt, a GUI, a web form,
-// or an automated policy). Like CanUseTool it is synchronous: the tool blocks
-// until it returns. The host decides the UI; the SDK only defines the contract.
+// AskUserFunc is the host's question callback (a CLI prompt, a GUI, a web form, or an automated policy).
 type AskUserFunc func(ctx context.Context, q Question) Answer
 
 // NewAskUserQuestion builds the AskUserQuestion tool bound to a host callback.
-// It lets the agent pause a long task to ask the user a structured question
-// (with options) and continue with the answer — without ending the turn.
 func NewAskUserQuestion(ask AskUserFunc) CoreTool {
 	return Build(Spec{
 		Name:        "AskUserQuestion",
-		Description: "Asks the user one or more multiple-choice questions and returns their answers. Use it when you genuinely need the user to decide between options to proceed — not for things you can determine yourself or sensible defaults.",
+		Description: "Asks the user one or more multiple-choice questions and returns their answers. Use it when you genuinely need the user to decide between options to proceed â€” not for things you can determine yourself or sensible defaults.",
 		Prompt:      "Provide each question with a short header, the question text, and 2-4 concise options (label + one-line description). Set multiSelect when several options may apply. Ask only when blocked on a decision that is the user's to make.",
 		Schema: map[string]any{
 			"type": "object",
@@ -52,7 +47,7 @@ func NewAskUserQuestion(ask AskUserFunc) CoreTool {
 					"items": map[string]any{
 						"type": "object",
 						"properties": map[string]any{
-							"header":      map[string]any{"type": "string", "description": "Very short label (≤12 chars)."},
+							"header":      map[string]any{"type": "string", "description": "Very short label (â‰¤12 chars)."},
 							"question":    map[string]any{"type": "string", "description": "The question to ask."},
 							"multiSelect": map[string]any{"type": "boolean", "description": "Allow multiple selections."},
 							"options": map[string]any{
@@ -73,8 +68,7 @@ func NewAskUserQuestion(ask AskUserFunc) CoreTool {
 			},
 			"required": []any{"questions"},
 		},
-		// Not concurrency-safe (it blocks on the user) and self-allowed (asking a
-		// question never needs a permission prompt of its own).
+		// Not concurrency-safe (it blocks on the user) and self-allowed (asking a question never needs a permission prompt of i....
 		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
 			return permission.Allowed()
 		},

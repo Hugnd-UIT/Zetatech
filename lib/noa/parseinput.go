@@ -6,9 +6,7 @@ import (
 	"strings"
 )
 
-// CompressParseKind classifies why parsing ended the way it did. The kind is
-// reported back so the model is told what shape its output was in, not just
-// that it failed.
+// CompressParseKind classifies why parsing ended the way it did.
 type CompressParseKind string
 
 const (
@@ -23,14 +21,6 @@ const (
 )
 
 // CompressParseDiagnostics records how the arguments arrived.
-//
-// Ok and Kind answer different questions and are both needed. Ok is "were
-// usable ranges recovered" — the only thing a caller should branch on. Kind is
-// "how did they arrive", which keeps the malformation visible in logs even when
-// the recovery succeeded. A salvaged parse is correctly both Ok and
-// ParseTruncated.
-//
-// Invariant: !Ok implies no ranges.
 type CompressParseDiagnostics struct {
 	Ok             bool
 	Kind           CompressParseKind
@@ -57,11 +47,6 @@ type CompressParseResult struct {
 const rawPrefixLen = 800
 
 // ParseCompressArgs decodes a Compress call as leniently as it safely can.
-//
-// Strict parsing here is not a virtue: a model's only compression attempt in a
-// long turn can arrive with a trailing comma, a stringified array, or a
-// truncated tail, and rejecting it loses the whole turn's compression. Each
-// layer below exists because some provider or model produced exactly that shape.
 func ParseCompressArgs(raw []byte) CompressParseResult {
 	res := CompressParseResult{}
 	d := &res.Diagnostics
@@ -78,8 +63,7 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 		return res
 	}
 
-	// Layer 1-2: the arguments may themselves be a JSON string, and may be
-	// wrapped in a markdown fence.
+	// Layer 1-2: the arguments may themselves be a JSON string, and may be wrapped in a markdown fence.
 	body := trimmed
 	var asString string
 	if json.Unmarshal([]byte(body), &asString) == nil {
@@ -89,8 +73,7 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 
 	obj, ok := tryParseLenient(body)
 	if !ok {
-		// Layer 6: salvage whole entries by bracket matching. This is what
-		// recovers a response the provider cut off mid-object.
+		// Layer 6: salvage whole entries by bracket matching.
 		if entries, salvaged := salvageContentEntries(body); salvaged {
 			d.Salvaged = true
 			d.Kind = ParseTruncated
@@ -122,19 +105,17 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 
 	res.Ranges = entriesToRanges(entries, res.TopLevelTopic, res.SummaryMaxChars, d)
 	if len(res.Ranges) == 0 && d.InvalidItems > 0 {
-		// Entries were present but none were usable — a malformed call.
+		// Entries were present but none were usable â€” a malformed call.
 		d.Kind = ParseNoValidRanges
 		return res
 	}
-	// An empty content list parses cleanly; it simply asks for nothing. Treating
-	// it as a failure would punish a well-formed call that had nothing to do.
+	// An empty content list parses cleanly; it simply asks for nothing.
 	d.Kind = ParseOK
 	d.Ok = true
 	return res
 }
 
-// decodeContent unwraps the content field, which arrives as an array, or — from
-// providers without strict tool support — as a JSON-encoded string of one.
+// decodeContent unwraps the content field, which arrives as an array, or â€” from providers without strict tool support....
 func decodeContent(rawContent any, d *CompressParseDiagnostics) ([]map[string]any, CompressParseKind) {
 	switch v := rawContent.(type) {
 	case []any:
@@ -144,9 +125,7 @@ func decodeContent(rawContent any, d *CompressParseDiagnostics) ([]map[string]an
 		if arr, ok := tryParseLenientArray(s); ok {
 			return toEntryMaps(arr), ParseOK
 		}
-		// Layer 5: non-strict tool modes sometimes drop the final closing brace,
-		// leaving `..."]` where `..."}]` belongs. Appending it is safe because
-		// valid JSON cannot become parseable by adding a brace.
+		// Layer 5: non-strict tool modes sometimes drop the final closing brace, leaving `..."]` where `..."}]` belongs.
 		if repaired, ok := tailRepair(s); ok {
 			d.TailRepaired = true
 			return toEntryMaps(repaired), ParseOK
@@ -175,8 +154,7 @@ func toEntryMaps(arr []any) []map[string]any {
 func entriesToRanges(entries []map[string]any, topTopic string, topMax *int, d *CompressParseDiagnostics) []CompressRange {
 	var out []CompressRange
 	for _, e := range entries {
-		// Field aliases: models and providers disagree on the spelling, and the
-		// disagreement is not worth losing a compression over.
+		// Field aliases: models and providers disagree on the spelling, and the disagreement is not worth losing a compression....
 		start := firstString(e, "startId", "startRef", "messageId")
 		end := firstString(e, "endId", "endRef", "messageId")
 		summary := stringField(e, "summary")
@@ -220,8 +198,7 @@ func stripFence(s string) string {
 	return s
 }
 
-// tryParseLenient decodes an object, repairing the two malformations that show
-// up in practice: trailing commas, and raw newlines inside string literals.
+// tryParseLenient decodes an object, repairing the two malformations that show up in practice: trailing commas, and raw....
 func tryParseLenient(s string) (map[string]any, bool) {
 	var obj map[string]any
 	if json.Unmarshal([]byte(s), &obj) == nil {
@@ -254,10 +231,6 @@ func tryParseLenientArray(s string) ([]any, bool) {
 }
 
 // tailRepair fixes an array whose last object lost its closing brace.
-//
-// Deterministic and safe: well-formed JSON cannot be made parseable by
-// appending a brace, so a successful repair proves the input was malformed in
-// exactly this way.
 func tailRepair(s string) ([]any, bool) {
 	t := strings.TrimSpace(s)
 	if !strings.HasSuffix(t, "]") {
@@ -276,9 +249,7 @@ func tailRepair(s string) ([]any, bool) {
 
 var contentKeyRE = regexp.MustCompile(`"content"\s*:\s*\[`)
 
-// salvageContentEntries recovers whole objects from a truncated array by
-// matching braces by hand. Everything up to the cut survives; only the partial
-// final object is lost.
+// salvageContentEntries recovers whole objects from a truncated array by matching braces by hand.
 func salvageContentEntries(s string) ([]map[string]any, bool) {
 	loc := contentKeyRE.FindStringIndex(s)
 	start := 0
@@ -332,8 +303,7 @@ func salvageContentEntries(s string) ([]map[string]any, bool) {
 	return out, len(out) > 0
 }
 
-// stripTrailingCommas removes commas before a closing brace or bracket, outside
-// string literals.
+// stripTrailingCommas removes commas before a closing brace or bracket, outside string literals.
 func stripTrailingCommas(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -371,9 +341,7 @@ func stripTrailingCommas(s string) string {
 	return b.String()
 }
 
-// escapeRawNewlinesInStrings escapes literal newlines and tabs that appear
-// inside string literals, which JSON forbids but models emit freely when a
-// summary contains formatting.
+// escapeRawNewlinesInStrings escapes literal newlines and tabs that appear inside string literals, which JSON forbids b....
 func escapeRawNewlinesInStrings(s string) string {
 	var b strings.Builder
 	b.Grow(len(s) + 16)

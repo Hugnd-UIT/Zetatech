@@ -14,13 +14,6 @@ import (
 )
 
 // Background task execution.
-//
-// A Manager owns the set of background processes started during a Session. Each
-// task runs detached from the per-turn context (so it outlives the agent turn
-// that launched it), streams its combined stdout/stderr to a per-task file on
-// disk, and — when it finishes — enqueues a notification the harness drains into
-// the conversation. The model is told only the task id, status, and output-file
-// path; it reads the actual output on demand (Read or the TaskOutput tool).
 
 // TaskStatus is the lifecycle state of a background task.
 type TaskStatus string
@@ -47,17 +40,13 @@ const (
 
 // Tunables for the on-disk output store.
 const (
-	// maxTaskOutputBytes caps a single task's output file; a task that exceeds it
-	// is terminated to keep a runaway process from filling the disk.
+	// maxTaskOutputBytes caps a single task's output file; a task that exceeds it is terminated to keep a runaway process f....
 	maxTaskOutputBytes = 50 << 20 // 50 MiB
-	// staleSessionTTL bounds how long another session's task directory survives
-	// before it is garbage-collected on the next Manager creation.
+	// staleSessionTTL bounds how long another session's task directory survives before it is garbage-collected on the next....
 	staleSessionTTL = 24 * time.Hour
 )
 
-// Task is a single background process tracked by a Manager. Its mutable fields
-// are guarded by Manager.mu; read snapshots through Manager methods (which copy
-// into TaskInfo).
+// Task is a single background process tracked by a Manager.
 type Task struct {
 	ID          string
 	Kind        TaskKind
@@ -109,8 +98,7 @@ type Notification struct {
 	Summary    string
 }
 
-// String renders the notification as the <task-notification> block injected into
-// the conversation. It deliberately carries only the path, not the output.
+// String renders the notification as the <task-notification> block injected into the conversation.
 func (n Notification) String() string {
 	return fmt.Sprintf("<task-notification>\n"+
 		"  <task-id>%s</task-id>\n"+
@@ -128,18 +116,11 @@ type SpawnSpec struct {
 	Description string
 	Kind        TaskKind
 	WorkingDir  string
-	// Env holds extra "KEY=VALUE" entries layered onto the process environment for
-	// this command (see ToolContext.Env). Empty still applies nonInteractiveEnv.
+	// Env holds extra "KEY=VALUE" entries layered onto the process environment for this command (see ToolContext.Env).
 	Env []string
 }
 
-// nonInteractiveEnv are defaults every spawned shell gets, whether or not the
-// host passes any env of its own: a pager must never block a non-interactive
-// shell waiting for a terminal nobody is watching, and Debian package frontends
-// must never prompt. These deliberately override values inherited from the
-// agent's own process — an operator who exports PAGER=less for their shell would
-// otherwise hand every child a pager that hangs. A host that names the same key
-// explicitly still wins (see withEnv).
+// nonInteractiveEnv are defaults every spawned shell gets, whether or not the host passes any env of its own: a pager m....
 var nonInteractiveEnv = []string{
 	"PAGER=cat",
 	"GIT_PAGER=cat",
@@ -147,18 +128,7 @@ var nonInteractiveEnv = []string{
 	"DEBIAN_FRONTEND=noninteractive",
 }
 
-// withEnv builds the child environment, in precedence order:
-//
-//	process environment  <  nonInteractiveEnv defaults  <  the host's extra vars
-//
-// Each layer is applied by DROPPING the earlier entry for that key rather than
-// appending a duplicate. os/exec's own dedup would resolve duplicates in favour
-// of the last occurrence, so appending alone would work for a child it spawns;
-// dropping makes the slice correct on its own terms, so it also reads correctly
-// anywhere it is inspected, logged, or handed to something that does not dedup.
-// (mcp/stdio.go relies on exec's last-wins dedup and is fine as it is.)
-//
-// The result is never nil — the defaults always apply.
+// withEnv builds the child environment, in precedence order: process environment < nonInteractiveEnv defaults < the hos....
 func withEnv(extra []string) []string {
 	extraKeys := make(map[string]bool, len(extra))
 	for _, kv := range extra {
@@ -212,9 +182,7 @@ type Manager struct {
 	rootCtx    context.Context
 	rootCancel context.CancelFunc
 
-	// interactive PTY shell sessions (see shell_session.go). Separate map + mutex
-	// from the file-based tasks above: sessions are persistent, stdin-driven, and
-	// keep an in-memory ring buffer rather than streaming to a file.
+	// interactive PTY shell sessions (see shell_session.go).
 	sessMu   sync.Mutex
 	sessions map[string]*ptySession
 	sessSeq  int
@@ -222,8 +190,7 @@ type Manager struct {
 
 func baseTaskDir() string { return filepath.Join(os.TempDir(), "norma") }
 
-// NewManager creates the per-session task directory and garbage-collects stale
-// directories left by previous sessions.
+// NewManager creates the per-session task directory and garbage-collects stale directories left by previous sessions.
 func NewManager(sessionID string) (*Manager, error) {
 	if sessionID == "" {
 		sessionID = "default"
@@ -243,17 +210,7 @@ func NewManager(sessionID string) (*Manager, error) {
 	}, nil
 }
 
-// cleanStaleSessions removes sibling session directories older than the TTL —
-// those belong to sessions that died without running Cleanup (crash, SIGKILL).
-//
-// Staleness is judged by the NEWEST mtime in the directory, not the session
-// dir's own. MkdirAll stamps <base>/<sessionID> once and all writes land in
-// <sessionID>/tasks, so the session dir's mtime is frozen at creation and never
-// refreshed by activity: judging by it alone deletes a session that is alive and
-// busy but simply older than the TTL, out from under itself — Manager.Output
-// then fails with ENOENT and watchSize silently stops enforcing the output cap.
-// Output files are appended to as a task runs, so their mtimes are the signal
-// that something is still using this directory.
+// cleanStaleSessions removes sibling session directories older than the TTL â€” those belong to sessions that died with....
 func cleanStaleSessions(base, current string) {
 	entries, err := os.ReadDir(base)
 	if err != nil {
@@ -271,9 +228,7 @@ func cleanStaleSessions(base, current string) {
 	}
 }
 
-// newestMTime returns the most recent mtime of dir or anything one level below
-// it (<sessionID>/tasks and the output files inside). One level is enough: the
-// layout is fixed at <base>/<sessionID>/tasks/<file>.
+// newestMTime returns the most recent mtime of dir or anything one level below it (<sessionID>/tasks and the output fil....
 func newestMTime(dir string) time.Time {
 	var newest time.Time
 	bump := func(t time.Time) {
@@ -308,9 +263,7 @@ func newestMTime(dir string) time.Time {
 	return newest
 }
 
-// Spawn launches a process detached from the per-turn context. Its output streams
-// to a file; a watch goroutine records the exit status and (if backgrounded) a
-// completion notification.
+// Spawn launches a process detached from the per-turn context.
 func (m *Manager) Spawn(spec SpawnSpec) (*Task, error) {
 	m.mu.Lock()
 	m.seq++
@@ -408,8 +361,7 @@ func (m *Manager) watchSize(t *Task, stop chan struct{}) {
 	}
 }
 
-// terminate kills a still-running task, recording the given terminal status. The
-// watch goroutine observes the exit and finalizes EndTime / notifications.
+// terminate kills a still-running task, recording the given terminal status.
 func (m *Manager) terminate(t *Task, status TaskStatus, oversize bool) {
 	m.mu.Lock()
 	if t.Status != TaskRunning {
@@ -440,9 +392,7 @@ func (m *Manager) notifFor(t *Task) Notification {
 	return Notification{TaskID: t.ID, Kind: t.Kind, Status: t.Status, OutputPath: t.OutputPath, Summary: sum}
 }
 
-// Background marks a task as backgrounded: its completion will be surfaced to the
-// model. If the task already finished (a race against a fast command), the
-// notification is enqueued immediately.
+// Background marks a task as backgrounded: its completion will be surfaced to the model.
 func (m *Manager) Background(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -457,8 +407,7 @@ func (m *Manager) Background(id string) {
 	}
 }
 
-// Forget removes a task from the registry and deletes its output file. Used for
-// foreground commands once their output has been returned inline.
+// Forget removes a task from the registry and deletes its output file.
 func (m *Manager) Forget(id string) {
 	m.mu.Lock()
 	t, ok := m.tasks[id]
@@ -477,10 +426,7 @@ func (m *Manager) Forget(id string) {
 	}
 }
 
-// RunForeground starts a task and waits up to timeout. finished is true if the
-// process exited within the timeout (output is then returned); otherwise the task
-// keeps running and the caller decides whether to background or kill it. A
-// cancelled ctx kills the task and returns ctx.Err().
+// RunForeground starts a task and waits up to timeout.
 func (m *Manager) RunForeground(ctx context.Context, spec SpawnSpec, timeout time.Duration) (t *Task, finished bool, output string, err error) {
 	t, err = m.Spawn(spec)
 	if err != nil {
@@ -561,8 +507,7 @@ func (m *Manager) List() []TaskInfo {
 	return out
 }
 
-// Wait blocks until the task exits or the timeout/ctx fires. ok is true only if
-// the task reached a terminal state.
+// Wait blocks until the task exits or the timeout/ctx fires.
 func (m *Manager) Wait(ctx context.Context, id string, timeout time.Duration) (TaskInfo, bool) {
 	m.mu.Lock()
 	t, ok := m.tasks[id]
@@ -608,22 +553,7 @@ func (m *Manager) DrainNotifications() []Notification {
 	return out
 }
 
-// Cleanup kills all tasks, closes PTY sessions, removes the session's task
-// directory and cancels the root context. Safe to call on a nil Manager.
-//
-// Removing the directory does strand the "full output saved to <path>" pointers
-// that were handed to the model, which is a real cost. It is still the right
-// trade: agentcore mints a fresh random sessionID per Session, so keeping the
-// directory means every run of the host leaves one behind, each task file capped
-// only at maxTaskOutputBytes (50 MiB), with the stale sweep below as the sole
-// reclaimer — and that sweep runs only inside NewManager, so a host that stops
-// opening sessions never reclaims at all. Deterministic cleanup at a known cost
-// beats unbounded growth in the host's temp dir.
-//
-// Those pointers are consumed inside the session that produced them. Making
-// them genuinely durable needs spill output to live in a host-chosen directory
-// with its own retention policy, not in os.TempDir() keyed by a per-session
-// UUID; that is a design change, not a change to this function.
+// Cleanup kills all tasks, closes PTY sessions, removes the session's task directory and cancels the root context.
 func (m *Manager) Cleanup() {
 	if m == nil {
 		return
@@ -638,8 +568,7 @@ func (m *Manager) Cleanup() {
 	}
 }
 
-// tailFile reads the last maxBytes of a file, prefixing a notice when earlier
-// output is omitted.
+// tailFile reads the last maxBytes of a file, prefixing a notice when earlier output is omitted.
 func tailFile(path string, maxBytes int) (string, error) {
 	if maxBytes <= 0 {
 		maxBytes = defaultMaxOutput
@@ -669,19 +598,12 @@ func tailFile(path string, maxBytes int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Seeking to a byte offset lands mid-rune for any multi-byte output, and
-	// this tail goes straight to the model via Manager.Output/TaskOutput — the
-	// harness-level capture net leaves it alone because it is already under the
-	// limit. cutTail drops the partial leading rune.
+	// Seeking to a byte offset lands mid-rune for any multi-byte output, and this tail goes straight to the model via Manag....
 	tail := string(b)[runeSafeStart(b):]
-	return fmt.Sprintf("[%d KB of earlier output omitted — read the output file directly for full output]\n", off/1024) + tail, nil
+	return fmt.Sprintf("[%d KB of earlier output omitted â€” read the output file directly for full output]\n", off/1024) + tail, nil
 }
 
-// shellCmd returns the platform shell and the argument flags that precede the
-// command string. On Windows it uses PowerShell with -NoProfile -NonInteractive
-// (the command is passed to -Command) so a user profile can't inject banners or
-// prompts and an interactive prompt can't hang an unattended run. Elsewhere it
-// uses `bash -c`.
+// shellCmd returns the platform shell and the argument flags that precede the command string.
 func shellCmd() (string, []string) {
 	if runtime.GOOS == "windows" {
 		return "powershell", []string{"-NoProfile", "-NonInteractive", "-Command"}
@@ -694,15 +616,13 @@ func short(s string) string {
 	s = strings.TrimSpace(s)
 	s = strings.ReplaceAll(s, "\n", " ")
 	if len(s) > 60 {
-		// This lands in notification summaries, so a CJK/emoji command must not
-		// be cut mid-rune into a replacement character.
+		// This lands in notification summaries, so a CJK/emoji command must not be cut mid-rune into a replacement character.
 		return cutHead(s, 57) + "..."
 	}
 	return s
 }
 
-// BackgroundTasksDisabled reports whether background execution is turned off via
-// the AGENT_CORE_DISABLE_BACKGROUND_TASKS environment variable.
+// BackgroundTasksDisabled reports whether background execution is turned off via the AGENT_CORE_DISABLE_BACKGROUND_TASK....
 func BackgroundTasksDisabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("AGENT_CORE_DISABLE_BACKGROUND_TASKS"))) {
 	case "1", "true", "yes", "on":

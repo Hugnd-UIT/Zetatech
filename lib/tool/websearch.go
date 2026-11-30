@@ -23,9 +23,7 @@ type SearchResult struct {
 	Position    int    `json:"position"`
 }
 
-// searchProvider is a pluggable web-search backend. Search-only by design —
-// content extraction is handled elsewhere (WebFetch). Implementations must not
-// panic; network/parse failures come back as an error.
+// searchProvider is a pluggable web-search backend.
 type searchProvider interface {
 	Name() string
 	Search(ctx context.Context, query string, limit int) ([]SearchResult, error)
@@ -33,50 +31,28 @@ type searchProvider interface {
 
 // WebSearchConfig selects and configures the active search backend.
 type WebSearchConfig struct {
-	// Backend chooses the provider: "ddgs" (DuckDuckGo scrape, no key),
-	// "brave-free" (Brave Search API, needs BraveAPIKey), "tavily" (Tavily
-	// Search API, needs TavilyAPIKey), "keenable" (Keenable Search; keyless
-	// public endpoint, or keyed via KeenableAPIKey), or "deepseek" (DeepSeek's
-	// server-side web search, needs DeepSeek*). Empty defaults to "ddgs".
+	// Backend chooses the provider: "ddgs" (DuckDuckGo scrape, no key), "brave-free" (Brave Search API, needs BraveAPIKey),....
 	Backend string
-	// BraveAPIKey authenticates the "brave-free" backend. Required (and only
-	// used) when Backend == "brave-free".
+	// BraveAPIKey authenticates the "brave-free" backend.
 	BraveAPIKey string
-	// TavilyAPIKey authenticates the "tavily" backend. Required (and only
-	// used) when Backend == "tavily".
+	// TavilyAPIKey authenticates the "tavily" backend.
 	TavilyAPIKey string
-	// KeenableAPIKey optionally authenticates the "keenable" backend. When set,
-	// requests go to the keyed /v1/search endpoint; when empty, the keyless
-	// /v1/search/public endpoint is used (X-Keenable-Title is always sent).
-	// Keenable is opt-in: it is only used when Backend == "keenable".
+	// KeenableAPIKey optionally authenticates the "keenable" backend.
 	KeenableAPIKey string
-	// KeenableTitle is sent as X-Keenable-Title. Empty defaults to "Norma".
-	// Required by the keyless public endpoint; also sent on the keyed path.
+	// KeenableTitle is sent as X-Keenable-Title.
 	KeenableTitle string
-	// DeepSeekBaseURL / DeepSeekAPIKey / DeepSeekModel configure the "deepseek"
-	// backend. That backend does NOT call a search API — DeepSeek has none.
-	// Search there only exists inside its Anthropic-compatible messages endpoint
-	// as the web_search_20250305 server tool, so this provider spends one model
-	// call per search. BaseURL must be the Anthropic-format root (the provider
-	// appends /v1/messages); the OpenAI-format endpoint rejects server tools
-	// outright ("unknown variant, expected `function`").
+	// DeepSeekBaseURL / DeepSeekAPIKey / DeepSeekModel configure the "deepseek" backend.
 	DeepSeekBaseURL string
 	DeepSeekAPIKey  string
 	DeepSeekModel   string
-	// Proxy, when set, routes search requests through this http(s) proxy URL —
-	// useful when the search endpoint is only reachable via a proxy. Empty = direct.
+	// Proxy, when set, routes search requests through this http(s) proxy URL â€” useful when the search endpoint is only re....
 	Proxy string
-	// CACert / InsecureTLS mirror WebFetchConfig: trust a proxy's CA in addition
-	// to the system roots (CACert), or skip TLS verification entirely (InsecureTLS).
-	// Prefer CACert. See WebFetchConfig for the full semantics.
+	// CACert / InsecureTLS mirror WebFetchConfig: trust a proxy's CA in addition to the system roots (CACert), or skip TLS....
 	CACert      string
 	InsecureTLS bool
 }
 
-// NewWebSearch builds the web_search tool for the configured backend. It returns
-// an error when the config is unusable (unknown backend, or brave-free without a
-// key) so a session fails fast at construction instead of at first call. The tool
-// is network-facing, so it is not part of DefaultTools and requires permission.
+// NewWebSearch builds the web_search tool for the configured backend.
 func NewWebSearch(cfg WebSearchConfig) (CoreTool, error) {
 	prov, err := newSearchProvider(cfg)
 	if err != nil {
@@ -84,7 +60,7 @@ func NewWebSearch(cfg WebSearchConfig) (CoreTool, error) {
 	}
 	return Build(Spec{
 		Name:        "web_search",
-		Description: "Search the web and return a ranked list of results (title, URL, description) — metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
+		Description: "Search the web and return a ranked list of results (title, URL, description) â€” metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -107,9 +83,7 @@ func NewWebSearch(cfg WebSearchConfig) (CoreTool, error) {
 	}), nil
 }
 
-// newSearchProvider builds the search backend for cfg (shared by NewWebSearch and
-// WebSearchProbe). One http.Client honors the proxy / TLS config. Returns an error
-// on an unknown backend, or brave-free without a key.
+// newSearchProvider builds the search backend for cfg (shared by NewWebSearch and WebSearchProbe).
 func newSearchProvider(cfg WebSearchConfig) (searchProvider, error) {
 	backend := strings.ToLower(strings.TrimSpace(cfg.Backend))
 	if backend == "" {
@@ -136,8 +110,7 @@ func newSearchProvider(cfg WebSearchConfig) (searchProvider, error) {
 		if title == "" {
 			title = keenableDefaultTitle
 		}
-		// The title goes into an HTTP header, so reject anything that could
-		// split or corrupt it (CR, LF and other control characters).
+		// The title goes into an HTTP header, so reject anything that could split or corrupt it (CR, LF and other control chara....
 		if strings.IndexFunc(title, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 			return nil, fmt.Errorf("web_search: Keenable title must not contain control characters or newlines")
 		}
@@ -166,10 +139,7 @@ func newSearchProvider(cfg WebSearchConfig) (searchProvider, error) {
 	}
 }
 
-// WebSearchProbe runs a one-off search with cfg and returns the results, bypassing
-// the tool/permission layer. It's the entry point for a connectivity/config check
-// (e.g. a "test" button): same backend selection + proxy/TLS handling as the
-// web_search tool, so a success means the live tool would reach the backend too.
+// WebSearchProbe runs a one-off search with cfg and returns the results, bypassing the tool/permission layer.
 func WebSearchProbe(ctx context.Context, cfg WebSearchConfig, query string, limit int) ([]SearchResult, error) {
 	prov, err := newSearchProvider(cfg)
 	if err != nil {
@@ -201,9 +171,7 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 		if limit > 20 {
 			limit = 20
 		}
-		// Hard wall-clock cap so a slow/rate-limited backend can't hang the agent
-		// loop. A backend that runs a model call per search (deepseek) declares a
-		// longer cap of its own; plain HTTP backends keep the 30s default.
+		// Hard wall-clock cap so a slow/rate-limited backend can't hang the agent loop.
 		wall := 30 * time.Second
 		if tp, ok := prov.(interface{ Timeout() time.Duration }); ok {
 			wall = tp.Timeout()
@@ -223,11 +191,7 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 	}
 }
 
-// ─── DuckDuckGo (ddgs) ───────────────────────────────────────────────────────
-// No API key. Scrapes the DuckDuckGo HTML endpoint (the same approach as the
-// Python `ddgs` package) and parses results out of the returned markup. This is
-// an unofficial endpoint: DuckDuckGo rate-limits by IP and may change the markup,
-// so failures are surfaced as errors rather than treated as fatal.
+// â”€â”€â”€ DuckDuckGo (ddgs) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”....
 
 const ddgsEndpoint = "https://html.duckduckgo.com/html/"
 
@@ -245,7 +209,7 @@ func (p *ddgsProvider) Search(ctx context.Context, query string, limit int) ([]S
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	// A browser-like UA — the endpoint blocks obviously-automated clients.
+	// A browser-like UA â€” the endpoint blocks obviously-automated clients.
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
 	req.Header.Set("Referer", "https://html.duckduckgo.com/")
 	resp, err := p.client.Do(req)
@@ -267,10 +231,7 @@ func (p *ddgsProvider) Search(ctx context.Context, query string, limit int) ([]S
 	return parseDDGS(doc, limit), nil
 }
 
-// parseDDGS walks the DuckDuckGo HTML result page. Each result carries a title
-// anchor with class "result__a" (its href is a //duckduckgo.com/l/?uddg=<target>
-// redirect) and a snippet element with class "result__snippet". We collect titles
-// and snippets in document order and pair them by index.
+// parseDDGS walks the DuckDuckGo HTML result page.
 func parseDDGS(doc *html.Node, limit int) []SearchResult {
 	type hit struct{ title, href string }
 	var hits []hit
@@ -312,9 +273,7 @@ func parseDDGS(doc *html.Node, limit int) []SearchResult {
 	return out
 }
 
-// unwrapDDGHref resolves DuckDuckGo's redirect wrapper. Result links come back as
-// "//duckduckgo.com/l/?uddg=<url-encoded target>&rut=…"; we return the decoded
-// target. A plain http(s) href is returned unchanged.
+// unwrapDDGHref resolves DuckDuckGo's redirect wrapper.
 func unwrapDDGHref(href string) string {
 	if href == "" {
 		return ""
@@ -335,9 +294,7 @@ func unwrapDDGHref(href string) string {
 	return ""
 }
 
-// ─── Brave Search (free tier) ────────────────────────────────────────────────
-// Official Brave Search API. Free tier is 2,000 queries/month (1 qps). Auth via
-// the X-Subscription-Token header.
+// â”€â”€â”€ Brave Search (free tier) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
 
 const braveEndpoint = "https://api.search.brave.com/res/v1/web/search"
 
@@ -394,9 +351,7 @@ func (p *braveProvider) Search(ctx context.Context, query string, limit int) ([]
 	return out, nil
 }
 
-// ─── Tavily Search ───────────────────────────────────────────────────────────
-// Official Tavily Search API. Requires an API key (tvly-…). Returns results
-// with extracted content summaries, making it a good complement to WebFetch.
+// â”€â”€â”€ Tavily Search â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€....
 
 const tavilyEndpoint = "https://api.tavily.com/search"
 
@@ -508,8 +463,7 @@ func (p *keenableProvider) Search(ctx context.Context, query string, limit int) 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		// Keyless calls are rate-limited per IP; pass Retry-After through so
-		// the caller (and the model) knows when to try again.
+		// Keyless calls are rate-limited per IP; pass Retry-After through so the caller (and the model) knows when to try again.
 		if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
 			return nil, fmt.Errorf("Keenable Search rate limited (HTTP 429), Retry-After: %s", ra)
 		}
@@ -547,21 +501,9 @@ func (p *keenableProvider) Search(ctx context.Context, query string, limit int) 
 	return out, nil
 }
 
-// ─── DeepSeek (server-side web search) ───────────────────────────────────────
-// Unlike every other backend here, DeepSeek exposes no search API to call. Its
-// search only exists inside the Anthropic-compatible messages endpoint as the
-// web_search_20250305 *server* tool: we declare the tool, DeepSeek's own model
-// decides to search, DeepSeek's servers run the search, and the hits come back
-// as web_search_tool_result blocks in the same response. So one search here
-// costs one model call, and the queries are chosen server-side rather than by
-// the caller (query below is a search *instruction*, not a literal term).
-//
-// Streaming is mandatory, not a preference: DeepSeek's non-streaming response
-// embeds raw newlines inside JSON string literals, which encoding/json rejects
-// with "invalid character '\n' in string literal". The SSE frames are clean.
+// â”€â”€â”€ DeepSeek (server-side web search) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â....
 
-// deepseekMessagesURL normalizes a profile base URL to the messages endpoint,
-// tolerating bases written with or without the /v1 suffix.
+// deepseekMessagesURL normalizes a profile base URL to the messages endpoint, tolerating bases written with or without....
 func deepseekMessagesURL(base string) string {
 	b := strings.TrimRight(strings.TrimSpace(base), "/")
 	switch {
@@ -583,14 +525,11 @@ type deepseekProvider struct {
 
 func (p *deepseekProvider) Name() string { return "deepseek" }
 
-// Timeout overrides the runner's default cap: this backend runs a full model
-// inference (plus the server-side search) per call, so it needs far more room
-// than a plain search HTTP request.
+// Timeout overrides the runner's default cap: this backend runs a full model inference (plus the server-side search) pe....
 func (p *deepseekProvider) Timeout() time.Duration { return 120 * time.Second }
 
 func (p *deepseekProvider) Search(ctx context.Context, query string, limit int) ([]SearchResult, error) {
-	// One server-side search returns ~10 hits; allow a second round only when the
-	// caller asked for more than that. Capped so a runaway loop can't bill us.
+	// One server-side search returns ~10 hits; allow a second round only when the caller asked for more than that.
 	maxUses := (limit + 9) / 10
 	if maxUses < 1 {
 		maxUses = 1
@@ -637,12 +576,9 @@ func (p *deepseekProvider) Search(ctx context.Context, query string, limit int) 
 }
 
 // parseDeepSeekStream pulls web_search_tool_result blocks out of the SSE stream.
-// Results arrive whole inside content_block_start (they are not deltas), so only
-// that frame matters; text/thinking deltas are skipped.
 func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	sc := bufio.NewScanner(io.LimitReader(r, maxFetchBytes))
-	// A single result frame carries ~10 hits each with a multi-KB encrypted_content
-	// payload — observed at ~58KB, already past bufio's 64KB default ceiling.
+	// A single result frame carries ~10 hits each with a multi-KB encrypted_content payload â€” observed at ~58KB, already....
 	sc.Buffer(make([]byte, 0, 64*1024), maxFetchBytes)
 
 	var out []SearchResult
@@ -683,7 +619,6 @@ func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 		}
 		for _, hit := range frame.ContentBlock.Content {
 			// Failures ride in the same array as hits, e.g.
-			// {"type":"web_search_tool_result_error","error_code":"max_uses_exceeded"}.
 			if hit.ErrorCode != "" {
 				if toolErr == "" {
 					toolErr = hit.ErrorCode
@@ -697,9 +632,7 @@ func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 			out = append(out, SearchResult{
 				Title: firstNonEmpty(hit.Title, hostOf(hit.URL)),
 				URL:   hit.URL,
-				// Description stays empty by design: DeepSeek returns page content
-				// only as encrypted_content, which is not readable here. Follow up
-				// with WebFetch when a snippet is needed.
+				// Description stays empty by design: DeepSeek returns page content only as encrypted_content, which is not readable here.
 				Position: len(out) + 1,
 			})
 			if len(out) >= limit {
@@ -717,7 +650,7 @@ func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	return out, nil
 }
 
-// ─── small helpers ───────────────────────────────────────────────────────────
+// â”€â”€â”€ small helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
@@ -736,8 +669,7 @@ func hostOf(raw string) string {
 	return raw
 }
 
-// hasClass reports whether an element node's class attribute contains class
-// (whitespace-delimited match).
+// hasClass reports whether an element node's class attribute contains class (whitespace-delimited match).
 func hasClass(n *html.Node, class string) bool {
 	for _, c := range strings.Fields(attr(n, "class")) {
 		if c == class {

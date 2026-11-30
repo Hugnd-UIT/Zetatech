@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
-	"github.com/Hugnd-UIT/Zetatech/lib/noaadapter"
-	"github.com/Hugnd-UIT/Zetatech/sidequestion"
+	"github.com/Hugnd-UIT/Zetatech/lib/noa-adapter"
+	"github.com/Hugnd-UIT/Zetatech/question"
 )
 
 const noaRequestOverhead = 512
@@ -25,7 +25,7 @@ type noaBudgetProvider struct {
 }
 
 func (p *noaBudgetProvider) check(req llm.CompletionRequest) error {
-	est := sidequestion.EstimateInputTokens(req) + max(req.MaxTokens, 0) + noaRequestOverhead
+	est := question.EstimateInputTokens(req) + max(req.MaxTokens, 0) + noaRequestOverhead
 	if est > p.window {
 		return fmt.Errorf("%w: estimate %d exceeds configured budget %d; protected context cannot fit, increase the configured window or start a new session", ErrNoaBudget, est, p.window)
 	}
@@ -56,7 +56,7 @@ func noaWarn(session string) func(string) {
 var noaEnable = noaadapter.Enable
 
 // enableNoa activates NOA context compression when enabled, falling back on error.
-func enableNoa(opts *agentcore.Options, enabled func() bool, root, id string, warn func(string)) {
+func enableNoa(opts *agent.Options, enabled func() bool, root, id string, warn func(string)) {
 	if enabled == nil || !enabled() {
 		return
 	}

@@ -16,29 +16,20 @@ const (
 	TargetCIDR   = "cidr"
 )
 
-// Target is one network target a tool call declares, in normalised form. With
-// its scope, Host and Port are the key of a pin and of an approval request;
-// path, query and scheme are never part of it.
+// Target is one network target a tool call declares, in normalised form.
 type Target struct {
 	Kind string // domain | ip | cidr
 	Host string // lower-case punycode name, canonical IP literal, or masked CIDR
 	Port int    // 0 = port not declared
 }
 
-// schemePorts are the default ports of the schemes a target is usually written
-// with. A URL of another scheme without an explicit port has port 0.
+// schemePorts are the default ports of the schemes a target is usually written with.
 var schemePorts = map[string]int{"http": 80, "https": 443, "ws": 80, "wss": 443, "ftp": 21}
 
-// hostProfile maps a name the way a lookup does (case, width, punycode) without
-// the strict rules that would refuse an underscore label.
+// hostProfile maps a name the way a lookup does (case, width, punycode) without the strict rules that would refuse an u....
 var hostProfile = idna.New(idna.MapForLookup(), idna.BidiRule())
 
-// NormalizeTarget parses one target written as a URL with a scheme, or as a
-// host, host:port, [IPv6]:port, IP literal or CIDR. The name is lower-cased, its
-// trailing dot, userinfo and IPv6 brackets are removed, the host of a URL is
-// percent-decoded, an IPv4-mapped IPv6 address is unmapped, the decimal, hex, octal and short forms of an IPv4
-// address become dotted, and a Unicode name becomes punycode. The port is the
-// explicit one, else the default of the scheme, else 0.
+// NormalizeTarget parses one target written as a URL with a scheme, or as a host, host:port, [IPv6]:port, IP literal or....
 func NormalizeTarget(raw string) (Target, bool) {
 	raw = strings.TrimSpace(raw)
 	def, isURL := 0, false
@@ -87,10 +78,7 @@ func NormalizeTarget(raw string) (Target, bool) {
 	return t, ok
 }
 
-// normalizeHost returns the kind and the canonical form of a host. numeric
-// accepts the forms of an IPv4 address that are not dotted decimal
-// (2130706433, 0x7f000001, 0177.0.0.1, 127.1), which a URL host may use; in
-// free text they would turn every number into an address.
+// normalizeHost returns the kind and the canonical form of a host.
 func normalizeHost(raw string, numeric bool) (kind, host string, ok bool) {
 	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
 	if h == "" {
@@ -111,17 +99,14 @@ func normalizeHost(raw string, numeric bool) (kind, host string, ok bool) {
 			return TargetIP, a.String(), true
 		}
 	}
-	// A name the profile refuses is kept as written: it then fails to resolve and
-	// the call is blocked, instead of passing as a call without a target.
+	// A name the profile refuses is kept as written: it then fails to resolve and the call is blocked, instead of passing a....
 	if name, err := hostProfile.ToASCII(h); err == nil && name != "" {
 		h = name
 	}
 	return TargetDomain, h, true
 }
 
-// parseIPv4Forms reads an IPv4 address the way inet_aton does: one to four
-// parts, each decimal, hex (0x) or octal (leading 0), the last one filling the
-// remaining bytes.
+// parseIPv4Forms reads an IPv4 address the way inet_aton does: one to four parts, each decimal, hex (0x) or octal (lead....
 func parseIPv4Forms(s string) (netip.Addr, bool) {
 	parts := strings.Split(s, ".")
 	if len(parts) > 4 {
@@ -156,8 +141,7 @@ func parseIPv4Forms(s string) (netip.Addr, bool) {
 	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), true
 }
 
-// validHostname reports whether h is a plain DNS name: labels of letters,
-// digits, hyphen and underscore. A wildcard or a pattern is not one.
+// validHostname reports whether h is a plain DNS name: labels of letters, digits, hyphen and underscore.
 func validHostname(h string) bool {
 	if len(h) > 253 {
 		return false

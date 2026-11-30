@@ -26,14 +26,14 @@ func singleMsg() Message {
 			Severity:  "high",
 			Summary:   "param id\nunfiltered leads to injection",
 			Assets:    []string{"a.example.com", "b.example.com"},
-			DetailURL: "https://artex.local/function/findings/detail?id=42",
+			DetailURL: "https://zetatech.local/function/findings/detail?id=42",
 		}},
 	}
 }
 
 // batchMsg builds a batch digest message.
 func batchMsg(n int) Message {
-	m := Message{Batch: true, WindowMinutes: 30, HomeURL: "https://artex.local/function/findings"}
+	m := Message{Batch: true, WindowMinutes: 30, HomeURL: "https://zetatech.local/function/findings"}
 	for i := 0; i < n; i++ {
 		m.Items = append(m.Items, Item{
 			FindingID: int64(i + 1),
@@ -75,7 +75,7 @@ func TestDingTalkSendsActionCardWhenLinkPresent(t *testing.T) {
 			t.Fatalf("with a backlink it should send actionCard, got %v", body["msgtype"])
 		}
 		card, _ := body["actionCard"].(map[string]any)
-		if card["singleURL"] != "https://artex.local/function/findings/detail?id=42" {
+		if card["singleURL"] != "https://zetatech.local/function/findings/detail?id=42" {
 			t.Errorf("backlink lost: %v", card["singleURL"])
 		}
 	})
@@ -100,7 +100,7 @@ func TestDingTalkFallsBackToMarkdownForBatch(t *testing.T) {
 }
 
 // TestDingTalkBusinessErrorIsPermanent locks in the "HTTP 200 but errcode != 0"
-// judgment. Not checking errcode would record failed deliveries as successful —
+// judgment. Not checking errcode would record failed deliveries as successful â€”
 // a shared pitfall of the domestic IM platforms.
 func TestDingTalkBusinessErrorIsPermanent(t *testing.T) {
 	srv := capturePost(t, `{"errcode":310000,"errmsg":"keywords not in content"}`, nil)
@@ -123,7 +123,7 @@ func TestWeComTruncatesCJKWithinByteLimit(t *testing.T) {
 		content, _ := md["content"].(string)
 		contentLen = len(content)
 		if !utf8.ValidString(content) {
-			t.Fatal("not valid UTF-8 after truncation — WeCom would reject the whole message")
+			t.Fatal("not valid UTF-8 after truncation â€” WeCom would reject the whole message")
 		}
 	})
 	// Build a batch long enough to definitely exceed 4096 bytes.
@@ -181,7 +181,7 @@ func TestFeishuCardStructureAndSign(t *testing.T) {
 			actions, _ := em["actions"].([]any)
 			for _, a := range actions {
 				am, _ := a.(map[string]any)
-				if am["url"] == "https://artex.local/function/findings/detail?id=42" {
+				if am["url"] == "https://zetatech.local/function/findings/detail?id=42" {
 					foundButton = true
 				}
 			}
@@ -217,7 +217,7 @@ func TestTelegramEscapesHTMLInUntrustedContent(t *testing.T) {
 	})
 	m := Message{Items: []Item{{
 		Severity: "high",
-		// The title and summary come from the tested target / model output —
+		// The title and summary come from the tested target / model output â€”
 		// untrusted content.
 		Name:    `<script>alert(1)</script>`,
 		Summary: "a & b < c",
@@ -258,7 +258,7 @@ func TestWebhookDefaultTemplateProducesValidJSON(t *testing.T) {
 	// contains quotes and newlines, any naive `"title": "{{.Title}}"` produces
 	// invalid JSON. {{json .}} does not.
 	srv := capturePost(t, `{"ok":true}`, func(t *testing.T, body map[string]any, _ *http.Request) {
-		if body["title"] != `[🟠 High] login page "SQL injection" risk` {
+		if body["title"] != `[ðŸŸ  High] login page "SQL injection" risk` {
 			t.Errorf("title not restored correctly: %v", body["title"])
 		}
 		items, _ := body["items"].([]any)
@@ -325,11 +325,11 @@ func TestWebhookValidateCatchesBadConfigEarly(t *testing.T) {
 }
 
 func TestEmailMessageIsWellFormed(t *testing.T) {
-	msg, err := buildEmailMessage("artex@example.com", []string{"a@example.com", "b@example.com"}, singleMsg())
+	msg, err := buildEmailMessage("zetatech@example.com", []string{"a@example.com", "b@example.com"}, singleMsg())
 	if err != nil {
 		t.Fatalf("failed to build the email: %v", err)
 	}
-	if !strings.HasPrefix(msg, "From: artex@example.com\r\n") {
+	if !strings.HasPrefix(msg, "From: zetatech@example.com\r\n") {
 		t.Fatalf("bad From header:\n%s", msg)
 	}
 	if !strings.Contains(msg, "To: a@example.com, b@example.com\r\n") {
@@ -370,7 +370,7 @@ func TestEmailMessageIsWellFormed(t *testing.T) {
 
 // TestEmailEscapesStructuralInjection covers the injections the email body
 // really must defend against: the finding title and summary come from the
-// tested target and model output — untrusted content. Text positions must
+// tested target and model output â€” untrusted content. Text positions must
 // escape & < > (otherwise tags can be injected), and attribute positions must
 // also escape quotes (otherwise an href can be closed).
 func TestEmailEscapesStructuralInjection(t *testing.T) {
@@ -379,7 +379,7 @@ func TestEmailEscapesStructuralInjection(t *testing.T) {
 			Severity:  "high",
 			Name:      `<script>alert(1)</script>`,
 			Summary:   "a & b > c",
-			DetailURL: `https://artex.local/x?a="onmouseover=alert(1)`,
+			DetailURL: `https://zetatech.local/x?a="onmouseover=alert(1)`,
 		}},
 	}
 	html := htmlBody(m, 0)
@@ -393,7 +393,7 @@ func TestEmailEscapesStructuralInjection(t *testing.T) {
 		t.Fatalf("& and > not escaped: %s", html)
 	}
 	// The backlink is the admin-configurable public_base_url, fairly trustworthy
-	// itself, but attribute positions must still escape quotes — otherwise an
+	// itself, but attribute positions must still escape quotes â€” otherwise an
 	// address containing a quote would close the href and inject an event handler.
 	if strings.Contains(html, `onmouseover=alert(1)">`) {
 		t.Fatalf("href attribute not escaped correctly: %s", html)
@@ -449,7 +449,7 @@ func TestChannelValidateReportsMissingFields(t *testing.T) {
 
 // TestEmailSMTPErrorClassification locks in the SMTP 4xx/5xx semantic
 // distinction. If 4xx were also judged permanent, a greylisting mail server
-// would drop every push into failed after the first attempt — and greylisting
+// would drop every push into failed after the first attempt â€” and greylisting
 // is exactly where automatic retry should shine.
 func TestEmailSMTPErrorClassification(t *testing.T) {
 	cases := []struct {
@@ -481,7 +481,7 @@ func TestEmailSMTPErrorClassification(t *testing.T) {
 }
 
 func TestRegistryCoversAllKinds(t *testing.T) {
-	// All six channels are required — a missing one would silently vanish from
+	// All six channels are required â€” a missing one would silently vanish from
 	// the UI dropdown.
 	want := []string{KindDingTalk, KindEmail, KindFeishu, KindTelegram, KindWebhook, KindWeCom}
 	got := Kinds()

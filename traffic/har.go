@@ -26,21 +26,14 @@ const (
 
 	// DefaultHARMaxImportEntries caps how many entries a single HAR import accepts.
 	DefaultHARMaxImportEntries = 2000
-	// DefaultHARMaxImportBytes caps total decoded request+response body bytes
-	// imported in a single HAR document.
+	// DefaultHARMaxImportBytes caps total decoded request+response body bytes imported in a single HAR document.
 	DefaultHARMaxImportBytes int64 = 32 << 20
 
 	// DefaultHARMaxExportEntries caps how many exchanges a single HAR export emits.
 	DefaultHARMaxExportEntries = 1000
-	// DefaultHARMaxExportBytes caps total raw header + body bytes emitted in a
-	// single HAR export. At 20 MiB raw, even pure binary payloads expand via
-	// base64 (4/3x ≈ 26.7 MiB) plus HAR JSON overhead safely below the 32 MiB
-	// HTTP import limit.
+	// DefaultHARMaxExportBytes caps total raw header + body bytes emitted in a single HAR export.
 	DefaultHARMaxExportBytes int64 = 20 << 20
-	// DefaultHARMaxExportJSONBytes backstops the marshaled JSON size of an export
-	// (31 MiB, leaving 1 MiB margin below the 32 MiB import HTTP body cap) so
-	// even pathological JSON-escaped control-character payloads cannot exceed
-	// the import limit.
+	// DefaultHARMaxExportJSONBytes backstops the marshaled JSON size of an export (31 MiB, leaving 1 MiB margin below the 3....
 	DefaultHARMaxExportJSONBytes int64 = 31 << 20
 
 	maxHARImportErrors = 50
@@ -50,10 +43,7 @@ const (
 // ErrInvalidHAR marks a malformed or unsupported HAR document (mapped to HTTP 400).
 var ErrInvalidHAR = errors.New("invalid HAR")
 
-// HAR is a HAR 1.2 envelope. Required HAR 1.2 fields that the traffic store
-// does not record use explicit unknown placeholders (time: 0, cache: {},
-// timings: {send:-1, wait:-1, receive:-1}, cookies: [], queryString: [],
-// headersSize: -1, redirectURL: "") rather than fabricated measurements.
+// HAR is a HAR 1.2 envelope.
 type HAR struct {
 	Log *HARLog `json:"log"`
 }
@@ -150,8 +140,7 @@ type HARHeader struct {
 	Value string `json:"value"`
 }
 
-// HARImportOptions configures safety caps for ImportHAR. Zero values use the
-// package defaults.
+// HARImportOptions configures safety caps for ImportHAR.
 type HARImportOptions struct {
 	MaxEntries    int
 	MaxTotalBytes int64
@@ -190,14 +179,7 @@ type HARExportMeta struct {
 	TruncatedReason string // "" | "max_entries" | "max_bytes"
 }
 
-// ImportHAR parses a HAR 1.2 JSON document and inserts valid entries into the
-// traffic store. ARTEX-exported entries carrying a valid _artexExchangeId
-// preserve that ID so distinct exchanges within the same second round-trip
-// cleanly; external HAR entries receive a deterministic content-based har- ID
-// so re-importing the same HAR is idempotent and skips existing rows. URL
-// userinfo is stripped before storing, indexing, or reporting errors. Imported
-// traffic never passes through capture rewrite rules and never gains
-// exchange_rewrites rows.
+// ImportHAR parses a HAR 1.2 JSON document and inserts valid entries into the traffic store.
 func (t *Traffic) ImportHAR(raw []byte, opts HARImportOptions) (HARImportResult, error) {
 	if t == nil {
 		return HARImportResult{}, errors.New("traffic store is not available")
@@ -318,8 +300,7 @@ func parseHAREntry(entry HAREntry) (parsedHARExchange, error) {
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return parsedHARExchange{}, fmt.Errorf("invalid request url %q", redactURLUserinfo(entry.Request.URL))
 	}
-	// Strip URL userinfo (user:pass@) before storing, indexing, or exporting,
-	// matching the asset store.
+	// Strip URL userinfo (user:pass@) before storing, indexing, or exporting, matching the asset store.
 	u.User = nil
 
 	method := strings.ToUpper(strings.TrimSpace(entry.Request.Method))
@@ -419,10 +400,7 @@ func parseHAREntry(entry HAREntry) (parsedHARExchange, error) {
 	}, nil
 }
 
-// harExchangeID derives a deterministic ID from the exchange's timestamp (Unix
-// seconds), method, canonical URL, status code, and SHA-256 digests of both
-// bodies. Using Unix seconds matches exchanges.ts so export -> re-import
-// produces the exact same ID for external HARs.
+// harExchangeID derives a deterministic ID from the exchange's timestamp (Unix seconds), method, canonical URL, status....
 func harExchangeID(ts int64, method, rawURL string, status int, reqBody, respBody []byte) string {
 	reqSum := sha256.Sum256(reqBody)
 	respSum := sha256.Sum256(respBody)
@@ -446,8 +424,7 @@ func validArtexExchangeID(id string) bool {
 	return true
 }
 
-// redactURLUserinfo strips user:pass@ from both parseable and malformed URLs so
-// credentials never leak into stored URLs or import error details.
+// redactURLUserinfo strips user:pass@ from both parseable and malformed URLs so credentials never leak into stored URLs....
 func redactURLUserinfo(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -482,9 +459,7 @@ func formatHARHeaders(headers []HARHeader, checkHeader string) (formatted string
 		if name == "" {
 			return "", "", false, errors.New("empty header name")
 		}
-		// Skip HTTP/2 pseudo-headers (:method, :authority, :scheme, :path, :status)
-		// emitted by browser DevTools HAR exports; their semantics live in the
-		// request/status line.
+		// Skip HTTP/2 pseudo-headers (:method, :authority, :scheme, :path, :status) emitted by browser DevTools HAR exports; th....
 		if strings.HasPrefix(name, ":") {
 			continue
 		}
@@ -605,9 +580,7 @@ func sanitizeHARProto(v string) string {
 	return v
 }
 
-// insertHARExchange inserts one HAR exchange idempotently (INSERT OR IGNORE)
-// through the same spill/blob_refs/FTS path as the recorder and ImportArchive.
-// It never writes to exchange_rewrites.
+// insertHARExchange inserts one HAR exchange idempotently (INSERT OR IGNORE) through the same spill/blob_refs/FTS path....
 func (t *Traffic) insertHARExchange(ex parsedHARExchange) (bool, error) {
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
@@ -667,11 +640,7 @@ VALUES(?,?,?,?,?,?,?)`,
 	return true, nil
 }
 
-// ExportHAR exports exchanges matching f as a valid HAR 1.2 document in stable
-// chronological order (ts ASC, id ASC), capped by opts.MaxEntries,
-// opts.MaxTotalBytes (raw headers + bodies), and opts.MaxJSONBytes (marshaled
-// JSON size). Truncation is reported in both HARExportMeta and the HAR 1.2
-// custom fields _truncated / _truncatedReason / _totalMatched.
+// ExportHAR exports exchanges matching f as a valid HAR 1.2 document in stable chronological order (ts ASC, id ASC), ca....
 func (t *Traffic) ExportHAR(f PageQuery, opts HARExportOptions) (HAR, HARExportMeta, error) {
 	if t == nil {
 		return HAR{}, HARExportMeta{}, errors.New("traffic store is not available")
@@ -894,8 +863,7 @@ func splitLegacyHTTP(raw []byte) (string, []byte) {
 	return string(raw), nil
 }
 
-// encodeHARBody returns plain text for valid NUL-free UTF-8 bodies, and base64
-// otherwise so binary payloads survive export and re-import bit-for-bit.
+// encodeHARBody returns plain text for valid NUL-free UTF-8 bodies, and base64 otherwise so binary payloads survive exp....
 func encodeHARBody(body []byte) (text, encoding string) {
 	if utf8.Valid(body) && bytes.IndexByte(body, 0) < 0 {
 		return string(body), ""

@@ -7,27 +7,17 @@ import (
 	"time"
 )
 
-// RateLimit configures a shared request-rate limit for a Provider. A window with
-// a zero value is unlimited. The limit is enforced across ALL callers that share
-// the same Provider instance (one limiter per provider), so any number of
-// concurrent agents using one Provider are bounded by a single limit.
-//
-// Only the logical request is counted: retries inside a single Stream call do
-// not consume additional tokens.
+// RateLimit configures a shared request-rate limit for a Provider.
 type RateLimit struct {
 	PerSecond float64 // max requests per second (0 = unlimited)
 	PerMinute float64 // max requests per minute (0 = unlimited)
-	// Burst is the per-second bucket capacity (how many may go at once before
-	// smoothing). 0 = default to PerSecond.
+	// Burst is the per-second bucket capacity (how many may go at once before smoothing).
 	Burst float64
-	// OnWait, when set, is called once per acquired request with how long the
-	// caller blocked on the limiter (0 if it passed immediately). Observability
-	// hook; nil disables it.
+	// OnWait, when set, is called once per acquired request with how long the caller blocked on the limiter (0 if it passed....
 	OnWait func(blocked time.Duration)
 }
 
-// rateLimiter enforces PerSecond AND PerMinute simultaneously. Safe for
-// concurrent use by many goroutines. A nil *rateLimiter is a no-op (unlimited).
+// rateLimiter enforces PerSecond AND PerMinute simultaneously.
 type rateLimiter struct {
 	sec    *bucket
 	min    *bucket
@@ -53,7 +43,6 @@ func newRateLimiter(rl RateLimit) *rateLimiter {
 }
 
 // Wait blocks until one request is permitted by both windows, or ctx is done.
-// A nil receiver returns immediately (unlimited).
 func (l *rateLimiter) Wait(ctx context.Context) error {
 	if l == nil {
 		return nil
@@ -75,9 +64,7 @@ func (l *rateLimiter) Wait(ctx context.Context) error {
 	defer t.Stop()
 	select {
 	case <-ctx.Done():
-		// The caller bailed; the reserved tokens are not returned (a minor
-		// over-count under cancellation), which only makes the limiter slightly
-		// more conservative — never less.
+		// The caller bailed; the reserved tokens are not returned (a minor over-count under cancellation), which only makes the....
 		return ctx.Err()
 	case <-t.C:
 		l.report(d)
@@ -91,9 +78,7 @@ func (l *rateLimiter) report(d time.Duration) {
 	}
 }
 
-// bucket is a token bucket: tokens refill at rate/sec up to burst; reserve()
-// takes one token (going negative to reserve future capacity) and returns how
-// long the caller must wait for it.
+// bucket is a token bucket: tokens refill at rate/sec up to burst; reserve() takes one token (going negative to reserve....
 type bucket struct {
 	mu     sync.Mutex
 	rate   float64 // tokens per second
@@ -122,9 +107,7 @@ func (b *bucket) reserve() time.Duration {
 	return time.Duration(-b.tokens / b.rate * float64(time.Second))
 }
 
-// RateLimited wraps any Provider so that all of its Stream calls share one rate
-// limit. Use it for custom Provider implementations; the built-in providers take
-// a RateLimit via Config. Returns p unchanged if rl imposes no limit.
+// RateLimited wraps any Provider so that all of its Stream calls share one rate limit.
 func RateLimited(p Provider, rl RateLimit) Provider {
 	l := newRateLimiter(rl)
 	if l == nil {

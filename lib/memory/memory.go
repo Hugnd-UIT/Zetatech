@@ -1,8 +1,4 @@
 // Package memory gives the agent persistent, file-backed long-term memory.
-// Each memory is a markdown file with YAML frontmatter
-// (name / description / type) in a memory directory; a MEMORY.md index lists
-// them. The agent recalls memories relevant to a query and records new ones via
-// tools, and relevant memories can be auto-injected into the conversation.
 package memory
 
 import (
@@ -114,8 +110,7 @@ func (s *Store) Save(m Memory) error {
 	return s.rebuildIndex()
 }
 
-// Index returns the MEMORY.md content (an index of memories), building it from a
-// scan if the file is absent.
+// Index returns the MEMORY.md content (an index of memories), building it from a scan if the file is absent.
 func (s *Store) Index() string {
 	if data, err := os.ReadFile(filepath.Join(s.Dir, indexFile)); err == nil {
 		return string(data)
@@ -136,13 +131,12 @@ func (s *Store) buildIndex() string {
 		return b.String()
 	}
 	for _, m := range mems {
-		fmt.Fprintf(&b, "- [%s](%s.md) — %s\n", m.Name, slug(m.Name), m.Description)
+		fmt.Fprintf(&b, "- [%s](%s.md) â€” %s\n", m.Name, slug(m.Name), m.Description)
 	}
 	return b.String()
 }
 
-// parseFrontmatter extracts name/description/type and the body from a markdown
-// file with optional YAML frontmatter.
+// parseFrontmatter extracts name/description/type and the body from a markdown file with optional YAML frontmatter.
 func parseFrontmatter(s string) Memory {
 	var m Memory
 	if strings.HasPrefix(s, "---") {

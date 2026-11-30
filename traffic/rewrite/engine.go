@@ -25,31 +25,23 @@ type Response struct {
 	Body   []byte
 }
 
-// Input is what one phase reads. The request phase rewrites Request. The
-// response phase rewrites Response and reads Request, which must then be the
-// request as it was sent to the target.
+// Input is what one phase reads.
 type Input struct {
 	Request  Request
 	Response Response
-	// Stream marks a response whose body is not in memory (SSE): rules that
-	// read or rewrite the response body are skipped, the others apply.
+	// Stream marks a response whose body is not in memory (SSE): rules that read or rewrite the response body are skipped,....
 	Stream bool
-	// IsBinary reports a body that must not be rewritten. Nil: a body with a
-	// NUL byte in its first 512 bytes is binary.
+	// IsBinary reports a body that must not be rewritten.
 	IsBinary func(contentType string, body []byte) bool
 }
 
-// Result is the outcome of one phase. When Changed is false, Request and
-// Response are the input's. When it is true, every rewritten part is a new
-// object: the engine never writes to the URL, the headers or the bodies it
-// was given.
+// Result is the outcome of one phase.
 type Result struct {
 	Request  Request
 	Response Response
 	Changed  bool
 	Lines    []TraceLine
-	// Tainted lists fields written by a sensitive action in this phase so
-	// downstream tampering hooks keep those fields HMAC-masked in the trace.
+	// Tainted lists fields written by a sensitive action in this phase so downstream tampering hooks keep those fields HMAC....
 	Tainted map[string]bool
 }
 
@@ -79,9 +71,7 @@ type run struct {
 	changed bool
 }
 
-// Apply runs the rules of one phase as a pipeline: each rule sees the output of
-// the previous one. A rule is atomic: when one of its actions fails, or it
-// panics, none of them applies and the message goes on unchanged by that rule.
+// Apply runs the rules of one phase as a pipeline: each rule sees the output of the previous one.
 func (s *Set) Apply(phase Phase, in Input) Result {
 	res := Result{Request: in.Request, Response: in.Response}
 	if s.Len(phase) == 0 {
@@ -131,8 +121,7 @@ func (x *run) applyRule(r *compiledRule, upgrade bool) {
 		x.skip(r, ReasonStream)
 		return
 	}
-	// A rule that cannot read or rewrite a body it needs is skipped whole,
-	// its header, URL and status actions included.
+	// A rule that cannot read or rewrite a body it needs is skipped whole, its header, URL and status actions included.
 	if reason := x.ineligible(r); reason != "" {
 		x.skip(r, reason)
 		return
@@ -284,8 +273,7 @@ func (r *compiledRule) matchBody(st *state) bool {
 	return (r.bodyRe == nil || r.bodyRe.Match(st.req.Body)) && (r.respBodyRe == nil || r.respBodyRe.Match(st.resp.Body))
 }
 
-// writesConnectionHeader reports a header action whose target the message
-// lists in Connection: that header is hop-by-hop for this exchange.
+// writesConnectionHeader reports a header action whose target the message lists in Connection: that header is hop-by-ho....
 func (r *compiledRule) writesConnectionHeader(h http.Header) bool {
 	for _, v := range h.Values("Connection") {
 		for _, token := range strings.Split(v, ",") {
@@ -313,8 +301,7 @@ func (a *compiledAction) field() string {
 	return fieldStatus
 }
 
-// work is the copy one rule writes to; it replaces the run's state only when
-// every action succeeded.
+// work is the copy one rule writes to; it replaces the run's state only when every action succeeded.
 type work struct {
 	x         *run
 	st        state
@@ -324,7 +311,6 @@ type work struct {
 }
 
 // exec applies one action to the copy and returns an error class, or "".
-// An action that changes nothing leaves no line.
 func (w *work) exec(a *compiledAction) string {
 	switch a.typ {
 	case ActionSetMethod:
@@ -419,9 +405,7 @@ func (w *work) header() http.Header {
 	return *p
 }
 
-// note records an applied action. A sensitive action leaves neither its value
-// nor a plain hash of it, and neither does any later action on the same field
-// in the phase: the taint follows the field, not the value.
+// note records an applied action.
 func (w *work) note(a *compiledAction, before []byte, hadBefore bool, after []byte, hasAfter bool) {
 	field := a.field()
 	tainted := w.x.tainted[field] || slices.Contains(w.taint, field)
@@ -442,8 +426,7 @@ func (w *work) note(a *compiledAction, before []byte, hadBefore bool, after []by
 	w.lines = append(w.lines, l)
 }
 
-// expandReplace is regexp.ReplaceAll bounded by MaxExpansion. It returns src
-// itself when nothing matches, and never writes to src.
+// expandReplace is regexp.ReplaceAll bounded by MaxExpansion.
 func expandReplace(re *regexp.Regexp, src []byte, template string) ([]byte, bool) {
 	matches := re.FindAllSubmatchIndex(src, -1)
 	if len(matches) == 0 {

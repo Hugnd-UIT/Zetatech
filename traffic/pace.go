@@ -7,23 +7,14 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/egress"
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
-// paceWaitMax bounds the pacing wait of one request. Past it the request is
-// sent unpaced: pacing never blocks a command indefinitely.
+// paceWaitMax bounds the pacing wait of one request.
 const paceWaitMax = 30 * time.Second
 
-// Requestheaders runs for every request the proxy sees: the CONNECT that opens
-// a tunnel, each request inside an intercepted tunnel, and each plain-HTTP
-// request. The recording proxy takes no credentials, so a Proxy-Authorization
-// header is only ever meant for it (clients send the proxy URL's userinfo
-// there): it is dropped here, before anything is forwarded, and never reaches
-// the target or the recording. When it carries the pace marker
-// (egress.PaceUser), the client connection is marked; every request on it,
-// including those inside its tunnel, is then paced by the current noise
-// profile before it goes upstream. Unmarked connections are not paced here.
-func (s *sink) Requestheaders(f *mproxy.Flow) {
+// Requestheaders runs for every request the proxy sees: the CONNECT that opens a tunnel, each request inside an interce....
+func (s *sink) Requestheaders(f *proxy.Flow) {
 	if f.Request == nil || f.ConnContext == nil || f.ConnContext.ClientConn == nil {
 		return
 	}
@@ -40,9 +31,8 @@ func (s *sink) Requestheaders(f *mproxy.Flow) {
 	}
 }
 
-// ClientDisconnected forgets a closed connection's mark, and asks for a sweep
-// of the request snapshots its flows may have left (rewrite_flow.go).
-func (s *sink) ClientDisconnected(c *mproxy.ClientConn) {
+// ClientDisconnected forgets a closed connection's mark, and asks for a sweep of the request snapshots its flows may ha....
+func (s *sink) ClientDisconnected(c *proxy.ClientConn) {
 	if c != nil {
 		s.paced.Delete(c.Id)
 	}
@@ -51,9 +41,8 @@ func (s *sink) ClientDisconnected(c *mproxy.ClientConn) {
 	}
 }
 
-// pace waits for the request's host under the current noise profile, bounded
-// by paceWaitMax and by the request's own context. Off returns at once.
-func pace(f *mproxy.Flow) {
+// pace waits for the request's host under the current noise profile, bounded by paceWaitMax and by the request's own co....
+func pace(f *proxy.Flow) {
 	ctx := context.Background()
 	if raw := f.Request.Raw(); raw != nil {
 		ctx = raw.Context()

@@ -7,9 +7,7 @@ import (
 	"strings"
 )
 
-// NewMonitor builds the Monitor tool: start a long-running streaming process in
-// the background (tail -f, watch, a dev server, a polling loop) and return
-// immediately. Inspect it with Read/TaskOutput and end it with TaskStop.
+// NewMonitor builds the Monitor tool: start a long-running streaming process in the background (tail -f, watch, a dev s....
 func NewMonitor() CoreTool {
 	return Build(Spec{
 		Name:        "Monitor",

@@ -5,13 +5,9 @@ import (
 	"strings"
 )
 
-// This file renders the HTML body of emails. It deliberately uses inline styles +
-// simple table layout instead of modern CSS: email clients (especially Outlook
-// and enterprise mailboxes) vary wildly in their support for <style> blocks and
-// flex/grid; inline styles are the only way to render correctly everywhere.
+// This file renders the HTML body of emails.
 
-// htmlSeverityColor returns the accent color for a severity, used for the left
-// color bar and the title.
+// htmlSeverityColor returns the accent color for a severity, used for the left color bar and the title.
 func htmlSeverityColor(severity string) string {
 	switch severity {
 	case "critical":
@@ -51,8 +47,7 @@ func htmlBody(m Message, maxRunes int) string {
 	return TruncateHTML(b.String(), maxRunes)
 }
 
-// htmlBatchIntro renders the opening of a digest email: item count and severity
-// distribution.
+// htmlBatchIntro renders the opening of a digest email: item count and severity distribution.
 func htmlBatchIntro(m Message) string {
 	var b strings.Builder
 	if m.WindowMinutes > 0 {
@@ -77,8 +72,7 @@ func htmlBatchIntro(m Message) string {
 	return b.String()
 }
 
-// htmlItem renders a single vulnerability. full=true includes the summary and
-// backlink (single push); false compresses it into one line (digest list).
+// htmlItem renders a single vulnerability.
 func htmlItem(it Item, full bool, lim Limits) string {
 	color := htmlSeverityColor(it.Severity)
 	var b strings.Builder
@@ -106,7 +100,7 @@ func htmlItem(it Item, full bool, lim Limits) string {
 	}
 
 	if it.IsStatusChange() {
-		fmt.Fprintf(&b, `<div><b>Status change</b>: %s → %s</div>`,
+		fmt.Fprintf(&b, `<div><b>Status change</b>: %s â†’ %s</div>`,
 			htmlEscape(StatusLabel(it.FromStatus)), htmlEscape(StatusLabel(it.ToStatus)))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -125,10 +119,7 @@ func htmlItem(it Item, full bool, lim Limits) string {
 	return b.String()
 }
 
-// htmlEscape escapes HTML text content. Vulnerability titles and summaries come
-// from the tested target and model output — untrusted content. Not escaping them
-// amounts to allowing arbitrary HTML (including external images) to be injected
-// into the email.
+// htmlEscape escapes HTML text content.
 func htmlEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")
 	s = strings.ReplaceAll(s, "<", "&lt;")
@@ -136,9 +127,7 @@ func htmlEscape(s string) string {
 	return s
 }
 
-// htmlEscapeAttr escapes an HTML attribute value (on top of text escaping it
-// also handles quotes, preventing a quote in a URL from closing the href
-// attribute early).
+// htmlEscapeAttr escapes an HTML attribute value (on top of text escaping it also handles quotes, preventing a quote in....
 func htmlEscapeAttr(s string) string {
 	s = htmlEscape(s)
 	s = strings.ReplaceAll(s, "\"", "&quot;")

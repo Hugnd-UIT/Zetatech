@@ -10,12 +10,10 @@ import (
 
 var blockIDPattern = regexp.MustCompile(`^b0*(\d{1,9})$`)
 
-// tierSuffixPattern strips the "(T2)" the panel and block map render, so a model
-// that copies the displayed form verbatim still parses.
+// tierSuffixPattern strips the "(T2)" the panel and block map render, so a model that copies the displayed form verbati....
 var tierSuffixPattern = regexp.MustCompile(`\(t\d+\)$`)
 
-// ParseBlockID accepts "b5", "b005", or a bare "5", plus a trailing tier label
-// as displayed ("b5(T2)"). Returns the canonical "bN".
+// ParseBlockID accepts "b5", "b005", or a bare "5", plus a trailing tier label as displayed ("b5(T2)").
 func ParseBlockID(s string) (string, bool) {
 	s = tierSuffixPattern.ReplaceAllString(strings.ToLower(strings.TrimSpace(s)), "")
 	if m := blockIDPattern.FindStringSubmatch(s); m != nil {
@@ -31,10 +29,7 @@ func ParseBlockID(s string) (string, bool) {
 	return "", false
 }
 
-// AllocateBlockID hands out the next block id and advances the counter. Block
-// ids are a single flat sequence across all tiers: the number therefore encodes
-// global creation order, and one counter is one fewer thing to get wrong when
-// rebuilding state.
+// AllocateBlockID hands out the next block id and advances the counter.
 func AllocateBlockID(s *CompressionState) string {
 	id := max(s.NextBlockID, 1)
 	s.NextBlockID = id + 1
@@ -73,8 +68,7 @@ func ActiveBlocks(s CompressionState) []CompressionBlock {
 	return out
 }
 
-// CoveredMessageIDs is the union of every active block's effective coverage —
-// the set prune hides.
+// CoveredMessageIDs is the union of every active block's effective coverage â€” the set prune hides.
 func CoveredMessageIDs(s CompressionState) map[string]bool {
 	covered := map[string]bool{}
 	for _, b := range s.Blocks {
@@ -88,8 +82,7 @@ func CoveredMessageIDs(s CompressionState) map[string]bool {
 	return covered
 }
 
-// CloneState deep-copies the state so a pipeline node can mutate freely without
-// touching the caller's copy.
+// CloneState deep-copies the state so a pipeline node can mutate freely without touching the caller's copy.
 func CloneState(s CompressionState) CompressionState {
 	out := s
 	out.Blocks = make([]CompressionBlock, len(s.Blocks))

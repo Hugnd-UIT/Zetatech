@@ -38,8 +38,7 @@ type triggerReq struct {
 	ToolNames          []string `json:"tool_names"`
 }
 
-// validateTrigger enforces the shared trigger rules for create/update:
-// at least one condition, and on_tool_call requires a non-empty tool set.
+// validateTrigger enforces the shared trigger rules for create/update: at least one condition, and on_tool_call require....
 func validateTrigger(req *triggerReq) string {
 	if req.IntervalSec == 0 && !req.OnFinding && !req.OnGoalMet && !req.OnTaskTimeout && !req.OnToolCall && !req.OnTaskCreate {
 		return "select at least one trigger condition (interval/finding/goal met/task timeout/tool call/task create)"

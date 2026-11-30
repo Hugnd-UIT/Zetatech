@@ -10,11 +10,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// ExternalExchange is one captured request/response pair handed in from
-// outside the MITM proxy (currently the browser-extension ingest endpoint).
-// Header maps are lowercased-name oriented on the extension side but any
-// casing is accepted; bodies are raw text (binary capture is skipped by the
-// extension, not handled here).
+// ExternalExchange is one captured request/response pair handed in from outside the MITM proxy (currently the browser-e....
 type ExternalExchange struct {
 	Method          string            `json:"method"`
 	URL             string            `json:"url"`
@@ -25,10 +21,7 @@ type ExternalExchange struct {
 	ResponseBody    string            `json:"responseBody"`
 }
 
-// RecordExternal stores an externally captured exchange through the same
-// spill/blob/index path as proxy traffic, so ingested entries are
-// indistinguishable from proxy-captured ones on the Traffic page and in
-// full-text search.
+// RecordExternal stores an externally captured exchange through the same spill/blob/index path as proxy traffic, so ing....
 func (t *Traffic) RecordExternal(e ExternalExchange) error {
 	u, err := url.Parse(e.URL)
 	if err != nil || u.Host == "" {
@@ -75,9 +68,7 @@ func (t *Traffic) RecordExternal(e ExternalExchange) error {
 	return nil
 }
 
-// insertExchange writes the index row, the body row, blob references and the
-// FTS entry inside one transaction. record() and RecordExternal share it so
-// both capture paths stay byte-identical in storage layout.
+// insertExchange writes the index row, the body row, blob references and the FTS entry inside one transaction.
 func (t *Traffic) insertExchange(id string, ts int64, host, method, urlTemplate, rawURL string, status int, contentType string, reqLen, respLen int, reqHead string, reqB storedBody, respHead string, respB storedBody) error {
 	tx, err := t.db.Begin()
 	if err != nil {
@@ -85,8 +76,7 @@ func (t *Traffic) insertExchange(id string, ts int64, host, method, urlTemplate,
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op once committed
 
-	// An id can repeat (seconds plus a rolling counter); the trace of the
-	// exchange it replaces must not stay attached to this one.
+	// An id can repeat (seconds plus a rolling counter); the trace of the exchange it replaces must not stay attached to th....
 	if _, err := tx.Exec(`DELETE FROM exchange_rewrites WHERE exchange_id=?`, id); err != nil {
 		return fmt.Errorf("clearing rewrite trace: %w", err)
 	}

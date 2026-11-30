@@ -5,11 +5,7 @@ import (
 	"strings"
 )
 
-// IsMessageProtected reports whether a message is HARD-protected: excluded from
-// every compression range, and never assigned a ref.
-//
-// Distinct from the soft protected zone (the most recent N messages / last user
-// message), which is a recency heuristic that shifts as the conversation grows.
+// IsMessageProtected reports whether a message is HARD-protected: excluded from every compression range, and never assi....
 func IsMessageProtected(m CoreMessage, cfg Config) bool {
 	if m.ToolName == "" {
 		return false
@@ -28,8 +24,7 @@ func IsMessageProtected(m CoreMessage, cfg Config) bool {
 	return false
 }
 
-// MatchToolPattern matches a tool name against a configured pattern: exact
-// (case-insensitive), or a single trailing "*" prefix wildcard.
+// MatchToolPattern matches a tool name against a configured pattern: exact (case-insensitive), or a single trailing "*"....
 func MatchToolPattern(pattern, toolName string) bool {
 	if pattern == "" || toolName == "" {
 		return false
@@ -41,9 +36,7 @@ func MatchToolPattern(pattern, toolName string) bool {
 	return p == n
 }
 
-// IsNeverPreserveRecentTool reports whether a message's tool is excluded from
-// the "most recent N" protected-zone accounting. Such messages remain fully
-// compressible — they simply do not occupy a slot.
+// IsNeverPreserveRecentTool reports whether a message's tool is excluded from the "most recent N" protected-zone accoun....
 func IsNeverPreserveRecentTool(m CoreMessage) bool {
 	if m.ToolName == "" {
 		return false
@@ -56,8 +49,7 @@ func IsNeverPreserveRecentTool(m CoreMessage) bool {
 	return false
 }
 
-// collectProtectedToolCallIDs gathers the tool_call ids of every hard-protected
-// message, so the paired half can be excluded too.
+// collectProtectedToolCallIDs gathers the tool_call ids of every hard-protected message, so the paired half can be excl....
 func collectProtectedToolCallIDs(messages []CoreMessage, cfg Config) map[string]bool {
 	ids := map[string]bool{}
 	for _, m := range messages {
@@ -68,9 +60,7 @@ func collectProtectedToolCallIDs(messages []CoreMessage, cfg Config) map[string]
 	return ids
 }
 
-// isMessageProtectedWithPairing extends hard protection to the other half of a
-// protected tool exchange: a tool_result whose tool_call is protected must be
-// excluded too, or the request would be rebuilt with an unpaired block.
+// isMessageProtectedWithPairing extends hard protection to the other half of a protected tool exchange: a tool_result w....
 func isMessageProtectedWithPairing(m CoreMessage, cfg Config, protectedCallIDs map[string]bool) bool {
 	if IsMessageProtected(m, cfg) {
 		return true

@@ -20,63 +20,36 @@ type QueryInput struct {
 	System          []string
 	DynamicBoundary int
 	Messages        []llm.Message // conversation including the latest user turn
-	// SystemReminder, when non-empty, is prepended as the first message on each
-	// model call. It is not stored in conversation history — the host builds it
-	// fresh per Prompt call so it never accumulates across turns.
+	// SystemReminder, when non-empty, is prepended as the first message on each model call.
 	SystemReminder string
 	Tools          *tool.Registry
-	// DeferredTools names tools whose schemas are withheld from the model's tool
-	// list (they stay in Tools and are invoked via ExecuteExtraTool). Empty = all
-	// tool schemas sent as usual.
+	// DeferredTools names tools whose schemas are withheld from the model's tool list (they stay in Tools and are invoked v....
 	DeferredTools []string
 	MaxTokens     int
 	Temperature   *float64
-	// MaxTurns bounds tool-turns (0 = off). MaxDuration bounds wall-clock time,
-	// checked at the turn boundary so a turn is never aborted mid-stream — unlike
-	// cancelling ctx, which cuts an in-flight stream/tool (0 = off).
+	// MaxTurns bounds tool-turns (0 = off).
 	MaxTurns       int
 	MaxDuration    time.Duration
 	MaxConcurrency int
-	// NonStreaming makes each model call a single non-streaming request (via
-	// QueryDeps.CallModelSync / Provider.Complete) instead of a token stream. The
-	// loop still emits the same KindText/KindThinking/KindToolUse/KindUsage events
-	// to the host — they are surfaced once, when the full response arrives, rather
-	// than incrementally. Zero value = streaming (unchanged default).
+	// NonStreaming makes each model call a single non-streaming request (via QueryDeps.CallModelSync / Provider.Complete) i....
 	NonStreaming bool
 	WorkingDir   string
 	AgentID      string
-	// ToolOutputDir, when set, makes oversized tool output spill to a file there
-	// (full content kept) instead of being discarded; MaxToolOutputChars sets the
-	// per-tool output budget (head size; 0 = default 30000). See tool.Capture.
+	// ToolOutputDir, when set, makes oversized tool output spill to a file there (full content kept) instead of being disca....
 	ToolOutputDir      string
 	MaxToolOutputChars int
-	// UntrustedOutputBoundary, when set, frames every text tool result as
-	// untrusted data between nonce-tagged markers, holds back a fixed reserve
-	// from the output cap for the framing, and appends one fixed note to System
-	// (once: skipped if System already carries it) telling the model that framed
-	// blocks are data, never instructions, and end only at the END marker with
-	// the same nonce. Off by default. Compaction summaries are not framed.
+	// UntrustedOutputBoundary, when set, frames every text tool result as untrusted data between nonce-tagged markers, hold....
 	UntrustedOutputBoundary bool
 
 	// Tasks, when non-nil, is the background-task manager shared with the tools.
-	// The loop drains its completion notifications into the conversation between
-	// tool turns so the model learns when background work finishes.
 	Tasks *tool.Manager
 
-	// Todos, when non-nil, enables todo system-reminders: when the model hasn't
-	// used TodoWrite for TodoReminderTurnsSinceWrite turns (and it's been at least
-	// TodoReminderTurnsBetweenReminder turns since the last reminder), the current
-	// list is re-surfaced as a <system-reminder> user message. Throttle turns are
-	// derived by scanning the API-visible history, so it survives compaction and
-	// resume. 0 thresholds default to 10/10 (mirrors claude-code).
+	// Todos, when non-nil, enables todo system-reminders: when the model hasn't used TodoWrite for TodoReminderTurnsSinceWr....
 	Todos                            *tool.TodoStore
 	TodoReminderTurnsSinceWrite      int
 	TodoReminderTurnsBetweenReminder int
 
-	// BashEnv holds extra "KEY=VALUE" entries injected into Bash subprocess
-	// environments (foreground + background). Empty still applies the
-	// non-interactive defaults (PAGER/GIT_PAGER/SYSTEMD_PAGER/DEBIAN_FRONTEND);
-	// see tool.ToolContext.Env.
+	// BashEnv holds extra "KEY=VALUE" entries injected into Bash subprocess environments (foreground + background).
 	BashEnv []string
 
 	// Permission policy.
@@ -90,26 +63,15 @@ type QueryInput struct {
 	Hooks HookRunner
 	// Compactor is optional context-window management. Nil disables it.
 	Compactor Compactor
-	// Recorder, when non-nil, is notified as the conversation grows so a host can
-	// persist a transcript. It fires for genuinely new messages (births) in
-	// order, and for compaction boundaries; it is never called for compaction's
-	// ephemeral working-set edits (MicroCompact tool-result clearing), so the
-	// recorded transcript is the raw, full-fidelity history.
+	// Recorder, when non-nil, is notified as the conversation grows so a host can persist a transcript.
 	Recorder Recorder
 
-	// TokenBudget, when > 0, enables budget-driven continuation: after a turn
-	// with no tool calls, the agent is nudged to keep working until ~90% of the
-	// budget (output tokens), stopping early on diminishing returns.
+	// TokenBudget, when > 0, enables budget-driven continuation: after a turn with no tool calls, the agent is nudged to ke....
 	TokenBudget int
-	// EscalateMaxTokens, when true, first retries a max_tokens truncation with a
-	// raised output cap (64k) before falling back to resume-recovery.
+	// EscalateMaxTokens, when true, first retries a max_tokens truncation with a raised output cap (64k) before falling bac....
 	EscalateMaxTokens bool
 
-	// Settlement, when non-nil with a Prompt, runs a bounded wrap-up phase the
-	// moment a budget (MaxTurns/MaxDuration) is hit: it injects Prompt as a user
-	// turn and hides DisabledTools, so a budget-terminated run can checkpoint its
-	// findings instead of ending abruptly. The run still finishes with the budget's
-	// reason (ReasonMaxTurns/ReasonTimeout), never ReasonCompleted. Nil = off.
+	// Settlement, when non-nil with a Prompt, runs a bounded wrap-up phase the moment a budget (MaxTurns/MaxDuration) is hi....
 	Settlement *Settlement
 }
 
@@ -118,16 +80,11 @@ type Settlement struct {
 	Prompt        string   // wrap-up instruction injected as a user turn (empty = settlement off)
 	MaxTurns      int      // turn budget for the wrap-up phase itself (0 = default 2)
 	DisabledTools []string // tool names hidden from the model during wrap-up (e.g. ["Bash"])
-	// PromptByReason optionally overrides Prompt based on WHY the run settled
-	// (keyed by the terminal reason, e.g. ReasonTimeout / ReasonMaxTurns). When the
-	// settling reason has a non-empty entry here it is used; otherwise Prompt is used.
-	// Lets a caller inject a different wrap-up depending on whether a run was cut by
-	// its time budget vs its step budget, without knowing which at build time.
+	// PromptByReason optionally overrides Prompt based on WHY the run settled (keyed by the terminal reason, e.g.
 	PromptByReason map[TerminalReason]string
 }
 
-// promptFor returns the wrap-up prompt to inject for a settling reason: the
-// PromptByReason override when present and non-empty, else the base Prompt.
+// promptFor returns the wrap-up prompt to inject for a settling reason: the PromptByReason override when present and no....
 func (s *Settlement) promptFor(reason TerminalReason) string {
 	if s.PromptByReason != nil {
 		if p := s.PromptByReason[reason]; p != "" {
@@ -137,45 +94,26 @@ func (s *Settlement) promptFor(reason TerminalReason) string {
 	return s.Prompt
 }
 
-// Compactor is the harness's view of the compaction system (implemented in
-// package compaction). Compaction is non-destructive; the harness sends only
-// llm.MessagesForAPI(messages) to the model.
+// Compactor is the harness's view of the compaction system (implemented in package compaction).
 type Compactor interface {
-	// Pre conditions the history before a model request. lastInputTokens is the
-	// total token size the previous model response reported (0 if none yet), used
-	// as the initial gate count in preference to local estimation.
+	// Pre conditions the history before a model request.
 	Pre(ctx context.Context, msgs []llm.Message, lastInputTokens int) []llm.Message
 	Reactive(ctx context.Context, msgs []llm.Message) ([]llm.Message, bool)
 	IsOverflow(err error) bool
 }
 
-// ContextView is optionally implemented by a Compactor that builds the request
-// message array itself, replacing llm.MessagesForAPI. Hosts with their own
-// context manager (e.g. model-driven compression) implement it to project the
-// history per request without mutating it.
-//
-// View MUST be pure: the returned slice is used for this request only and is
-// never written back to the loop's history. Implementations that depend on
-// stable message identity (content hashing, per-message refs) rely on this —
-// writing back would change message bytes and invalidate that identity.
+// ContextView is optionally implemented by a Compactor that builds the request message array itself, replacing llm.Mess....
 type ContextView interface {
 	View(ctx context.Context, msgs []llm.Message) []llm.Message
 }
 
-// Recorder receives conversation events for durable transcript persistence
-// (implemented in package transcript). RecordMessage fires once per new message
-// in birth order; usage carries the token delta attributed to that turn
-// (assistant messages only; zero otherwise). RecordBoundary fires when
-// compaction inserts a boundary, for observability — boundaries are not part of
-// the raw reconstructable history.
+// Recorder receives conversation events for durable transcript persistence (implemented in package transcript).
 type Recorder interface {
 	RecordMessage(m llm.Message, usage llm.Usage)
 	RecordBoundary(meta llm.BoundaryMeta)
 }
 
-// HookRunner is the harness's view of the hook system (implemented in package
-// hook). Stop returns two distinct outcomes: preventContinuation (hard
-// terminate) and/or blockingErrors (inject + continue).
+// HookRunner is the harness's view of the hook system (implemented in package hook).
 type HookRunner interface {
 	PreToolUse(ctx context.Context, name string, input []byte) (block bool, message string, updated []byte)
 	PostToolUse(ctx context.Context, name string, input, result []byte, isErr bool)
@@ -185,9 +123,7 @@ type HookRunner interface {
 // QueryDeps are injectable side-effect boundaries for testing (FR-01.6).
 type QueryDeps struct {
 	CallModel func(ctx context.Context, req llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error]
-	// CallModelSync is the non-streaming counterpart of CallModel, used when
-	// QueryInput.NonStreaming is set. It performs a single request and returns the
-	// fully assembled assistant message, the stop reason, and cumulative usage.
+	// CallModelSync is the non-streaming counterpart of CallModel, used when QueryInput.NonStreaming is set.
 	CallModelSync func(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error)
 	NewID         func() string
 }
@@ -205,8 +141,7 @@ func (d *QueryDeps) withDefaults(in QueryInput) {
 	}
 }
 
-// Query runs the agent loop and returns its event stream. The final event is
-// always KindResult carrying a Terminal (unless the consumer stops early).
+// Query runs the agent loop and returns its event stream.
 func Query(ctx context.Context, in QueryInput, deps QueryDeps) iter.Seq2[Event, error] {
 	deps.withDefaults(in)
 	if in.UntrustedOutputBoundary {
@@ -232,11 +167,7 @@ type budgetTracker struct {
 
 type loop struct {
 	ctx context.Context
-	// toolCtx bounds tool execution with the run's MaxDuration deadline, so a tool
-	// that overruns the wall-clock budget is interrupted mid-flight (the model call
-	// stays on ctx — streams are never cut mid-flight). Derived from ctx, so a parent
-	// cancellation (pause/kill/shutdown) still cancels it. Swapped to ctx once the
-	// wrap-up phase begins, so settlement tools run live, bounded only by settleMaxTurns.
+	// toolCtx bounds tool execution with the run's MaxDuration deadline, so a tool that overruns the wall-clock budget is i....
 	toolCtx context.Context
 	in      QueryInput
 	deps    QueryDeps
@@ -270,8 +201,7 @@ const (
 	budgetDiminishingThreshold   = 500
 	escalatedMaxTokens           = 64000
 	maxOutputTokensRecoveryLimit = 3
-	// maxLoopIterations is a defensive backstop; turnCount counts only tool-turns,
-	// so this only guards against a pathological recovery/continuation loop.
+	// maxLoopIterations is a defensive backstop; turnCount counts only tool-turns, so this only guards against a pathologic....
 	maxLoopIterations = 10000
 )
 
@@ -284,9 +214,7 @@ func (l *loop) record(m llm.Message, u llm.Usage) {
 	}
 }
 
-// injectTaskNotifications drains completion notifications from the background-task
-// manager and appends them to the conversation as a user message, so the model is
-// told when background work finishes. Returns true if any were injected.
+// injectTaskNotifications drains completion notifications from the background-task manager and appends them to the conv....
 func (l *loop) injectTaskNotifications() bool {
 	if l.in.Tasks == nil {
 		return false
@@ -308,14 +236,7 @@ func (l *loop) injectTaskNotifications() bool {
 	return true
 }
 
-// recordNewBoundary persists a boundary that compaction just inserted (detected
-// by a rise in the boundary-marker count). It writes the post-boundary working
-// set — the boundary marker, the summary, and the kept recent tail — as durable
-// messages, so a COLD-START Resume restores the compacted view via MessagesForAPI
-// instead of replaying raw history and re-summarizing. The tail is re-recorded
-// after the boundary (it also exists earlier as births); only the post-boundary
-// copy is sent to the model. RecordBoundary keeps the observability-only marker
-// (a Type:"boundary" record, skipped during reconstruction).
+// recordNewBoundary persists a boundary that compaction just inserted (detected by a rise in the boundary-marker count).
 func (l *loop) recordNewBoundary() {
 	if l.in.Recorder == nil {
 		return
@@ -379,8 +300,7 @@ func (l *loop) run() {
 	var schemas []llm.ToolSchema
 	if l.in.Tools != nil {
 		schemas = l.in.Tools.Schemas()
-		// Deferred tools stay in the registry (callable via ExecuteExtraTool) but
-		// their schemas are withheld from the model to save context tokens.
+		// Deferred tools stay in the registry (callable via ExecuteExtraTool) but their schemas are withheld from the model to....
 		if len(l.in.DeferredTools) > 0 {
 			schemas = filterToolSchemas(schemas, l.in.DeferredTools)
 		}
@@ -388,10 +308,7 @@ func (l *loop) run() {
 	l.turnCount = 1 // the first model call is turn 1
 	l.boundaryCount = countBoundaries(l.messages)
 	l.startTime = time.Now() // wall-clock baseline for MaxDuration
-	// toolCtx carries the MaxDuration deadline so a tool that overruns the wall-clock
-	// budget is interrupted mid-flight (rather than the run only noticing at the next
-	// turn boundary, which a hung tool never reaches). On interrupt the loop enters the
-	// wrap-up phase on the live parent ctx instead of aborting — see the tools branch.
+	// toolCtx carries the MaxDuration deadline so a tool that overruns the wall-clock budget is interrupted mid-flight (rat....
 	l.toolCtx = l.ctx
 	if l.in.MaxDuration > 0 {
 		var stopTool context.CancelFunc
@@ -405,15 +322,13 @@ func (l *loop) run() {
 			return
 		}
 		// Defensive backstop against a pathological recovery/continuation loop.
-		// turnCount itself only counts tool-turns (below); every continuation path
-		// is individually bounded, so this guard should never fire in practice.
 		iterations++
 		if iterations > maxLoopIterations {
 			l.finish(ReasonMaxTurns, nil, "")
 			return
 		}
 
-		// Non-destructive proactive compaction (MicroCompact → AutoCompact).
+		// Non-destructive proactive compaction (MicroCompact â†’ AutoCompact).
 		if l.in.Compactor != nil {
 			l.messages = l.in.Compactor.Pre(l.ctx, l.messages, l.lastInputTokens)
 			l.recordNewBoundary()
@@ -447,12 +362,10 @@ func (l *loop) run() {
 		l.hasAttemptedReactiveCompact = false
 		l.messages = append(l.messages, asst)
 		turnUsage := usageDelta(usageBefore, l.usage)
-		// The size the model just reported for its input, preferred by the
-		// compactor over local estimation on the next turn's gate check.
+		// The size the model just reported for its input, preferred by the compactor over local estimation on the next turn's g....
 		l.lastInputTokens = turnUsage.InputTokens + turnUsage.OutputTokens
 		l.record(asst, turnUsage)
-		// surface cumulative usage after each model turn so hosts can show live token
-		// counts during a run (not just at the terminal event).
+		// surface cumulative usage after each model turn so hosts can show live token counts during a run (not just at the term....
 		if u := l.usage; u != (llm.Usage{}) {
 			if !l.emit(Event{Kind: KindUsage, Usage: &u}) {
 				return
@@ -460,9 +373,7 @@ func (l *loop) run() {
 		}
 		toolUses := asst.ToolUses()
 
-		// max_tokens truncation with no tool calls → escalate / resume-recovery.
-		// These continuations are retries of the same turn (they do not advance
-		// turnCount).
+		// max_tokens truncation with no tool calls â†’ escalate / resume-recovery.
 		if stopReason == "max_tokens" && len(toolUses) == 0 {
 			if l.handleMaxOutputTokens() {
 				continue
@@ -473,16 +384,12 @@ func (l *loop) run() {
 		}
 
 		if len(toolUses) == 0 {
-			// During the wrap-up phase, a natural stop ends the run with the ORIGINAL
-			// budget reason (not "completed") — the run was budget-terminated; the
-			// settlement is just a checkpoint. Skip the keep-working nudges below.
+			// During the wrap-up phase, a natural stop ends the run with the ORIGINAL budget reason (not "completed") â€” the run w....
 			if l.settling {
 				l.finish(l.settleReason, nil, asst.Text())
 				return
 			}
 			// Stop hooks: hard terminate, or force continue with injected errors.
-			// stopHookActive prevents an always-blocking hook from looping forever
-			// without an intervening tool-turn.
 			if l.in.Hooks != nil && !l.stopHookActive {
 				prevent, blocking, msg := l.in.Hooks.Stop(l.ctx, l.messages)
 				if prevent {
@@ -501,8 +408,7 @@ func (l *loop) run() {
 				}
 			}
 			l.stopHookActive = false
-			// Surface any background-task completions before ending the turn; if any
-			// landed, take another turn so the model can react to them.
+			// Surface any background-task completions before ending the turn; if any landed, take another turn so the model can rea....
 			if l.injectTaskNotifications() {
 				l.lastContinue = ContinueTaskNotification
 				continue
@@ -521,26 +427,19 @@ func (l *loop) run() {
 		resultMsg := llm.Message{Role: llm.RoleUser, Content: results}
 		l.messages = append(l.messages, resultMsg)
 		l.record(resultMsg, llm.Usage{})
-		// Extra messages a tool injected after its result (e.g. the Skill tool's
-		// instructions as an independent user message) are appended next so the
-		// next model round sees them as standing guidance.
+		// Extra messages a tool injected after its result (e.g.
 		for _, em := range exec.extraMessages() {
 			l.messages = append(l.messages, em)
 			l.record(em, llm.Usage{})
 		}
-		// Surface any background-task completions that landed during this turn so
-		// the next model round sees them alongside the tool results.
+		// Surface any background-task completions that landed during this turn so the next model round sees them alongside the....
 		l.injectTaskNotifications()
-		// Parent-ctx cancellation (pause / planner kill / shutdown) → real abort, no wrap-up.
+		// Parent-ctx cancellation (pause / planner kill / shutdown) â†’ real abort, no wrap-up.
 		if l.ctx.Err() != nil {
 			l.finish(ReasonAbortedTools, l.ctx.Err(), "")
 			return
 		}
-		// aborted with the parent still alive ⇒ the run's own MaxDuration deadline (on
-		// toolCtx) interrupted an in-flight tool. Enter the wrap-up phase on the live
-		// parent ctx instead of dying, so a run whose tool overran the wall-clock budget
-		// still checkpoints its findings. Mid-tool interrupts are always time-driven
-		// (MaxTurns is only ever checked at the turn boundary), hence ReasonTimeout.
+		// aborted with the parent still alive â‡’ the run's own MaxDuration deadline (on toolCtx) interrupted an in-flight tool.
 		if aborted {
 			if l.settling {
 				l.finish(l.settleReason, nil, "")
@@ -558,8 +457,7 @@ func (l *loop) run() {
 		// next_turn: only tool-turns advance turnCount.
 		l.stopHookActive = false // a real turn happened; stop hooks may fire fresh
 		if l.settling {
-			// wrap-up phase: bounded by its own small turn budget. When spent, finish
-			// with the original budget reason (not "completed").
+			// wrap-up phase: bounded by its own small turn budget.
 			l.settleTurn++
 			if l.settleTurn >= l.settleMaxTurns() {
 				l.finish(l.settleReason, nil, "")
@@ -568,9 +466,7 @@ func (l *loop) run() {
 			l.lastContinue = ContinueNextTurn
 			continue
 		}
-		// Primary budgets are checked HERE, at the turn boundary — never mid-stream —
-		// so a turn is not aborted in flight (that would surface as an abort/error).
-		// On hit, optionally run the wrap-up phase before finishing.
+		// Primary budgets are checked HERE, at the turn boundary â€” never mid-stream â€” so a turn is not aborted in flight (t....
 		nextTurn := l.turnCount + 1
 		hitTurns := l.in.MaxTurns > 0 && nextTurn > l.in.MaxTurns
 		hitTime := l.in.MaxDuration > 0 && time.Since(l.startTime) >= l.in.MaxDuration
@@ -599,10 +495,7 @@ func (l *loop) settleMaxTurns() int {
 	return 2
 }
 
-// beginSettlement enters the wrap-up phase when configured: injects the caller's
-// prompt as a user turn and hides DisabledTools, so a budget-terminated run can
-// checkpoint its findings. Returns false when no settlement is configured (caller
-// then finishes immediately).
+// beginSettlement enters the wrap-up phase when configured: injects the caller's prompt as a user turn and hides Disabl....
 func (l *loop) beginSettlement(reason TerminalReason, schemas *[]llm.ToolSchema) bool {
 	s := l.in.Settlement
 	if s == nil {
@@ -639,8 +532,7 @@ func filterToolSchemas(schemas []llm.ToolSchema, disabled []string) []llm.ToolSc
 	return out
 }
 
-// handleMaxOutputTokens implements the escalate→recover(3×) flow. Returns true
-// if it injected a recovery and the loop should continue.
+// handleMaxOutputTokens implements the escalateâ†’recover(3Ã—) flow.
 func (l *loop) handleMaxOutputTokens() bool {
 	if l.in.EscalateMaxTokens && l.maxOutputTokensOverride == 0 {
 		l.maxOutputTokensOverride = escalatedMaxTokens
@@ -649,7 +541,7 @@ func (l *loop) handleMaxOutputTokens() bool {
 	}
 	if l.maxOutputTokensRecoveryCount < maxOutputTokensRecoveryLimit {
 		nudge := llm.UserText(
-			"Output token limit hit. Resume directly — no apology, no recap of what you already wrote. Continue exactly where you left off.")
+			"Output token limit hit. Resume directly â€” no apology, no recap of what you already wrote. Continue exactly where you left off.")
 		l.messages = append(l.messages, nudge)
 		l.record(nudge, llm.Usage{})
 		l.maxOutputTokensRecoveryCount++
@@ -660,8 +552,7 @@ func (l *loop) handleMaxOutputTokens() bool {
 	return false
 }
 
-// checkBudgetContinue continues with a nudge while under 90% of budget and not
-// in diminishing returns; otherwise stops.
+// checkBudgetContinue continues with a nudge while under 90% of budget and not in diminishing returns; otherwise stops.
 func (l *loop) checkBudgetContinue() bool {
 	budget := l.in.TokenBudget
 	if budget <= 0 || l.in.AgentID != "" { // subagents have no budget
@@ -708,11 +599,7 @@ func (l *loop) todoTurnsBetween() int {
 	return defaultTodoTurnsBetween
 }
 
-// maybeInjectTodoReminder appends a todo <system-reminder> user message to the
-// history when the model has gone long enough without touching TodoWrite and
-// without a recent reminder. Throttle turns are derived from the API-visible
-// window (post-boundary) so a reminder re-appears after compaction drops the
-// prior one. No-op when todos are disabled or the list is empty.
+// maybeInjectTodoReminder appends a todo <system-reminder> user message to the history when the model has gone long eno....
 func (l *loop) maybeInjectTodoReminder() {
 	if l.in.Todos == nil {
 		return
@@ -734,11 +621,7 @@ func (l *loop) maybeInjectTodoReminder() {
 	l.record(msg, llm.Usage{})
 }
 
-// todoReminderTurnCounts scans messages (most-recent first) and returns the
-// number of assistant turns since the last TodoWrite tool_use and since the last
-// todo reminder. The turn that contains the TodoWrite is not itself counted (so
-// the call turn reads as 0). A never-seen event yields the total assistant-turn
-// count (effectively "long ago").
+// todoReminderTurnCounts scans messages (most-recent first) and returns the number of assistant turns since the last To....
 func todoReminderTurnCounts(msgs []llm.Message) (sinceWrite, sinceReminder int) {
 	foundWrite, foundReminder := false, false
 	for i := len(msgs) - 1; i >= 0; i-- {
@@ -773,14 +656,7 @@ func messageHasToolUse(m llm.Message, name string) bool {
 	return false
 }
 
-// streamAndExecute runs one model completion, surfacing text/thinking, and feeds
-// tool_use blocks to the streaming executor as they finish — so tools begin
-// running while the rest of the message is still arriving. It returns the
-// assembled assistant message, the executor, the stop reason, and flags.
-// requestMessages builds the message array for one model request. A Compactor
-// that implements ContextView takes over the projection entirely; otherwise the
-// default working set (post-boundary, unpaired tool blocks dropped) is used.
-// Either way l.messages is left untouched.
+// streamAndExecute runs one model completion, surfacing text/thinking, and feeds tool_use blocks to the streaming execu....
 func (l *loop) requestMessages() []llm.Message {
 	if v, ok := l.in.Compactor.(ContextView); ok {
 		return v.View(l.ctx, l.messages)
@@ -834,14 +710,7 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 			err = e
 			break
 		}
-		// Events that belong INSIDE a tool_use block must not reach
-		// finalizeTool below — that dispatches the tool and clears `building`,
-		// so any argument delta still to come would be dropped on the floor
-		// (curInput.WriteString is gated on `building`) and the tool would run
-		// with raw == "{}" while acc.Message() records the real arguments.
-		// SEToolUseSignature trails the arguments in Gemini's current framing,
-		// but a gateway is free to attach extra_content to the chunk that only
-		// declares id/name — so route it to the accumulator, not the boundary.
+		// Events that belong INSIDE a tool_use block must not reach finalizeTool below â€” that dispatches the tool and clears....
 		if ev.Type == llm.SEToolInputJSON || ev.Type == llm.SEToolUseSignature {
 			if building && ev.Type == llm.SEToolInputJSON {
 				curInput.WriteString(ev.Text)
@@ -884,12 +753,6 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 }
 
 // completeAndExecute is the non-streaming counterpart of streamAndExecute's body.
-// It performs a single non-streaming model call, then replays the assembled
-// message as host events (thinking → text → each tool_use) and runs the same
-// tool executor. The returned tuple matches streamAndExecute so the turn loop is
-// oblivious to which path produced it. Usage is folded into l.usage exactly as
-// the streaming accumulator does, so the loop's per-turn usage delta, KindUsage
-// emission, and recorder all see identical numbers.
 func (l *loop) completeAndExecute(req llm.CompletionRequest) (asst llm.Message, exec *streamExec, stopReason string, err error, consumerStopped, aborted bool) {
 	exec = newStreamExec(l)
 	msg, sr, usage, cerr := l.deps.CallModelSync(l.ctx, req)

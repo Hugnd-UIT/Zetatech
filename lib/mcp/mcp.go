@@ -1,7 +1,4 @@
-// Package mcp integrates Model Context Protocol tools (FR-10). It speaks
-// JSON-RPC 2.0 over a newline-delimited stdio transport to external MCP servers
-// and also supports in-process servers (Go functions). Every MCP tool is
-// adapted to a tool.CoreTool named mcp__<server>__<tool> (FR-10.2/10.3).
+// Package mcp integrates Model Context Protocol tools (FR-10).
 package mcp
 
 import (
@@ -77,8 +74,7 @@ type rpcError struct {
 
 func (e *rpcError) Error() string { return fmt.Sprintf("mcp rpc error %d: %s", e.Code, e.Message) }
 
-// conn is a JSON-RPC 2.0 connection over a newline-delimited byte stream. It is
-// transport-agnostic (stdio, pipe, socket) for testability.
+// conn is a JSON-RPC 2.0 connection over a newline-delimited byte stream.
 type conn struct {
 	w       io.Writer
 	mu      sync.Mutex

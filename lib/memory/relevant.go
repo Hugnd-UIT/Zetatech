@@ -47,8 +47,7 @@ func score(m Memory, tokens []string) int {
 	return s
 }
 
-// Relevant returns up to max memories scored against the query (keyword match on
-// name/description/content), most relevant first, recency breaking ties.
+// Relevant returns up to max memories scored against the query (keyword match on name/description/content), most releva....
 func (s *Store) Relevant(query string, max int) []Memory {
 	mems, _ := s.Scan()
 	tokens := tokenize(query)
@@ -102,13 +101,12 @@ func stalenessNote(m Memory, now time.Time) string {
 	if m.ModTime.IsZero() || now.Sub(m.ModTime).Hours() < 48 {
 		return ""
 	}
-	return "(This memory is a point-in-time note, not live state — verify claims about code against the current source before relying on them.)"
+	return "(This memory is a point-in-time note, not live state â€” verify claims about code against the current source before relying on them.)"
 }
 
-// SystemSegment renders the memory index for inclusion in the system prompt so
-// the agent knows what it remembers and can RecallMemory for details.
+// SystemSegment renders the memory index for inclusion in the system prompt so the agent knows what it remembers and ca....
 func (s *Store) SystemSegment() string {
-	return "# Memory\nYou have persistent long-term memory. Index of saved memories — call RecallMemory to read full content, and RecordMemory to save a durable fact:\n\n" + s.Index()
+	return "# Memory\nYou have persistent long-term memory. Index of saved memories â€” call RecallMemory to read full content, and RecordMemory to save a durable fact:\n\n" + s.Index()
 }
 
 // RenderForInjection formats memories as context to inject before a user turn.

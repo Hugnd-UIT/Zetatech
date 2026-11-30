@@ -18,7 +18,7 @@ import (
 //
 // The previous approach rendered the whole thing, truncated it, and then marked
 // the whole batch as delivered: the second half of the message vanished into
-// thin air while the delivery history showed all succeeded — vulnerabilities
+// thin air while the delivery history showed all succeeded â€” vulnerabilities
 // were simply lost, and nowhere could you find out.
 
 func TestMarkdownBodyPacksWholeItemsWithinByteLimit(t *testing.T) {
@@ -36,7 +36,7 @@ func TestMarkdownBodyPacksWholeItemsWithinByteLimit(t *testing.T) {
 		t.Fatalf("only a part should fit (0 < kept < %d), got %d", len(m.Items), kept)
 	}
 	// The header must honestly state how many items this message contains and how
-	// many remain — otherwise readers take the number in the header for the whole
+	// many remain â€” otherwise readers take the number in the header for the whole
 	// batch.
 	if !strings.Contains(body, "remaining") || !strings.Contains(body, "next message") {
 		t.Fatalf("the header should state how many items are not included in this message:\n%s", body[:minInt(400, len(body))])
@@ -109,7 +109,7 @@ func TestTelegramPackingUsesRuneBudget(t *testing.T) {
 func TestTelegramPackingCountsEscapedText(t *testing.T) {
 	m := batchMsg(200)
 	m.WindowMinutes = 60
-	m.HomeURL = "https://artex.example.com/"
+	m.HomeURL = "https://zetatech.example.com/"
 	for i := range m.Items {
 		m.Items[i].Name = "Reflected XSS <script> in q param of /search, vuln" + itoa(i+1) + " end"
 		m.Items[i].Assets = []string{"https://shop.example.com/search?q=1&lang=en"}

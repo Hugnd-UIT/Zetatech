@@ -1,8 +1,4 @@
-// Package permission is the agent's safety boundary. It models tool-call
-// decisions (allow / deny / ask), six permission modes, allow/deny rule lists
-// with deny-priority, and a host-provided interactive callback. The four-stage
-// pipeline in Evaluate combines a tool's own CheckPermissions verdict with
-// policy and mode to produce a final decision.
+// Package permission is the agent's safety boundary.
 package permission
 
 import (
@@ -20,8 +16,7 @@ const (
 	Ask   Behavior = "ask"
 )
 
-// Update is a persistence suggestion ("always allow this") surfaced to the host
-// (FR-05.6).
+// Update is a persistence suggestion ("always allow this") surfaced to the host (FR-05.6).
 type Update struct {
 	Type string `json:"type"` // e.g. "addAllowRule"
 	Rule string `json:"rule"` // e.g. "Bash(git:*)"
@@ -62,9 +57,7 @@ type Context struct {
 	Disallowed []string
 }
 
-// CanUseTool is the host's interactive approval callback (CLI prompt, GUI, or
-// automated policy). It is consulted only when the pipeline reaches the "ask"
-// stage (FR-05.1, C-02).
+// CanUseTool is the host's interactive approval callback (CLI prompt, GUI, or automated policy).
 type CanUseTool func(ctx context.Context, toolName string, input json.RawMessage, pc Context) Decision
 
 // editTools are auto-allowed under ModeAcceptEdits.
@@ -80,11 +73,9 @@ type Request struct {
 	Ask          CanUseTool
 }
 
-// Evaluate runs the four-stage pipeline (FR-05.3) and returns the final
-// decision. Order encodes deny-priority (FR-05.5): an explicit deny rule wins
-// over every mode, including bypass.
+// Evaluate runs the four-stage pipeline (FR-05.3) and returns the final decision.
 func Evaluate(ctx context.Context, req Request) Decision {
-	// Stage 1 — deny rules (absolute priority).
+	// Stage 1 â€” deny rules (absolute priority).
 	if matchRule(req.Ctx.Disallowed, req.ToolName) {
 		return Denied("denied: tool '" + req.ToolName + "' is disallowed by policy")
 	}
@@ -93,7 +84,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return req.ToolDecision
 	}
 
-	// Stage 2 — mode short-circuits.
+	// Stage 2 â€” mode short-circuits.
 	switch req.Ctx.Mode {
 	case ModeBypass:
 		return Allowed()
@@ -104,7 +95,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return Allowed()
 	}
 
-	// Stage 3 — allow rules and mode-based auto-allows.
+	// Stage 3 â€” allow rules and mode-based auto-allows.
 	if matchRule(req.Ctx.Allowed, req.ToolName) {
 		return Allowed()
 	}
@@ -118,7 +109,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return req.ToolDecision
 	}
 
-	// Stage 4 — interactive confirmation (only if mode permits prompting).
+	// Stage 4 â€” interactive confirmation (only if mode permits prompting).
 	switch req.Ctx.Mode {
 	case ModeDontAsk:
 		return Denied("denied: '" + req.ToolName + "' requires approval but mode is dontAsk")
@@ -135,8 +126,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 	return Denied("denied: no approval handler configured for '" + req.ToolName + "'")
 }
 
-// matchRule reports whether toolName matches any rule. A rule is either a bare
-// tool name, "*" (any), or "Name(...)" whose Name part matches.
+// matchRule reports whether toolName matches any rule.
 func matchRule(rules []string, toolName string) bool {
 	for _, r := range rules {
 		r = strings.TrimSpace(r)

@@ -13,11 +13,11 @@ func TestTruncateBytesKeepsValidUTF8(t *testing.T) {
 	// producing invalid UTF-8 that the platform rejects. Use several mixed
 	// multi-byte inputs with coprime lengths to hit every possible cut point.
 	inputs := []string{
-		"éééééé",
-		"mixed éé content content",
-		"aébécédé",
-		"🔴🟠🟡🔵", // 4-byte emoji; a wrong cut is even more obvious
-		strings.Repeat("éé", 100),
+		"Ã©Ã©Ã©Ã©Ã©Ã©",
+		"mixed Ã©Ã© content content",
+		"aÃ©bÃ©cÃ©dÃ©",
+		"ðŸ”´ðŸŸ ðŸŸ¡ðŸ”µ", // 4-byte emoji; a wrong cut is even more obvious
+		strings.Repeat("Ã©Ã©", 100),
 	}
 	for _, in := range inputs {
 		for max := 1; max <= len(in)+2; max++ {
@@ -63,7 +63,7 @@ func TestTruncateRunesCountsCharactersNotBytes(t *testing.T) {
 	// The difference in convention from TruncateBytes must be preserved: Telegram
 	// limits by characters, and the byte convention would cut a multi-byte
 	// message down to a fraction.
-	s := "éééééééééé"
+	s := "Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©"
 	got := TruncateRunes(s, 5)
 	if n := utf8.RuneCountInString(got); n != 5 {
 		t.Fatalf("expected 5 characters, got %d (%q)", n, got)
@@ -83,7 +83,7 @@ func TestOneLineCollapsesWhitespace(t *testing.T) {
 		t.Fatalf("should not keep consecutive spaces, got %q", got)
 	}
 	// After truncation it must still be readable and valid.
-	got = OneLine("éééééééééé", 4)
+	got = OneLine("Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©", 4)
 	if n := utf8.RuneCountInString(got); n != 4 {
 		t.Fatalf("expected 4 characters, got %d (%q)", n, got)
 	}
@@ -143,7 +143,7 @@ func TestSeverityAndStatusLabels(t *testing.T) {
 // truncation must avoid not only half-cut tags but also cut HTML entities.
 //
 // After `&amp;` is cut into `&amp`, a parser that only recognizes entities may
-// reject the **whole** message — and oversized digest messages are common enough
+// reject the **whole** message â€” and oversized digest messages are common enough
 // that the cost is too high.
 func TestTruncateHTMLNeverCutsEntity(t *testing.T) {
 	s := "aaaa&amp;bbbb&lt;cccc&quot;dddd"

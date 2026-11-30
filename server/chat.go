@@ -16,20 +16,10 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// The inbound chat bridge (issue #5): one long-poll loop per registered
-// transport kind, started by server.New. The loop re-reads its row on every
-// round, so saving the configuration (a new token, a new allowlist, enabling
-// or disabling) takes effect without a restart; Reload interrupts a poll that
-// is waiting so the change applies at once instead of after the poll window.
-//
-// Order of work for a batch: commit the cursor, then act. If ZETATECH crashes in
-// between, the updates of that batch are lost rather than executed twice. For
-// an operator console that is the safe side: a lost "/pause" is retyped, a
-// replayed one acts on a task the operator may have resumed since.
+// The inbound chat bridge (issue #5): one long-poll loop per registered transport kind, started by server.New.
 
 const (
-	// chatBridgeIdleWait is how long a disabled or unconfigured bridge sleeps
-	// before it looks at its row again. Saving the row wakes it earlier.
+	// chatBridgeIdleWait is how long a disabled or unconfigured bridge sleeps before it looks at its row again.
 	chatBridgeIdleWait = 30 * time.Second
 	chatBridgeMinRetry = 2 * time.Second
 	chatBridgeMaxRetry = time.Minute
@@ -62,9 +52,7 @@ type chatRunner struct {
 	pg *db.DB
 	// transport resolves a kind; tests substitute a fake.
 	transport func(kind string) (chat.Transport, bool)
-	// handlers builds the command table of a bridge and the handlers of plain
-	// text and button presses. server.New installs the task commands and
-	// approvals; without them the bridge knows only /help and /whoami.
+	// handlers builds the command table of a bridge and the handlers of plain text and button presses.
 	handlers func(kind string) chatBridgeHandlerSet
 
 	mu    sync.Mutex
@@ -87,14 +75,12 @@ type chatBridgeHandlerSet struct {
 	Callback chat.CallbackFunc
 }
 
-// defaultChatBridgeHandlers is the handler table of a runner without a
-// server: the commands that need no task, no text or button handler.
+// defaultChatBridgeHandlers is the handler table of a runner without a server: the commands that need no task, no text....
 func defaultChatBridgeHandlers(kind string) chatBridgeHandlerSet {
 	return chatBridgeHandlerSet{Commands: defaultChatBridgeCommands(kind)}
 }
 
-// defaultChatBridgeCommands are the commands that need no task. /help is
-// built into the router.
+// defaultChatBridgeCommands are the commands that need no task.
 func defaultChatBridgeCommands(string) []chat.Command {
 	return []chat.Command{{
 		Name:    "whoami",
@@ -132,8 +118,7 @@ func (r *chatRunner) Status(kind string) chatStatus {
 	return out
 }
 
-// Reload makes the loop of kind re-read its configuration now, interrupting
-// a poll in flight.
+// Reload makes the loop of kind re-read its configuration now, interrupting a poll in flight.
 func (r *chatRunner) Reload(kind string) {
 	if r == nil {
 		return
@@ -187,9 +172,7 @@ func (r *chatRunner) loop(ctx context.Context, kind string) {
 	}
 }
 
-// step runs one round for kind: load the row, make sure the bot identity is
-// known, poll once and act on the batch. It returns how long to wait before
-// the next round (0 = poll again at once).
+// step runs one round for kind: load the row, make sure the bot identity is known, poll once and act on the batch.
 func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 	tag := chatBridgeLogTag(kind)
 	tr, ok := r.transport(kind)
@@ -258,9 +241,7 @@ func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 		var ra *chat.RetryAfterError
 		if errors.As(err, &ra) {
 			r.fail(kind, err)
-			// The wait comes from the server. Cap it so a broken or hostile
-			// API address cannot park the bridge for hours; polling early
-			// only earns another 429 with a fresh retry_after.
+			// The wait comes from the server.
 			return min(max(ra.After, chatBridgeMinRetry), chatBridgeMaxRetry)
 		}
 		return r.fail(kind, err)
@@ -270,9 +251,7 @@ func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 	st.status.State, st.status.LastPollAt, st.retry = "online", &now, 0
 	r.mu.Unlock()
 	if len(updates) == 0 {
-		// A real long poll returns empty only after its window, so this
-		// pause costs nothing there; it keeps a self-hosted Bot API that
-		// ignores the timeout from spinning the loop.
+		// A real long poll returns empty only after its window, so this pause costs nothing there; it keeps a self-hosted Bot A....
 		return chatBridgeEmptyPollWait
 	}
 
@@ -284,14 +263,11 @@ func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 	}
 	wrote, err := r.pg.SetChatBridgeOffset(ctx, kind, b.ConfigVersion, next)
 	if err != nil {
-		// Acting without a committed cursor would repeat the batch on the
-		// next poll. Skip it and try again.
+		// Acting without a committed cursor would repeat the batch on the next poll.
 		return r.fail(kind, fmt.Errorf("save update cursor: %w", err))
 	}
 	if !wrote {
-		// The configuration was saved while this poll ran (a new token, a
-		// new allowlist, or the bridge was disabled). The batch belongs to
-		// the old configuration: drop it and start over from the saved row.
+		// The configuration was saved while this poll ran (a new token, a new allowlist, or the bridge was disabled).
 		log.Printf("%s configuration changed during a poll, %d update(s) dropped", tag, len(updates))
 		return 0
 	}
@@ -312,8 +288,7 @@ func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 		case chat.DecisionStale:
 			log.Printf("%s dropped a message from chat %s sent %s ago (older than %s)", tag, u.ChatID, now.Sub(u.Date).Round(time.Second), chat.MaxUpdateAge)
 		case chat.DecisionHandled:
-			// The message text is not logged: it can carry anything the
-			// operator typed, including target details.
+			// The message text is not logged: it can carry anything the operator typed, including target details.
 			log.Printf("%s handled a message in chat %s from user %s", tag, u.ChatID, u.UserID)
 		}
 		if reply == "" {
@@ -331,9 +306,7 @@ func (r *chatRunner) step(ctx context.Context, kind string) time.Duration {
 // errChatBridgeGone reports that a message has nowhere to go any more.
 var errChatBridgeGone = errors.New("the bridge is off or the chat is no longer allowed")
 
-// openBridge loads an enabled bridge with its transport and configuration,
-// for work outside the poll loop. It fails with errChatBridgeGone when the
-// bridge is missing or disabled.
+// openBridge loads an enabled bridge with its transport and configuration, for work outside the poll loop.
 func (r *chatRunner) openBridge(ctx context.Context, kind string) (chat.Transport, map[string]any, *db.ChatBridge, error) {
 	if r == nil || r.pg == nil {
 		return nil, nil, nil, errChatBridgeGone
@@ -362,9 +335,7 @@ func (r *chatRunner) openBridge(ctx context.Context, kind string) (chat.Transpor
 	return tr, cfg, b, nil
 }
 
-// stillAllowed re-applies the access rule of the Router to a request that
-// was authorized earlier: the chat must still be allowed, and in a shared
-// chat so must the user.
+// stillAllowed re-applies the access rule of the Router to a request that was authorized earlier: the chat must still b....
 func stillAllowed(b *db.ChatBridge, req chat.Request) bool {
 	if !slices.Contains(b.AllowedChats, req.ChatID) {
 		return false
@@ -372,11 +343,7 @@ func stillAllowed(b *db.ChatBridge, req chat.Request) bool {
 	return req.ChatType == chat.ChatTypePrivate || slices.Contains(b.AllowedUsers, req.UserID)
 }
 
-// Deliver sends text to the chat of req outside the poll loop, for an answer
-// that arrives after its command returned (a main-agent turn). It re-reads
-// the bridge first: if the bridge was disabled, or the chat or the user who
-// asked lost access in the meantime, the answer is dropped with
-// errChatBridgeGone.
+// Deliver sends text to the chat of req outside the poll loop, for an answer that arrives after its command returned (a....
 func (r *chatRunner) Deliver(ctx context.Context, req chat.Request, text string) error {
 	tr, cfg, b, err := r.openBridge(ctx, req.Kind)
 	if err != nil {
@@ -390,8 +357,7 @@ func (r *chatRunner) Deliver(ctx context.Context, req chat.Request, text string)
 	return tr.Send(sendCtx, cfg, req.ChatID, text)
 }
 
-// handleCallback routes a button press, answers it (which also stops the
-// spinner on the button) and applies the edit the handler asked for.
+// handleCallback routes a button press, answers it (which also stops the spinner on the button) and applies the edit th....
 func (r *chatRunner) handleCallback(ctx context.Context, tr chat.Transport, cfg map[string]any, router *chat.Router, acc chat.Access, kind string, u chat.Update) {
 	tag := chatBridgeLogTag(kind)
 	decision, reply := router.RouteCallback(ctx, kind, acc, u)
@@ -425,9 +391,7 @@ func (r *chatRunner) setState(kind, state string) {
 	r.mu.Unlock()
 }
 
-// fail records an error and returns the backoff before the next round:
-// doubling from chatBridgeMinRetry up to chatBridgeMaxRetry, reset by the
-// next successful poll or a Reload.
+// fail records an error and returns the backoff before the next round: doubling from chatBridgeMinRetry up to chatBridg....
 func (r *chatRunner) fail(kind string, err error) time.Duration {
 	st := r.get(kind)
 	now := time.Now()
@@ -458,8 +422,7 @@ func configSig(cfg []byte) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// chatBridgeLogTag is the log prefix of a bridge: [tgbot] for Telegram as
-// issue #5 proposes, [chatbridge:<kind>] for later transports.
+// chatBridgeLogTag is the log prefix of a bridge: [tgbot] for Telegram as issue #5 proposes, [chatbridge:<kind>] for la....
 func chatBridgeLogTag(kind string) string {
 	if kind == chat.KindTelegram {
 		return "[tgbot]"

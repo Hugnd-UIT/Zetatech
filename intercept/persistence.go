@@ -5,13 +5,7 @@ import (
 	"strings"
 )
 
-// PersistenceTools are the platform tools that store something the agents load or
-// run later: a custom tool (its code runs on the host in later calls), an MCP server
-// (a stdio entry starts its command), a skill file (agents load it as instructions).
-// A prompt-injected page can make an agent call them, so each call needs operator
-// approval. The approval comes from the built-in ask rules seeded in db
-// ("[built-in] Persistent change: ..."). Nothing an agent can call edits those rules;
-// only the console can disable them.
+// PersistenceTools are the platform tools that store something the agents load or run later: a custom tool (its code ru....
 var PersistenceTools = []string{
 	"create_custom_tool", "update_custom_tool",
 	"create_mcp", "update_mcp",
@@ -28,10 +22,7 @@ func IsPersistenceTool(name string) bool {
 	return false
 }
 
-// MatchPersistence decides a call of a persistence tool from the loaded rules. Any
-// enabled deny rule that matches wins. Otherwise the first matching built-in ask rule
-// answers, so the approval needs no other rule. User allow rules are not consulted:
-// an allow rule cannot skip the approval.
+// MatchPersistence decides a call of a persistence tool from the loaded rules.
 func (i *Interceptor) MatchPersistence(toolName string, input []byte) (Decision, bool) {
 	if !IsPersistenceTool(toolName) {
 		return Decision{}, false

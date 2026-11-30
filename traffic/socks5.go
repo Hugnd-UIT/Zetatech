@@ -21,22 +21,12 @@ import (
 )
 
 // Opt-in environment flags for the SOCKS5 inbound listener (P4.1a).
-// Off by default: when neither is set, no SOCKS5 listener is started and the
-// HTTP recording proxy is unchanged.
 const (
-	// SOCKS5EnabledEnv turns on the SOCKS5 CONNECT listener on DefaultSOCKS5Addr
-	// (loopback) when set to 1/true/on/yes.
+	// SOCKS5EnabledEnv turns on the SOCKS5 CONNECT listener on DefaultSOCKS5Addr (loopback) when set to 1/true/on/yes.
 	SOCKS5EnabledEnv = "ZETATECH_SOCKS5_ENABLED"
 	// SOCKS5AddrEnv optionally overrides the bind address (default 127.0.0.1:1080).
-	// Setting a non-empty address also enables the listener unless
-	// ZETATECH_SOCKS5_ENABLED is explicitly false/0/off/no.
 	SOCKS5AddrEnv = "ZETATECH_SOCKS5_ADDR"
-	// SOCKS5UDPEnabledEnv turns on RFC 1928 UDP ASSOCIATE (IPv4 first) on the
-	// SOCKS5 listener when set to 1/true/on/yes. Off by default: when off,
-	// UDP ASSOCIATE is refused with reply 0x07 and no UDP relay socket is opened.
-	// Setting ZETATECH_SOCKS5_UDP_ENABLED=1 also enables the SOCKS5 listener on
-	// ZETATECH_SOCKS5_ADDR (or DefaultSOCKS5Addr) unless ZETATECH_SOCKS5_ENABLED is
-	// explicitly false/0/off/no.
+	// SOCKS5UDPEnabledEnv turns on RFC 1928 UDP ASSOCIATE (IPv4 first) on the SOCKS5 listener when set to 1/true/on/yes.
 	SOCKS5UDPEnabledEnv = "ZETATECH_SOCKS5_UDP_ENABLED"
 
 	DefaultSOCKS5Addr               = "127.0.0.1:1080"
@@ -87,7 +77,6 @@ type SOCKS5Config struct {
 	// MaxConcurrent bounds simultaneous active SOCKS5 streams (default 64).
 	MaxConcurrent int
 	// MaxBytesPerDir caps bytes captured for storage per direction (default 4 MiB).
-	// Relay continues counting total bytes; exceeding the cap sets Truncated=true.
 	MaxBytesPerDir int64
 	// PreviewBytes caps the inline preview per direction (default 8 KiB).
 	PreviewBytes int
@@ -100,17 +89,13 @@ type SOCKS5Config struct {
 	// PaceTimeout bounds waiting on the egress governor before refusing the dial.
 	PaceTimeout time.Duration
 	// DialContext opens the outbound TCP connection after policy checks.
-	// Defaults to intercept.PinnedDialer("socks5", false).
 	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
-	// BaseContext, when non-nil, derives the context passed to the egress
-	// governor and DialContext (e.g. carrying an intercept.TargetScope).
+	// BaseContext, when non-nil, derives the context passed to the egress governor and DialContext (e.g.
 	BaseContext func() context.Context
 	// OnRecord, when non-nil, receives each completed raw TCP capture.
-	// When nil and attached to a Traffic store, the store's raw-TCP recorder runs.
 	OnRecord func(RawTCPCapture)
 
 	// EnableUDP opts into RFC 1928 UDP ASSOCIATE (IPv4 first, P4.1c).
-	// Off by default: when false, UDP ASSOCIATE returns 0x07.
 	EnableUDP bool
 	// UDPMaxDatagrams caps total forwarded datagrams (c2s + s2c) per UDP association (default 1000).
 	UDPMaxDatagrams int
@@ -120,16 +105,13 @@ type SOCKS5Config struct {
 	UDPIdleTimeout time.Duration
 	// UDPPreviewBytes caps inline preview per stored UDP datagram before blob spill (default PreviewBytes / 8 KiB).
 	UDPPreviewBytes int
-	// ResolveUDP4 enforces the target gate and resolves each UDP datagram destination
-	// to a verified IPv4 *net.UDPAddr before forwarding. Defaults to intercept.PinnedUDP4Resolver("socks5-udp", false).
+	// ResolveUDP4 enforces the target gate and resolves each UDP datagram destination to a verified IPv4 *net.UDPAddr befor....
 	ResolveUDP4 func(ctx context.Context, addr string) (*net.UDPAddr, error)
 	// OnRecordUDP, when non-nil, receives each forwarded UDP datagram capture.
-	// When nil and attached to a Traffic store, the store's raw-UDP recorder runs.
 	OnRecordUDP func(RawUDPCapture)
 }
 
-// RawTCPCapture is the completed metadata and bounded directional payloads of
-// one relayed SOCKS5 TCP connection.
+// RawTCPCapture is the completed metadata and bounded directional payloads of one relayed SOCKS5 TCP connection.
 type RawTCPCapture struct {
 	Host      string
 	Port      int
@@ -143,8 +125,7 @@ type RawTCPCapture struct {
 	Paced     bool
 }
 
-// SOCKS5ConfigFromEnv parses ZETATECH_SOCKS5_ENABLED, ZETATECH_SOCKS5_ADDR, and
-// ZETATECH_SOCKS5_UDP_ENABLED. Returns (cfg, false) when disabled (the default).
+// SOCKS5ConfigFromEnv parses ZETATECH_SOCKS5_ENABLED, ZETATECH_SOCKS5_ADDR, and ZETATECH_SOCKS5_UDP_ENABLED.
 func SOCKS5ConfigFromEnv() (SOCKS5Config, bool) {
 	rawEnabled := strings.ToLower(strings.TrimSpace(os.Getenv(SOCKS5EnabledEnv)))
 	rawAddr := strings.TrimSpace(os.Getenv(SOCKS5AddrEnv))
@@ -244,7 +225,6 @@ type socks5Server struct {
 }
 
 // StartSOCKS5 binds and starts the opt-in RFC 1928 SOCKS5 listener on t.
-// Returns the actual bound address (useful when cfg.Addr uses port 0).
 func (t *Traffic) StartSOCKS5(cfg SOCKS5Config) (string, error) {
 	cfg = cfg.withDefaults()
 	ln, err := net.Listen("tcp", cfg.Addr)
@@ -283,8 +263,7 @@ func (t *Traffic) SOCKS5Addr() string {
 	return t.socks.ln.Addr().String()
 }
 
-// SOCKS5UDPEnabled reports whether the running SOCKS5 listener accepts RFC 1928
-// UDP ASSOCIATE requests.
+// SOCKS5UDPEnabled reports whether the running SOCKS5 listener accepts RFC 1928 UDP ASSOCIATE requests.
 func (t *Traffic) SOCKS5UDPEnabled() bool {
 	t.socksMu.Lock()
 	defer t.socksMu.Unlock()
@@ -478,16 +457,12 @@ func (s *socks5Server) negotiateAuth(conn net.Conn) (paced bool, ok bool) {
 		}
 	}
 
-	// Credentials are never verified (the username only carries the pace marker),
-	// so username/password grants no more trust than no-auth: both are accepted
-	// from loopback clients only. A non-loopback client is refused whichever
-	// method it offers, so a non-loopback bind is not an open proxy.
+	// Credentials are never verified (the username only carries the pace marker), so username/password grants no more trust....
 	if !isLoopbackRemote(conn.RemoteAddr()) {
 		_, _ = conn.Write([]byte{socks5Version, socks5AuthNoAccept})
 		return false, false
 	}
-	// Prefer username/password when offered so clients carrying the pace marker
-	// (egress.PaceUser) can pass it through without requiring real credentials.
+	// Prefer username/password when offered so clients carrying the pace marker (egress.PaceUser) can pass it through witho....
 	if hasUserPass {
 		if _, err := conn.Write([]byte{socks5Version, socks5AuthUserPass}); err != nil {
 			return false, false
@@ -505,9 +480,6 @@ func (s *socks5Server) negotiateAuth(conn net.Conn) (paced bool, ok bool) {
 }
 
 // readSOCKS5UserPass parses an RFC 1929 username/password subnegotiation.
-// Credentials are never verified (any username/password succeeds, which is why
-// negotiateAuth only offers this method to loopback clients); a username equal
-// to egress.PaceUser marks the connection as paced.
 func readSOCKS5UserPass(conn net.Conn) (paced bool, ok bool) {
 	var head [2]byte
 	if _, err := io.ReadFull(conn, head[:]); err != nil {
@@ -548,8 +520,7 @@ func readSOCKS5Request(conn net.Conn, enableUDP bool) (cmd byte, atyp byte, host
 	cmd = hdr[1]
 	atyp = hdr[3]
 
-	// Read the address + port before rejecting unsupported commands so the stream
-	// stays cleanly framed if the peer reads our reply.
+	// Read the address + port before rejecting unsupported commands so the stream stays cleanly framed if the peer reads ou....
 	switch atyp {
 	case socks5AtypIPv4:
 		var ip [4]byte
@@ -661,8 +632,7 @@ func (s *socks5Server) dialTarget(host string, port int, targetAddr string) (net
 		}
 	}()
 
-	// Run through the same egress governor (egress.Do) and target gate dialer
-	// (intercept.PinnedDialer / Interceptor.DialSOCKS5) the HTTP path uses.
+	// Run through the same egress governor (egress.Do) and target gate dialer (intercept.PinnedDialer / Interceptor.DialSOC....
 	govCtx, govCancel := context.WithTimeout(stopCtx, s.cfg.PaceTimeout)
 	defer govCancel()
 

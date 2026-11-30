@@ -35,8 +35,7 @@ type anthropicThinking struct {
 	Type string `json:"type"`
 }
 
-// anthropicOutputConfig carries the reasoning strength via
-// "output_config":{"effort":"low"|"medium"|"high"|"max"}.
+// anthropicOutputConfig carries the reasoning strength via "output_config":{"effort":"low"|"medium"|"high"|"max"}.
 type anthropicOutputConfig struct {
 	Effort string `json:"effort"`
 }
@@ -52,10 +51,7 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 	if maxTok == 0 {
 		maxTok = 8192
 	}
-	// Effective thinking mode: a non-empty per-request override (req.Thinking)
-	// wins over Config.ThinkingType. Thinking-type content blocks may be replayed
-	// only when thinking is actively "enabled"; any other mode (incl. "disabled")
-	// strips them so Anthropic does not reject the request.
+	// Effective thinking mode: a non-empty per-request override (req.Thinking) wins over Config.ThinkingType.
 	thinkingType := p.cfg.ThinkingType
 	thinkingEnabled := thinkingType == "enabled"
 	if req.Thinking != "" {
@@ -83,20 +79,18 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 	return json.Marshal(body)
 }
 
-// buildAnthropicSystem splits the system prompt at DynamicBoundary, placing a
-// cache breakpoint on the static prefix (FR-02.2).
+// buildAnthropicSystem splits the system prompt at DynamicBoundary, placing a cache breakpoint on the static prefix (FR....
 func buildAnthropicSystem(req CompletionRequest) []anthropicSystemBlock {
 	if len(req.System) == 0 {
 		return nil
 	}
 	b := req.DynamicBoundary
 	if b <= 0 {
-		// No boundary set → no cache breakpoint.
+		// No boundary set â†’ no cache breakpoint.
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System)}}
 	}
 	if b >= len(req.System) {
-		// Boundary at/after the end → the whole system prompt is static; cache it
-		// all in one block (an all-static prompt should still be cacheable).
+		// Boundary at/after the end â†’ the whole system prompt is static; cache it all in one block (an all-static prompt shou....
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System), CacheControl: map[string]any{"type": "ephemeral"}}}
 	}
 	return []anthropicSystemBlock{
@@ -151,9 +145,7 @@ func (p *anthropicProvider) Stream(ctx context.Context, req CompletionRequest) i
 	}
 }
 
-// Complete performs a real non-streaming completion: it sends stream:false and
-// parses the single JSON response from /v1/messages into a full assistant
-// Message, returning it with the stop reason and normalized usage.
+// Complete performs a real non-streaming completion: it sends stream:false and parses the single JSON response from /v1....
 func (p *anthropicProvider) Complete(ctx context.Context, req CompletionRequest) (Message, string, Usage, error) {
 	body, err := p.buildBody(req, false)
 	if err != nil {
@@ -176,9 +168,7 @@ func (p *anthropicProvider) Complete(ctx context.Context, req CompletionRequest)
 	return parseAnthropicResponse(raw)
 }
 
-// parseAnthropicResponse decodes a non-streaming Messages API response into the
-// neutral Message model. Anthropic already speaks the content-block shape, so
-// text/thinking/tool_use blocks map across directly.
+// parseAnthropicResponse decodes a non-streaming Messages API response into the neutral Message model.
 func parseAnthropicResponse(raw []byte) (Message, string, Usage, error) {
 	var r struct {
 		Type    string `json:"type"`
@@ -266,17 +256,7 @@ func parseAnthropicFrame(data string) (StreamEvent, bool, error) {
 	switch f.Type {
 	case "message_start":
 		if f.Message.Usage != nil {
-			// Anthropic reports the full input side (input + cache read/creation) in
-			// BOTH message_start and message_delta — the two ECHO it rather than
-			// partition it. Both events therefore carry the input side, and
-			// Usage.MergeEcho (not Add) is what keeps it from doubling: it takes the
-			// max per echoed field and accumulates only output. Do NOT "fix" this by
-			// making message_delta output-only again — Anthropic-compatible
-			// emulations report zeros here and the real input counts only in
-			// message_delta, and dropping the delta's input side meters them at 0.
-			//
-			// The initial output_tokens here is a placeholder (≈1), so drop it: it is
-			// not an echo of anything and MergeEcho would add it to the real count.
+			// Anthropic reports the full input side (input + cache read/creation) in BOTH message_start and message_delta â€” the t....
 			u := f.Message.Usage.norm()
 			u.OutputTokens = 0
 			return StreamEvent{Type: SEMessageStart, Usage: u}, true, nil
@@ -302,10 +282,7 @@ func parseAnthropicFrame(data string) (StreamEvent, bool, error) {
 	case "message_delta":
 		ev := StreamEvent{Type: SEMessageDelta, StopReason: f.Delta.StopReason}
 		if f.Usage != nil {
-			// Output plus the input side. Real Anthropic re-echoes the input counts
-			// from message_start (the accumulator deduplicates echoed fields with
-			// max, so nothing doubles); Anthropic-compatible emulations that report
-			// zeros in message_start get their real input counts recovered here.
+			// Output plus the input side.
 			ev.Usage = f.Usage.norm()
 		}
 		return ev, true, nil
@@ -328,10 +305,7 @@ type anthropicUsage struct {
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 }
 
-// norm maps Anthropic usage to the canonical Usage. InputTokens is the TOTAL input
-// INCLUDING cached tokens (OpenAI-style: prompt_tokens semantics) — Anthropic's raw
-// input_tokens counts only the non-cached portion, so cache read+creation are folded
-// in. CacheReadTokens/CacheWriteTokens are the cached SUBSET (⊆ InputTokens).
+// norm maps Anthropic usage to the canonical Usage.
 func (u anthropicUsage) norm() Usage {
 	return Usage{
 		InputTokens:      u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
@@ -341,25 +315,7 @@ func (u anthropicUsage) norm() Usage {
 	}
 }
 
-// filterThinkingBlocks normalizes message history before it is sent to the
-// Anthropic Messages API. It strips thinking-type content blocks when thinking
-// is disabled (Anthropic rejects replayed thinking blocks without the thinking
-// parameter enabled), and drops any message left with no content blocks —
-// Anthropic rejects an empty content array. An empty message arrives here two
-// ways: a thinking-only turn that collapses to empty once thinking is stripped,
-// or an empty/truncated assistant turn (only reasoning, or nothing) that was
-// recorded with no text or tool_use. (A thinking-only turn WITH thinking
-// enabled keeps its thinking block — that is valid content and must be
-// replayed.)
-//
-// It also clears ContentBlock.ThoughtSignature, which belongs to Gemini's
-// OpenAI-compatible endpoint. anthropicReq.Messages is []Message, so
-// ContentBlock is marshaled straight onto the Anthropic wire and any populated
-// field becomes a key inside a tool_use block — Anthropic answers an unknown key
-// with "Extra inputs are not permitted". That history is reachable: transcripts
-// persist llm.Message verbatim, so a session recorded against Gemini and then
-// resumed (or summarized, or handed to a subagent) with an Anthropic provider
-// would fail on every turn.
+// filterThinkingBlocks normalizes message history before it is sent to the Anthropic Messages API.
 func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 	out := make([]Message, 0, len(msgs))
 	for _, m := range msgs {
@@ -373,8 +329,7 @@ func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 			}
 			content = filtered
 		} else {
-			// Keep thinking/redacted_thinking blocks ordered before text/tool_use
-			// blocks as required by Anthropic.
+			// Keep thinking/redacted_thinking blocks ordered before text/tool_use blocks as required by Anthropic.
 			var thinkingBlocks []ContentBlock
 			var otherBlocks []ContentBlock
 			for _, b := range content {
@@ -392,7 +347,7 @@ func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 			}
 		}
 		if len(content) == 0 {
-			continue // empty content array is rejected by Anthropic — drop it
+			continue // empty content array is rejected by Anthropic â€” drop it
 		}
 		content = stripThoughtSignatures(content)
 		if len(content) == len(m.Content) && sameBacking(content, m.Content) {
@@ -404,10 +359,7 @@ func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 	return out
 }
 
-// stripThoughtSignatures clears ThoughtSignature on every block, copying only
-// when at least one is set so untouched history keeps sharing its backing array.
-// Callers own the returned slice; the input is never mutated — it belongs to the
-// caller's conversation state and must survive the request unchanged.
+// stripThoughtSignatures clears ThoughtSignature on every block, copying only when at least one is set so untouched his....
 func stripThoughtSignatures(content []ContentBlock) []ContentBlock {
 	idx := -1
 	for i, b := range content {
@@ -427,20 +379,12 @@ func stripThoughtSignatures(content []ContentBlock) []ContentBlock {
 	return out
 }
 
-// sameBacking reports whether two slices share their first element's address,
-// i.e. whether a normalization step above returned the input untouched.
+// sameBacking reports whether two slices share their first element's address, i.e.
 func sameBacking(a, b []ContentBlock) bool {
 	return len(a) == 0 || len(b) == 0 || &a[0] == &b[0]
 }
 
-// mergeAdjacentSameRole coalesces consecutive same-role messages into one by
-// concatenating their content blocks. Anthropic requires messages to alternate
-// user/assistant; dropping an empty turn in filterThinkingBlocks can leave two
-// adjacent user messages (e.g. a tool result followed by a resume nudge, once
-// the empty assistant between them is gone), which the API would reject with
-// "roles must alternate". Merging preserves alternation without losing content.
-// A fresh content slice is built on merge so the caller's message backing
-// arrays are never mutated.
+// mergeAdjacentSameRole coalesces consecutive same-role messages into one by concatenating their content blocks.
 func mergeAdjacentSameRole(msgs []Message) []Message {
 	out := make([]Message, 0, len(msgs))
 	for _, m := range msgs {

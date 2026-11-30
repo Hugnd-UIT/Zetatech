@@ -10,17 +10,9 @@ import (
 	"time"
 )
 
-// doStream sends the streaming request with retries on transient failures and
-// returns a 200 response (caller reads + closes the body). Only the request
-// establishment phase is retried — connection reset / timeout / 429 / 5xx before
-// any stream data is consumed — so retrying is safe (it can't duplicate
-// partially-streamed assistant output). A mid-stream drop is the caller's to
-// surface. Context cancellation is never retried and interrupts the backoff.
-// Count comes from cfg.retries(), the wait between attempts from
-// cfg.retryDelay() (exponential by default, fixed when Config.RetryInterval is set).
+// doStream sends the streaming request with retries on transient failures and returns a 200 response (caller reads + cl....
 func doStream(ctx context.Context, cfg Config, url string, body []byte, setHeaders func(*http.Request), errPrefix string) (*http.Response, error) {
-	// Rate limit once per logical request (outside the retry loop, so retries do
-	// not consume additional tokens). Shared across all callers of this provider.
+	// Rate limit once per logical request (outside the retry loop, so retries do not consume additional tokens).
 	if err := cfg.limiter.Wait(ctx); err != nil {
 		return nil, err
 	}
@@ -74,8 +66,7 @@ func isRetryableStatus(code int) bool {
 	return false
 }
 
-// expBackoff is the default retry ladder: 0.5s, 1s, 2s, … capped at 8s. Used
-// whenever the caller did not pin a fixed interval on the Config.
+// expBackoff is the default retry ladder: 0.5s, 1s, 2s, â€¦ capped at 8s.
 func expBackoff(attempt int) time.Duration {
 	d := 500 * time.Millisecond * (1 << attempt)
 	if d > 8*time.Second {
@@ -84,8 +75,7 @@ func expBackoff(attempt int) time.Duration {
 	return d
 }
 
-// backoffSleep waits d, interruptible by ctx. Returns false if the context was
-// cancelled (or d is non-positive, which never happens for a real wait).
+// backoffSleep waits d, interruptible by ctx.
 func backoffSleep(ctx context.Context, d time.Duration) bool {
 	if d <= 0 {
 		return ctx.Err() == nil

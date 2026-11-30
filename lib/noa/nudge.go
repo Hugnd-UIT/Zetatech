@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// resolveAdaptiveGrowth is the growth unit the pacing is expressed in: a
-// fraction of the window, clamped into a band.
+// resolveAdaptiveGrowth is the growth unit the pacing is expressed in: a fraction of the window, clamped into a band.
 func resolveAdaptiveGrowth(limit int, n NudgeConfig) int {
 	if limit <= 0 {
 		return n.GrowthFloor
@@ -15,8 +14,7 @@ func resolveAdaptiveGrowth(limit int, n NudgeConfig) int {
 	return min(n.GrowthCap, max(n.GrowthFloor, roundHalfUp(float64(limit)*n.GrowthRatio)))
 }
 
-// growthFloorOf is the cadence gate: how much the context must grow before
-// another nudge is warranted.
+// growthFloorOf is the cadence gate: how much the context must grow before another nudge is warranted.
 func growthFloorOf(adaptive int, n NudgeConfig) int {
 	return max(n.MinGrowthFloor, int(n.MinGrowthRatio*float64(adaptive)))
 }
@@ -30,8 +28,7 @@ type DecideNudgeInput struct {
 	// Recommendation is the compressible/protected split for this turn.
 	Recommendation Recommendation
 	CountTokens    TokenCountFn
-	// TruncatedCount is how many tool results were mechanically shortened, so
-	// an emergency nudge can tell the model not to re-run them.
+	// TruncatedCount is how many tool results were mechanically shortened, so an emergency nudge can tell the model not to....
 	TruncatedCount int
 }
 
@@ -43,16 +40,6 @@ type tierPending struct {
 }
 
 // DecideNudge decides whether to ask the model to compress, and for what.
-//
-// Two bands, and they behave differently on purpose:
-//
-//   - Under pressure (usage past MaxContextLimitPct) there is no growth gate.
-//     The context is nearly full; waiting for it to grow further is not a
-//     strategy. Only a minimum-benefit floor applies, so the model is not asked
-//     to spend a turn reclaiming nothing.
-//   - Below pressure, the nudge is an efficiency suggestion and must not become
-//     nagging: it fires only once the context has grown by a full cadence step
-//     AND there is a worthwhile amount to reclaim.
 func DecideNudge(in DecideNudgeInput) NudgeDecision {
 	cfg := in.Config
 	count := in.CountTokens
@@ -108,9 +95,7 @@ func DecideNudge(in DecideNudgeInput) NudgeDecision {
 		return d
 	}
 
-	// First sight: a session that arrives already carrying a large backlog has
-	// no baseline to have grown from, so the cadence gate would hold it back
-	// indefinitely.
+	// First sight: a session that arrives already carrying a large backlog has no baseline to have grown from, so the caden....
 	firstSight := in.State.Nudge.LastNudgeShownTokens == 0 && baseline == 0 &&
 		usage >= cfg.Nudge.MinContextLimitPct &&
 		max(tiers[1].pending, max(tiers[2].pending, tiers[3].pending)) >= adaptive
@@ -124,8 +109,7 @@ func DecideNudge(in DecideNudgeInput) NudgeDecision {
 	return d
 }
 
-// decidePressure picks the tier with the most to reclaim, subject to the
-// minimum-benefit floor.
+// decidePressure picks the tier with the most to reclaim, subject to the minimum-benefit floor.
 func decidePressure(d *NudgeDecision, tiers map[Tier]tierPending, cfg Config, minBen int) {
 	candidates := []Tier{1}
 	if cfg.Tiers.Enabled {
@@ -138,8 +122,7 @@ func decidePressure(d *NudgeDecision, tiers map[Tier]tierPending, cfg Config, mi
 		}
 	}
 	if bestPending < minBen {
-		// Under pressure but nothing worth reclaiming. Nudging anyway would burn
-		// a turn and leave the context exactly as full.
+		// Under pressure but nothing worth reclaiming.
 		d.Reason = fmt.Sprintf("pressure at %.0f%% but best tier reclaims only %d (< %d minimum benefit); %s",
 			d.ContextUsage*100, max(bestPending, 0), minBen, pendingSummary(tiers))
 		return
@@ -158,9 +141,7 @@ func decideGrowth(d *NudgeDecision, in DecideNudgeInput, tiers map[Tier]tierPend
 	cfg Config, adaptive, floor int) {
 
 	tier2Threshold := roundHalfUp(float64(adaptive) * cfg.Nudge.Tier2GrowthMultiplier)
-	// Count-based tier triggers also need a usage floor. Without it a session
-	// with a handful of blocks but a nearly empty context would spend a turn
-	// consolidating for no benefit.
+	// Count-based tier triggers also need a usage floor.
 	usageFloor := cfg.Nudge.MinContextLimitPct
 	t2CountReady := tiers[2].count >= cfg.Tiers.Tier2Trigger && d.ContextUsage >= usageFloor
 	t3CountReady := tiers[3].count >= cfg.Tiers.Tier3Trigger && d.ContextUsage >= usageFloor
@@ -201,18 +182,13 @@ func decideGrowth(d *NudgeDecision, in DecideNudgeInput, tiers map[Tier]tierPend
 	d.Reason = "growth ready but no tier qualifies; " + pendingSummary(tiers)
 }
 
-// tierCadenceReady paces each tier independently, so a tier-2 nudge the model
-// ignored does not reappear on every subsequent turn.
+// tierCadenceReady paces each tier independently, so a tier-2 nudge the model ignored does not reappear on every subseq....
 func tierCadenceReady(state CompressionState, tier Tier, tokenCount, floor int) bool {
 	last := state.Nudge.LastShownByTier[tier]
 	return last == 0 || tokenCount-last >= floor
 }
 
 // computeTierPending measures what each tier could reclaim.
-//
-// Tier 1 counts compressible raw content; tiers 2 and 3 count the summary text
-// of the blocks they would absorb, because that is what consolidation actually
-// removes from the context.
 func computeTierPending(in DecideNudgeInput, count TokenCountFn) map[Tier]tierPending {
 	out := map[Tier]tierPending{}
 
@@ -246,8 +222,7 @@ func pendingSummary(tiers map[Tier]tierPending) string {
 		FormatTokens(tiers[1].pending), FormatTokens(tiers[2].pending), FormatTokens(tiers[3].pending))
 }
 
-// ComputeContextBreakdown buckets the context so the model can see where its
-// tokens went, rather than only how many there are.
+// ComputeContextBreakdown buckets the context so the model can see where its tokens went, rather than only how many the....
 func ComputeContextBreakdown(msgs []CoreMessage, count TokenCountFn) map[string]int {
 	if count == nil {
 		count = DefaultCountTokens
@@ -294,16 +269,12 @@ func nudgeInjectNode() PipelineNode {
 	}
 }
 
-// stampNudge updates the pacing baselines. The order matters: a re-anchor must
-// happen before the first-time initialisation, or a collapsed context would be
-// initialised to its new size and then immediately re-anchored to it again.
+// stampNudge updates the pacing baselines.
 func stampNudge(state *CompressionState, cfg Config, tokenCount int, d NudgeDecision) {
 	baseline := state.Nudge.LastPerMessageNudgeTokens
 	g := resolveAdaptiveGrowth(cfg.ModelContextLimit, cfg.Nudge)
 
-	// The context collapsed by a full growth step — a compression landed, or the
-	// host trimmed history. Comparing against the old baseline would report
-	// negative growth forever, so re-anchor to the new scale.
+	// The context collapsed by a full growth step â€” a compression landed, or the host trimmed history.
 	if baseline > 0 && tokenCount < baseline-g {
 		state.Nudge.LastPerMessageNudgeTokens = tokenCount
 		state.Nudge.LastNudgeShownTokens = 0
@@ -320,9 +291,7 @@ func stampNudge(state *CompressionState, cfg Config, tokenCount int, d NudgeDeci
 	}
 }
 
-// NudgeGrowthFloor is the cadence step a host uses to decide when a suppressed
-// nudge may resume. Reusing the same unit the pacing already speaks in keeps
-// the behaviour predictable and avoids one more knob to tune.
+// NudgeGrowthFloor is the cadence step a host uses to decide when a suppressed nudge may resume.
 func NudgeGrowthFloor(cfg Config) int {
 	return growthFloorOf(resolveAdaptiveGrowth(cfg.ModelContextLimit, cfg.Nudge), cfg.Nudge)
 }

@@ -3,7 +3,7 @@ package notify
 import "testing"
 
 func TestParseFilterMalformedFallsBackToMatchAll(t *testing.T) {
-	// Malformed JSON, empty input, fields of the wrong type — all must degrade to
+	// Malformed JSON, empty input, fields of the wrong type â€” all must degrade to
 	// a zero-value Filter, i.e. "no filtering". This invariant is where "rather
 	// over-push than miss" lands: if this ever changes to erroring or partial
 	// parsing, one mistyped character silently drops every high-severity

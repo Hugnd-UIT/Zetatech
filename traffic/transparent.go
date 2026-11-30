@@ -18,15 +18,10 @@ import (
 )
 
 // Opt-in environment flags for the Linux transparent TCP inbound listener (P4.1b).
-// Off by default: when neither is set, no transparent listener is started, no
-// firewall rules are touched, and the HTTP proxy is unchanged.
 const (
-	// TransparentTCPEnabledEnv turns on the Linux transparent TCP listener on
-	// DefaultTransparentTCPAddr when set to a truthy value (1/true/yes/on).
+	// TransparentTCPEnabledEnv turns on the Linux transparent TCP listener on DefaultTransparentTCPAddr when set to a truth....
 	TransparentTCPEnabledEnv = "ZETATECH_TRANSPARENT_TCP_ENABLED"
-	// TransparentTCPAddrEnv optionally overrides the IPv4 bind address
-	// (default 127.0.0.1:1081). Setting a non-empty address also enables the
-	// listener unless ZETATECH_TRANSPARENT_TCP_ENABLED is explicitly false/0/off/no.
+	// TransparentTCPAddrEnv optionally overrides the IPv4 bind address (default 127.0.0.1:1081).
 	TransparentTCPAddrEnv = "ZETATECH_TRANSPARENT_TCP_ADDR"
 
 	DefaultTransparentTCPAddr = "127.0.0.1:1081"
@@ -38,16 +33,13 @@ const (
 )
 
 var (
-	// ErrTransparentTCPNotLinux is returned when transparent TCP inbound is
-	// explicitly enabled on a non-Linux OS.
+	// ErrTransparentTCPNotLinux is returned when transparent TCP inbound is explicitly enabled on a non-Linux OS.
 	ErrTransparentTCPNotLinux = errors.New("transparent TCP inbound (SO_ORIGINAL_DST) is only supported on Linux")
-	// ErrTransparentTCPIPv6Unsupported is returned when an IPv6 bind address or
-	// IPv6 redirected socket is encountered (P4.1b covers IPv4 only).
+	// ErrTransparentTCPIPv6Unsupported is returned when an IPv6 bind address or IPv6 redirected socket is encountered (P4.1....
 	ErrTransparentTCPIPv6Unsupported = errors.New("transparent TCP inbound currently supports IPv4 only; IPv6 is not covered")
 )
 
-// TransparentTCPConfig configures the opt-in Linux transparent TCP listener
-// fed by iptables/nftables REDIRECT rules.
+// TransparentTCPConfig configures the opt-in Linux transparent TCP listener fed by iptables/nftables REDIRECT rules.
 type TransparentTCPConfig struct {
 	// Addr is the IPv4 TCP bind address (default DefaultTransparentTCPAddr).
 	Addr string
@@ -65,9 +57,7 @@ type TransparentTCPConfig struct {
 	DialTimeout time.Duration
 	// PaceTimeout bounds waiting on the egress governor before refusing (default 30s).
 	PaceTimeout time.Duration
-	// DialContext dials the recovered original destination. In production the
-	// server wires intercept.Interceptor.DialSOCKS5 so asset block rules and
-	// target pinning are enforced before any socket is opened.
+	// DialContext dials the recovered original destination.
 	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
 	// BaseContext optionally supplies a parent context for outbound dials.
 	BaseContext func() context.Context
@@ -76,8 +66,7 @@ type TransparentTCPConfig struct {
 	origDst func(conn net.Conn) (net.IP, int, error)
 }
 
-// TransparentTCPConfigFromEnv parses ZETATECH_TRANSPARENT_TCP_ENABLED and
-// ZETATECH_TRANSPARENT_TCP_ADDR. Returns (cfg, false) when disabled (default).
+// TransparentTCPConfigFromEnv parses ZETATECH_TRANSPARENT_TCP_ENABLED and ZETATECH_TRANSPARENT_TCP_ADDR.
 func TransparentTCPConfigFromEnv() (TransparentTCPConfig, bool) {
 	rawEnabled := strings.ToLower(strings.TrimSpace(os.Getenv(TransparentTCPEnabledEnv)))
 	rawAddr := strings.TrimSpace(os.Getenv(TransparentTCPAddrEnv))
@@ -136,14 +125,7 @@ func (c TransparentTCPConfig) withDefaults() TransparentTCPConfig {
 	return c
 }
 
-// parseOriginalDstIPv4 parses a Linux struct sockaddr_in returned by
-// getsockopt(SOL_IP, SO_ORIGINAL_DST) into an IPv4 address and TCP port.
-//
-// Layout on Linux (16 bytes):
-//   - bytes 0..1: sin_family (host-endian uint16, must be AF_INET = 2)
-//   - bytes 2..3: sin_port   (network/big-endian uint16, 1..65535)
-//   - bytes 4..7: sin_addr   (4-byte IPv4 address, must not be 0.0.0.0)
-//   - bytes 8..15: sin_zero
+// parseOriginalDstIPv4 parses a Linux struct sockaddr_in returned by getsockopt(SOL_IP, SO_ORIGINAL_DST) into an IPv4 a....
 func parseOriginalDstIPv4(raw []byte) (net.IP, int, error) {
 	if len(raw) < sockaddrInSize {
 		return nil, 0, fmt.Errorf("short SO_ORIGINAL_DST buffer: got %d bytes, want %d", len(raw), sockaddrInSize)
@@ -166,9 +148,7 @@ func parseOriginalDstIPv4(raw []byte) (net.IP, int, error) {
 	return ip, port, nil
 }
 
-// isSelfRedirect reports whether (origIP, origPort) points back at the
-// transparent listener itself (which happens when a client connects directly
-// to the transparent port without an iptables/nftables REDIRECT rule).
+// isSelfRedirect reports whether (origIP, origPort) points back at the transparent listener itself (which happens when....
 func isSelfRedirect(origIP net.IP, origPort int, localAddr net.Addr) bool {
 	if origIP == nil || origPort <= 0 || localAddr == nil {
 		return false
@@ -197,9 +177,7 @@ type transparentServer struct {
 	active map[net.Conn]struct{}
 }
 
-// StartTransparentTCP binds and starts the opt-in Linux transparent TCP
-// inbound listener on t. Returns the bound listener address. On non-Linux OSes
-// it returns ErrTransparentTCPNotLinux unless a test origDst hook is supplied.
+// StartTransparentTCP binds and starts the opt-in Linux transparent TCP inbound listener on t.
 func (t *Traffic) StartTransparentTCP(cfg TransparentTCPConfig) (string, error) {
 	if !transparentTCPSupported && cfg.origDst == nil {
 		return "", ErrTransparentTCPNotLinux
@@ -239,8 +217,7 @@ func (t *Traffic) StartTransparentTCP(cfg TransparentTCPConfig) (string, error) 
 	return ln.Addr().String(), nil
 }
 
-// TransparentTCPAddr returns the bound transparent TCP listener address, or ""
-// when disabled.
+// TransparentTCPAddr returns the bound transparent TCP listener address, or "" when disabled.
 func (t *Traffic) TransparentTCPAddr() string {
 	t.transparentMu.Lock()
 	defer t.transparentMu.Unlock()
@@ -446,8 +423,7 @@ func (s *transparentServer) dialTarget(targetAddr string) (net.Conn, error) {
 		}
 	}()
 
-	// Reuse the exact same egress governor (egress.Do) and target gate dialer
-	// (intercept.PinnedDialer / Interceptor.DialSOCKS5) used by HTTP and SOCKS5.
+	// Reuse the exact same egress governor (egress.Do) and target gate dialer (intercept.PinnedDialer / Interceptor.DialSOC....
 	govCtx, govCancel := context.WithTimeout(stopCtx, s.cfg.PaceTimeout)
 	defer govCancel()
 

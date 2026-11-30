@@ -13,10 +13,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// RetargetTask updates a task when the operator provisions a fresh target
-// instance with a new hostname/URL: updates tasks.goal, open goal payloads,
-// constraints, and task_scope, kills running/open stale intents targeting
-// oldHost, seeds the new URL, and wakes the planner.
+// RetargetTask updates a task when the operator provisions a fresh target instance with a new hostname/URL: updates tas....
 func (s *Server) RetargetTask(ctx context.Context, taskID, oldHost, newBaseURL string) (*db.RetargetResult, int, error) {
 	t, ok := s.m.Task(taskID)
 	if !ok {
@@ -71,8 +68,7 @@ func (s *Server) RetargetTask(ctx context.Context, taskID, oldHost, newBaseURL s
 	return res, staleCount, nil
 }
 
-// retargetTaskHandler handles POST /api/tasks/{id}/retarget with JSON body
-// {"old_host":"...","new_base_url":"https://..."}.
+// retargetTaskHandler handles POST /api/tasks/{id}/retarget with JSON body {"old_host":"...","new_base_url":"https://..."}.
 func (s *Server) retargetTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, ok := s.m.Task(id); !ok {

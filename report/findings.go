@@ -16,9 +16,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Rendering for the findings page "Export": renders a batch of findings table rows
-// into a summary Markdown, a single-finding Markdown, or CSV. JSON is serialized
-// directly from DTOs at the server layer, not here.
+// Rendering for the findings page "Export": renders a batch of findings table rows into a summary Markdown, a single-fi....
 
 // sortFindingsForExport sorts by severity descending, then by time descending, consistent with the summary report's grouping.
 func sortFindingsForExport(fs []*db.DBFinding) {
@@ -31,13 +29,12 @@ func sortFindingsForExport(fs []*db.DBFinding) {
 	})
 }
 
-// findingTitle returns the vulnerability's readable title: name → class → "Uncategorized".
+// findingTitle returns the vulnerability's readable title: name â†’ class â†’ "Uncategorized".
 func findingTitle(f *db.DBFinding) string {
 	return nz(f.Name, nz(f.VulnClass, "Uncategorized"))
 }
 
-// FindingsMarkdown combines a batch of findings into a summary report (summary + grouped by severity,
-// each entry with class/status/owning task/evidence/detailed report).
+// FindingsMarkdown combines a batch of findings into a summary report (summary + grouped by severity, each entry with c....
 func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 	items := append([]*db.DBFinding(nil), fs...)
 	sortFindingsForExport(items)
@@ -127,9 +124,7 @@ var unsafeFilenameChars = regexp.MustCompile(`[^\p{Han}\p{L}\p{N}._-]+`)
 
 const maxFindingFilenameBaseBytes = 120
 
-// stripCombiningAndFormat drops uncombined non-spacing marks (e.g. Arabic
-// diacritics after NFC composition) and format controls (e.g. BiDi RLO/LRO)
-// so they are omitted rather than turned into underscores between letters.
+// stripCombiningAndFormat drops uncombined non-spacing marks (e.g.
 func stripCombiningAndFormat(s string) string {
 	s = norm.NFC.String(s)
 	return strings.Map(func(r rune) rune {
@@ -165,8 +160,6 @@ func truncateUTF8Bytes(s string, maxBytes int) string {
 }
 
 // FindingFilename generates a safe .md filename for "one file per vulnerability", e.g.
-// `critical_SQL_injection_123.md`. Strips path separators, combining diacritics, and
-// control characters to avoid illegal paths inside the zip while preserving the ID suffix.
 func FindingFilename(f *db.DBFinding) string {
 	sev := unsafeFilenameChars.ReplaceAllString(stripCombiningAndFormat(nz(f.Severity, "info")), "_")
 	sev = strings.Trim(sev, "._")
@@ -199,7 +192,6 @@ func FindingFilename(f *db.DBFinding) string {
 }
 
 // FindingsCSV renders a batch of findings as CSV (with a UTF-8 BOM so Excel detects the encoding correctly).
-// It omits the long report/evidence full text and keeps only summary-level fields; use Markdown/JSON export for full text.
 func FindingsCSV(fs []*db.DBFinding) []byte {
 	items := append([]*db.DBFinding(nil), fs...)
 	sortFindingsForExport(items)
@@ -227,9 +219,7 @@ func FindingsCSV(fs []*db.DBFinding) []byte {
 	return buf.Bytes()
 }
 
-// csvCell prefixes cells that spreadsheet apps treat as formulas. encoding/csv
-// only quotes delimiters; Excel/LibreOffice still evaluate a leading
-// '=', '+', '-', '@', tab, or CR when the file is opened.
+// csvCell prefixes cells that spreadsheet apps treat as formulas.
 func csvCell(s string) string {
 	if s == "" {
 		return s
@@ -259,12 +249,12 @@ func findingTrafficMarkdown(f *db.DBFinding, attachments bool) string {
 	fmt.Fprintf(&out, "Evidence version: %d; bindings: %d.\n\n", f.EvidenceVersion, len(f.TrafficBindings))
 	out.WriteString(staleReportNotice(stale))
 	for i, b := range f.TrafficBindings {
-		fmt.Fprintf(&out, "%d. **Evidence #%d · %s** — `%s %s`, status %d\n", i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
+		fmt.Fprintf(&out, "%d. **Evidence #%d Â· %s** â€” `%s %s`, status %d\n", i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
 		if b.Note != "" {
 			fmt.Fprintf(&out, "   %s\n", strings.ReplaceAll(b.Note, "\n", "\n   "))
 		}
 		if attachments {
-			fmt.Fprintf(&out, "   [Request message](evidence/%d/%d/request.http) · [Response message](evidence/%d/%d/response.http)\n", f.ID, b.ID, f.ID, b.ID)
+			fmt.Fprintf(&out, "   [Request message](evidence/%d/%d/request.http) Â· [Response message](evidence/%d/%d/response.http)\n", f.ID, b.ID, f.ID, b.ID)
 		}
 	}
 	out.WriteString("\n")

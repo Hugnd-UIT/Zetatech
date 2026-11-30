@@ -2,18 +2,10 @@ package noa
 
 import "math"
 
-// TokenCountFn estimates a text's token cost. Injected so the host can supply a
-// real tokenizer; DefaultCountTokens is the built-in approximation.
+// TokenCountFn estimates a text's token cost.
 type TokenCountFn func(string) int
 
-// DefaultCountTokens approximates tokens as one per CJK rune plus one per four
-// other runes.
-//
-// Deviation from upstream (deliberate): counting is by RUNE, not UTF-16 code
-// unit. Upstream mirrors JavaScript's String.length so its numbers match the
-// reference implementation byte for byte; noa has no such requirement, and rune
-// semantics are the natural Go reading. The only visible difference is that
-// astral-plane characters (emoji) count once instead of twice.
+// DefaultCountTokens approximates tokens as one per CJK rune plus one per four other runes.
 func DefaultCountTokens(text string) int {
 	if text == "" {
 		return 0
@@ -59,6 +51,5 @@ func ceilDiv(n, d int) int {
 	return (n + d - 1) / d
 }
 
-// roundHalfUp matches JavaScript's Math.round for the non-negative values used
-// here (Go's math.Round is half-away-from-zero, which agrees on positives).
+// roundHalfUp matches JavaScript's Math.round for the non-negative values used here (Go's math.Round is half-away-from-....
 func roundHalfUp(f float64) int { return int(math.Round(f)) }

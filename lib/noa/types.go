@@ -1,18 +1,4 @@
-// Package noa is a model-driven context-compression engine: a pure core with no
-// host dependency, no I/O, and no model calls.
-//
-// The essential difference from zip-style compression: the model writes the
-// summaries, this package only orchestrates. Summary text arrives as an argument
-// (the Compress tool's parameter); noa decides WHEN to compress, WHICH range to
-// compress, tracks state, applies a compress decision, and prunes ranges. It
-// never calls a model.
-//
-// That is precisely why the core can be a pure library — its one external
-// dependency, the summarizer, is reduced to a string input.
-//
-// Ported from acp-kernel (MIT, Copyright © 2026 ranxianglei). See
-// docs/noa-实施方案.md for the full specification, including every deliberate
-// deviation from upstream.
+// Package noa is a model-driven context-compression engine: a pure core with no host dependency, no I/O, and no model c....
 package noa
 
 // Role is the speaker of a CoreMessage.
@@ -24,8 +10,7 @@ const (
 	RoleTool      Role = "tool"
 )
 
-// ContentType is the kind of content a CoreMessage carries. One host message
-// flattens into 0..N CoreMessages, one per content block.
+// ContentType is the kind of content a CoreMessage carries.
 type ContentType string
 
 const (
@@ -35,13 +20,7 @@ const (
 	CTReasoning  ContentType = "reasoning"
 )
 
-// CoreMessage is the flattened intermediate representation the pipeline works
-// on. The host projects its own message type into these and reassembles them
-// afterwards; noa never sees the host's types.
-//
-// Text is the bare body with any ref tag already stripped — the tag must not
-// reach the identity hash, or the id would drift every time the tag is
-// re-rendered.
+// CoreMessage is the flattened intermediate representation the pipeline works on.
 type CoreMessage struct {
 	ID          string
 	Role        Role
@@ -51,55 +30,40 @@ type CoreMessage struct {
 	ToolCallID  string
 }
 
-// Tier is a block's compression level, 1..Config.Tiers.MaxTier. A block's tier
-// is fixed at creation and never changes.
+// Tier is a block's compression level, 1..Config.Tiers.MaxTier.
 type Tier int
 
-// CompressionBlock is one compressed range: the model-written summary that
-// stands in for it, the messages it covers, and the archive file holding the
-// originals.
+// CompressionBlock is one compressed range: the model-written summary that stands in for it, the messages it covers, an....
 type CompressionBlock struct {
 	BlockID string
 	Tier    Tier
 	Topic   string
 	Summary string
 
-	// DirectMessageIDs are the messages this block newly covers (excluding those
-	// already covered by an absorbed child block).
+	// DirectMessageIDs are the messages this block newly covers (excluding those already covered by an absorbed child block).
 	DirectMessageIDs []string
-	// EffectiveMessageIDs are every message this block covers, inherited children
-	// included. This is what prune hides and what the block span reports.
+	// EffectiveMessageIDs are every message this block covers, inherited children included.
 	EffectiveMessageIDs []string
 	// DirectBlockIDs are the lower-tier blocks this block absorbed.
 	DirectBlockIDs []string
 
-	// ArchivePath is the absolute path of the markdown file holding the original
-	// content. ArchiveRel is the same path relative to the archive root, so a
-	// moved session directory can be relocated.
+	// ArchivePath is the absolute path of the markdown file holding the original content.
 	ArchivePath string
 	ArchiveRel  string
 
 	// CompressedTokens is how much the absorbed content cost, for reporting.
 	CompressedTokens int
-	// StartRef/EndRef span the block's ACTUAL coverage (derived from
-	// EffectiveMessageIDs), not the refs the model requested — otherwise the
-	// model's ledger drifts from reality.
+	// StartRef/EndRef span the block's ACTUAL coverage (derived from EffectiveMessageIDs), not the refs the model requested....
 	StartRef  string
 	EndRef    string
 	CreatedAt int64
 
 	Active bool
-	// CompressCallID is the tool_use id of the Compress call that created this
-	// block, used by hide-compress-calls to decide which calls to keep.
+	// CompressCallID is the tool_use id of the Compress call that created this block, used by hide-compress-calls to decide....
 	CompressCallID string
 }
 
-// MessageRefMap is the two-way index between host message ids and the mNNNNN
-// refs the model addresses them by.
-//
-// Core invariant: a ref, once assigned, is NEVER reassigned. Refs are
-// per-session snapshots handed out when a message is first rendered; no
-// compression renumbers them.
+// MessageRefMap is the two-way index between host message ids and the mNNNNN refs the model addresses them by.
 type MessageRefMap struct {
 	ByRaw map[string]string // host id -> "m00001", or BlockedRef
 	ByRef map[string]string // "m00001" -> host id
@@ -121,15 +85,11 @@ type Stats struct {
 	CompressionCount int
 }
 
-// CompressionState is everything noa remembers about a session. It is plain
-// data: serialisable, rebuildable from the transcript, and never holding a
-// reference to the host.
+// CompressionState is everything noa remembers about a session.
 type CompressionState struct {
 	Blocks      []CompressionBlock
 	MessageRefs MessageRefMap
-	// TokenSnapshot freezes each ref's token count at first render. The number in
-	// a ref tag must never drift: a changed tag is a changed byte is an
-	// invalidated prefix cache.
+	// TokenSnapshot freezes each ref's token count at first render.
 	TokenSnapshot map[string]int
 	Nudge         NudgeState
 	Stats         Stats

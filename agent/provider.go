@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/llmrec"
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
-	"github.com/Hugnd-UIT/Zetatech/lib/compaction"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
+	"github.com/Hugnd-UIT/Zetatech/lib/compact"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
@@ -85,7 +85,7 @@ func normalizeOllamaBaseURL(raw string) string {
 // NeedsAPIKey reports whether this provider format requires an API key.
 func (c Config) NeedsAPIKey() bool { return c.Format != FormatOllama }
 
-// CompactionWindow returns the token window clamped to [32K, 1M] for compaction.
+// CompactionWindow returns the token window clamped to [32K, 1M] for compact.
 func (c Config) CompactionWindow() int {
 	k := c.ContextWindowK
 	if k <= 0 {
@@ -117,12 +117,12 @@ func (c Config) ContextWindowTokens() int {
 	return k * 1000
 }
 
-func compactionConfig(tokens int) *compaction.Config {
+func compactionConfig(tokens int) *compact.Config {
 	if tokens <= 0 {
 		tokens = defaultWindowK * 1000
 	}
 
-	return &compaction.Config{ContextWindow: tokens}
+	return &compact.Config{ContextWindow: tokens}
 }
 
 // FromEnv resolves LLM provider configuration from environment variables.
@@ -509,7 +509,7 @@ func clipBody(s string) string {
 
 	const limit = 4096
 	if len(s) > limit {
-		return s[:limit] + fmt.Sprintf("…(truncated, %d bytes total)", len(s))
+		return s[:limit] + fmt.Sprintf("â€¦(truncated, %d bytes total)", len(s))
 	}
 
 	return s
@@ -532,9 +532,9 @@ func TestConnection(ctx context.Context, cfg Config) (time.Duration, string, err
 	start := time.Now()
 	probe := &connTestProvider{inner: prov}
 
-	reply, err := agentcore.Run(ctx, agentcore.Options{
+	reply, err := agent.Run(ctx, agent.Options{
 		Provider:               probe,
-		SystemPrompt:           []string{"You are a connection test. Just output the two characters OK — no thinking, no explanation, nothing else."},
+		SystemPrompt:           []string{"You are a connection test. Just output the two characters OK â€” no thinking, no explanation, nothing else."},
 		Tools:                  []tool.CoreTool{},
 		PermissionMode:         permission.ModeBypass,
 		MaxTurns:               1,

@@ -11,11 +11,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// argvArity is the code-owned arity table (a port of cyberstrike's BashArity):
-// how many leading tokens of a command form its human prefix, the program plus
-// its subcommands. The longest entry that matches the start of the argv wins;
-// a program that is not listed takes 1. It derives a prefix and nothing else:
-// the security checks are in ParseSimpleCommand and ArgvPrefix.
+// argvArity is the code-owned arity table (a port of cyberstrike's BashArity): how many leading tokens of a command for....
 var argvArity = map[string]int{
 	"cat": 1, "cd": 1, "ls": 1, "rm": 1, "grep": 1, "head": 1, "tail": 1,
 	"echo": 1, "pwd": 1, "find": 1, "curl": 1, "wget": 1, "nmap": 1,
@@ -25,8 +21,6 @@ var argvArity = map[string]int{
 }
 
 // argvPrefixLen returns the number of leading tokens that form the prefix.
-// The arity table is keyed by program name, so a path-qualified binary
-// (/usr/bin/git) uses the same arity as the bare name.
 func argvPrefixLen(tokens []string) int {
 	if len(tokens) == 0 {
 		return 0
@@ -45,9 +39,7 @@ func argvPrefixLen(tokens []string) int {
 // ArgvPrefixOf returns the prefix of an argv: the program and its subcommands.
 func ArgvPrefixOf(tokens []string) []string { return tokens[:argvPrefixLen(tokens)] }
 
-// argvWord is one word of a parsed command. Literal reports that the word is
-// fixed text: no expansion of any kind (no glob, tilde, brace, escape or
-// parameter), so Value is exactly what the program receives.
+// argvWord is one word of a parsed command.
 type argvWord struct {
 	Value   string
 	Literal bool
@@ -61,18 +53,10 @@ var (
 	errWrapper    = errors.New("the program is a wrapper that runs its arguments as a command")
 )
 
-// argvWrappers are programs that run their arguments as another command: the
-// prefix of "command rm -rf /" would be ["command"], so no argv rule matches them.
+// argvWrappers are programs that run their arguments as another command: the prefix of "command rm -rf /" would be ["co....
 var argvWrappers = map[string]bool{"command": true, "builtin": true, "env": true, "exec": true, "eval": true}
 
-// ParseSimpleCommand parses a shell command line and accepts exactly one
-// simple command: no assignment, redirection, pipeline, list (&&, ||, ;),
-// subshell, background job or compound command, no wrapper program (command,
-// builtin, env, exec, eval), and no command substitution, process
-// substitution, parameter or arithmetic expansion or extended glob anywhere in
-// the line. Arguments may hold plain globs and a tilde (they run nothing);
-// such a word is returned with Literal false. The grammar is Bash, the shell
-// the Bash tool runs the command with (norma tool/task.go shellCmd: bash -c).
+// ParseSimpleCommand parses a shell command line and accepts exactly one simple command: no assignment, redirection, pi....
 func ParseSimpleCommand(command string) ([]argvWord, error) {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
 	if err != nil {
@@ -130,8 +114,7 @@ func argvWordOf(w *syntax.Word) (argvWord, bool) {
 	for _, part := range w.Parts {
 		switch p := part.(type) {
 		case *syntax.Lit:
-			// Unquoted text: a glob, a tilde, a brace or an escape makes the word
-			// differ from its text, so it is not literal.
+			// Unquoted text: a glob, a tilde, a brace or an escape makes the word differ from its text, so it is not literal.
 			if strings.ContainsAny(p.Value, "*?[]{}~\\") {
 				literal = false
 			}
@@ -162,11 +145,7 @@ func argvWordOf(w *syntax.Word) (argvWord, bool) {
 	return argvWord{Value: sb.String(), Literal: literal}, true
 }
 
-// ArgvPrefix parses a command and derives its prefix with the arity table. It
-// refuses (returns an error) when the command is not one simple command, when
-// a prefix token is not literal, and when a prefix token is a flag: a flag
-// before a subcommand ("git -C /repo push") yields no prefix at all, rather
-// than an invented one.
+// ArgvPrefix parses a command and derives its prefix with the arity table.
 func ArgvPrefix(command string) ([]string, error) {
 	words, err := ParseSimpleCommand(command)
 	if err != nil {
@@ -208,9 +187,7 @@ func checkArgvToken(tok string) error {
 	return nil
 }
 
-// ParseArgvPattern validates the pattern of an argv rule: a JSON array of 1 to
-// 8 tokens, none empty, none starting with '-', none holding a shell
-// metacharacter (; & | > < ` $ ( )) or whitespace.
+// ParseArgvPattern validates the pattern of an argv rule: a JSON array of 1 to 8 tokens, none empty, none starting with....
 func ParseArgvPattern(pattern string) ([]string, error) {
 	var tokens []string
 	if err := json.Unmarshal([]byte(pattern), &tokens); err != nil {
@@ -227,8 +204,7 @@ func ParseArgvPattern(pattern string) ([]string, error) {
 	return tokens, nil
 }
 
-// argvRuleMatches reports whether a Bash call's command derives exactly the
-// prefix tokens. Flags after the prefix are not constrained.
+// argvRuleMatches reports whether a Bash call's command derives exactly the prefix tokens.
 func argvRuleMatches(tokens []string, toolName string, input []byte) bool {
 	if toolName != "Bash" || len(tokens) == 0 {
 		return false

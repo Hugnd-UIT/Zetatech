@@ -2,11 +2,7 @@ package noa
 
 import "maps"
 
-// TurnGroup is one assistant turn as the provider sees it: the reasoning run,
-// the assistant acts that follow it, and the tool results those acts produced.
-//
-// The group is the unit turn-integrity protects. A provider that validates
-// thinking-to-tool_use pairing rejects a request where half a group survived.
+// TurnGroup is one assistant turn as the provider sees it: the reasoning run, the assistant acts that follow it, and th....
 type TurnGroup struct {
 	// ReasoningIdx are the indices of the leading reasoning run.
 	ReasoningIdx []int
@@ -26,10 +22,6 @@ func (g TurnGroup) indices() []int {
 }
 
 // ComputeTurnGroups partitions messages into assistant turns.
-//
-// Only groups that actually have a reasoning run matter for turn integrity —
-// a turn with no thinking cannot lose it — but they are all returned so callers
-// can reason about the structure uniformly.
 func ComputeTurnGroups(msgs []CoreMessage) []TurnGroup {
 	var groups []TurnGroup
 	i := 0
@@ -63,15 +55,7 @@ func ComputeTurnGroups(msgs []CoreMessage) []TurnGroup {
 	return groups
 }
 
-// WithdrawSplitTurns removes from folded any turn that would be left broken: a
-// group whose reasoning is being compressed away while one of its tool calls
-// stays visible.
-//
-// The visible call would then have no reasoning run to point back to, and a
-// strict-echo provider rejects the rebuilt request. Withdrawing the whole group
-// is the conservative repair — the range simply compresses a little less.
-//
-// Returns the surviving set and the indices withdrawn.
+// WithdrawSplitTurns removes from folded any turn that would be left broken: a group whose reasoning is being compresse....
 func WithdrawSplitTurns(msgs []CoreMessage, folded map[string]bool) (map[string]bool, []string) {
 	if len(folded) == 0 {
 		return folded, nil

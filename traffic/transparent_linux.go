@@ -15,8 +15,7 @@ const (
 	soOriginalDst = 80
 )
 
-// originalDstIPv4 recovers the pre-REDIRECT IPv4 destination of an accepted
-// Linux TCP connection using getsockopt(SOL_IP, SO_ORIGINAL_DST).
+// originalDstIPv4 recovers the pre-REDIRECT IPv4 destination of an accepted Linux TCP connection using getsockopt(SOL_I....
 func originalDstIPv4(conn net.Conn) (net.IP, int, error) {
 	if ta, ok := conn.LocalAddr().(*net.TCPAddr); ok && ta.IP != nil && ta.IP.To4() == nil {
 		return nil, 0, ErrTransparentTCPIPv6Unsupported

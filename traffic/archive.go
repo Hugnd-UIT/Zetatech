@@ -20,8 +20,6 @@ const (
 )
 
 // ArchiveSnapshot is the portable traffic subset embedded in one task archive.
-// Large content-addressed bodies are copied alongside this manifest rather than
-// base64-encoded, preserving deduplication and allowing the tar writer to stream.
 type ArchiveSnapshot struct {
 	Version   int               `json:"version"`
 	Exchanges []ArchiveExchange `json:"exchanges"`
@@ -49,9 +47,7 @@ type ArchiveExchange struct {
 	RewriteRuleIDs []int64 `json:"rewrite_rule_ids,omitempty"`
 }
 
-// ExportHosts writes an exact-host snapshot to dir. It holds the traffic writer
-// lock while reading SQLite and blobs, so each body and its index row come from
-// one consistent point in time.
+// ExportHosts writes an exact-host snapshot to dir.
 func (t *Traffic) ExportHosts(hosts []string, dir string) (int64, error) {
 	if t == nil || len(hosts) == 0 {
 		return 0, nil
@@ -151,13 +147,7 @@ FROM exchange_bodies WHERE id=?`, item.ID).Scan(&item.ReqHead, &item.ReqBody, &r
 	return int64(len(snapshot.Exchanges)), nil
 }
 
-// ImportArchive imports only missing exchange IDs. Current hot rows always win,
-// and repeated restore attempts are safe after a partial external failure.
-// Version 1 archives carry no rewrite provenance (imported as unrewritten).
-// Version 2 archives carry per-exchange rewritten + rewrite_rule_ids and
-// reconstruct minimal applied rows in exchange_rewrites (phase='archived',
-// outcome='applied', rule_snapshot=NULL) so RewriteInfo and the rewritten list
-// filter return the same provenance without inventing a rule snapshot.
+// ImportArchive imports only missing exchange IDs.
 func (t *Traffic) ImportArchive(dir string) (int64, error) {
 	if t == nil {
 		return 0, nil
@@ -252,9 +242,7 @@ VALUES(?,?,?,?,?,?,?)`, item.ID, item.ReqHead, item.ReqBody, nullIfEmpty(item.Re
 	return imported, nil
 }
 
-// insertArchivedRewriteProvenance writes minimal applied rows so RewriteInfo
-// and the traffic list's rewritten flag/filter return the exact archived
-// provenance without fabricating a rule snapshot or request/response phase.
+// insertArchivedRewriteProvenance writes minimal applied rows so RewriteInfo and the traffic list's rewritten flag/filt....
 func insertArchivedRewriteProvenance(tx *sql.Tx, exchangeID string, ruleIDs []int64) error {
 	ids := normalizeArchiveRuleIDs(ruleIDs)
 	if len(ids) == 0 {

@@ -13,7 +13,7 @@ import (
 //
 // Why test it separately: each channel adapter only handles its own platform's
 // business error codes (DingTalk errcode, Feishu code, Telegram ok field), while
-// the **HTTP-layer** classification is done uniformly by doJSON — two independent
+// the **HTTP-layer** classification is done uniformly by doJSON â€” two independent
 // lines of defense. Without this one, a relay gateway returning 503 would be
 // treated as a permanent failure and retries abandoned outright; and a 403 would
 // be treated as retryable, backing off three rounds for nothing.

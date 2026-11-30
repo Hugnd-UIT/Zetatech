@@ -8,56 +8,23 @@ import (
 	"strings"
 )
 
-// Channel is the adapter for one notification channel. Implementations must be
-// **stateless**: the same instance is shared concurrently by multiple channel
-// configurations, and credentials are always passed in via the cfg parameter.
+// Channel is the adapter for one notification channel.
 type Channel interface {
 	// Kind returns the channel type identifier; it must match the registry key.
 	Kind() string
-	// Validate is called when saving a configuration and checks required fields and
-	// formats. The returned error is shown directly to the configurator, so the
-	// message must say "which field is missing" rather than a vague "invalid config".
+	// Validate is called when saving a configuration and checks required fields and formats.
 	Validate(cfg map[string]any) error
-	// Send delivers one message and returns the **number of items actually
-	// delivered** plus an error.
-	//
-	// Why return a count: every platform has a message length limit, and an
-	// aggregated message that cannot hold the whole batch gets truncated. If the
-	// caller unconditionally marked the whole batch as delivered, the truncated
-	// items would vanish — invisible in the message and shown as succeeded in the
-	// delivery history, with no way to discover the findings were never sent. By
-	// returning kept, the caller marks only the first kept items and leaves the
-	// rest for the next batch.
-	//
-	// A returned error means delivery failed; *PermanentError means do not retry.
-	// On failure kept is meaningless and the caller should ignore it.
+	// Send delivers one message and returns the **number of items actually delivered** plus an error.
 	Send(ctx context.Context, cfg map[string]any, m Message) (int, error)
-	// DefaultRatePerMin returns the channel's officially recommended per-minute
-	// delivery cap, used as the default rate limit when a channel instance is
-	// created. 0 means no known limit.
+	// DefaultRatePerMin returns the channel's officially recommended per-minute delivery cap, used as the default rate limi....
 	DefaultRatePerMin() int
-	// SecretKeys returns the config keys that are credentials. The API masks these
-	// values on readback, and a masked value on update keeps the stored original.
-	// Only the implementation itself knows which fields are credentials (for WeCom
-	// the entire Webhook address is a credential, while for DingTalk only the
-	// secret inside it is), so this knowledge must come from the channel, not be
-	// guessed by upper layers.
+	// SecretKeys returns the config keys that are credentials.
 	SecretKeys() []string
 	// DestinationKeys returns the config keys that decide "where messages go".
-	//
-	// Like SecretKeys this is security-relevant: the destination address and the
-	// credentials are two independent sets of fields. If "change only the address,
-	// keep the credentials as-is" were allowed, anyone who can edit the channel
-	// config could send the stored real credentials to a server they control, and
-	// the config masking would be pointless.
-	// See PrepareConfigUpdate.
 	DestinationKeys() []string
 }
 
-// registry is the channel registry. Deliberately an explicit literal instead of
-// init() self-registration: "which channels exist" is visible in one place, and a
-// newly added channel surfaces omissions at compile time rather than via runtime
-// side effects.
+// registry is the channel registry.
 var registry = map[string]Channel{
 	KindDingTalk: dingTalkChannel{},
 	KindFeishu:   feishuChannel{},
@@ -89,18 +56,13 @@ func Kinds() []string {
 	return out
 }
 
-// PermanentError marks a delivery failure that must not be retried: bad
-// credentials, destination refusal, invalid request body, etc. Retries only make
-// sense for transient failures (network blips, rate limiting, peer 5xx); backing
-// off and retrying a permanent failure never succeeds and buries the real error
-// in retry logs.
+// PermanentError marks a delivery failure that must not be retried: bad credentials, destination refusal, invalid reque....
 type PermanentError struct{ Err error }
 
 func (e *PermanentError) Error() string { return e.Err.Error() }
 func (e *PermanentError) Unwrap() error { return e.Err }
 
-// Permanent marks err as a permanent failure. A nil err returns nil,
-// so it can be written as `return Permanent(someCheck())`.
+// Permanent marks err as a permanent failure.
 func Permanent(err error) error {
 	if err == nil {
 		return nil
@@ -114,15 +76,9 @@ func IsPermanent(err error) bool {
 	return errors.As(err, &pe)
 }
 
-// ---- config-reading helpers ----
-//
-// Channel configs come from a JSONB database column; after encoding/json
-// deserialization they are map[string]any, with all numbers as float64 and arrays
-// as []any. The helpers below unify that conversion and tolerate type deviations
-// from users leaving fields empty in the UI (e.g. entering the port as a string).
+// ---- config-reading helpers ---- Channel configs come from a JSONB database column; after encoding/json deserializati....
 
-// cfgString reads a string config item, always trimming surrounding whitespace —
-// easy to pick up when copy-pasting from a web form.
+// cfgString reads a string config item, always trimming surrounding whitespace â€” easy to pick up when copy-pasting fr....
 func cfgString(cfg map[string]any, key string) string {
 	v, ok := cfg[key]
 	if !ok {
@@ -135,8 +91,7 @@ func cfgString(cfg map[string]any, key string) string {
 	return strings.TrimSpace(s)
 }
 
-// cfgInt reads an integer config item, accepting both float64 (the JSON default)
-// and string sources.
+// cfgInt reads an integer config item, accepting both float64 (the JSON default) and string sources.
 func cfgInt(cfg map[string]any, key string) int {
 	switch v := cfg[key].(type) {
 	case float64:
@@ -167,8 +122,7 @@ func cfgBool(cfg map[string]any, key string) bool {
 	}
 }
 
-// cfgStrings reads a string-array config item, trimming whitespace and dropping
-// empty strings.
+// cfgStrings reads a string-array config item, trimming whitespace and dropping empty strings.
 func cfgStrings(cfg map[string]any, key string) []string {
 	raw, ok := cfg[key].([]any)
 	if !ok {
@@ -191,8 +145,7 @@ func cfgStrings(cfg map[string]any, key string) []string {
 	return out
 }
 
-// cfgMap reads a string-map config item (e.g. custom HTTP headers), trimming keys
-// and dropping empty keys.
+// cfgMap reads a string-map config item (e.g.
 func cfgMap(cfg map[string]any, key string) map[string]string {
 	raw, ok := cfg[key].(map[string]any)
 	if !ok {

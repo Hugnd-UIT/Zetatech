@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Hugnd-UIT/Zetatech/sidequestion"
+	"github.com/Hugnd-UIT/Zetatech/question"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
-func sideFixture(t *testing.T) (*DB, sidequestion.Snapshot) {
+func sideFixture(t *testing.T) (*DB, question.Snapshot) {
 	t.Helper()
 	d, err := Open(testDSN(t))
 	if err != nil {
@@ -25,7 +25,7 @@ func sideFixture(t *testing.T) (*DB, sidequestion.Snapshot) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.DeleteConversation(c.ID) })
-	s := sidequestion.Snapshot{Parent: sidequestion.Parent{ConversationID: c.ID}, RunID: 1, Version: 1, CapturedAt: time.Now().UTC(), Model: sidequestion.Model{Model: "fixture"}, Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("main-only")}}}
+	s := question.Snapshot{Parent: question.Parent{ConversationID: c.ID}, RunID: 1, Version: 1, CapturedAt: time.Now().UTC(), Model: question.Model{Model: "fixture"}, Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("main-only")}}}
 	if err = d.SaveSideSnapshot(t.Context(), s); err != nil {
 		t.Fatal(err)
 	}
@@ -128,11 +128,11 @@ func TestSideMemoryPagingClearAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memory := sidequestion.Memory{History: "old decision", Through: ordinal, SnapshotKey: "snapshot", SnapshotSummary: "main evidence", TailStart: 3}
+	memory := question.Memory{History: "old decision", Through: ordinal, SnapshotKey: "snapshot", SnapshotSummary: "main evidence", TailStart: 3}
 	if err = d.SaveSideMemory(ctx, *e, memory); err != nil {
 		t.Fatal(err)
 	}
-	var all []sidequestion.Exchange
+	var all []question.Exchange
 	for after := int64(0); ; {
 		page, err := d.SideReplayPage(ctx, *e, after)
 		if err != nil {
@@ -176,7 +176,7 @@ func TestSideMemoryPagingClearAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err = d.SideMemory(ctx, *fresh)
-	if err != nil || got != (sidequestion.Memory{}) {
+	if err != nil || got != (question.Memory{}) {
 		t.Fatalf("memory survived clear: %+v %v", got, err)
 	}
 	if snapshot, err := d.SideSnapshot(ctx, s.Parent.Key()); err != nil || snapshot.Request.Messages[0].Text() != "main-only" {
@@ -201,7 +201,7 @@ func TestSideMemoryClearRace(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			err := d.SaveSideMemory(t.Context(), *e, sidequestion.Memory{History: "late", Through: e.Ordinal - 1})
+			err := d.SaveSideMemory(t.Context(), *e, question.Memory{History: "late", Through: e.Ordinal - 1})
 			if err != nil && !errors.Is(err, ErrSideParentGone) {
 				t.Error(err)
 			}
@@ -343,11 +343,11 @@ func TestSideTaskArchiveVersions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var snapshots []sidequestion.Snapshot
-			memories := make(map[string]sidequestion.Memory)
-			contextInfo := sidequestion.ContextInfo{Phase: "answering", RecentExchanges: 20, HistorySummarized: true, SnapshotSummarized: true, EstimatedInputTokens: 12000, InputBudget: 16000, OutputTokens: 2048}
+			var snapshots []question.Snapshot
+			memories := make(map[string]question.Memory)
+			contextInfo := question.ContextInfo{Phase: "answering", RecentExchanges: 20, HistorySummarized: true, SnapshotSummarized: true, EstimatedInputTokens: 12000, InputBudget: 16000, OutputTokens: 2048}
 			for _, intent := range []int64{0, iid} {
-				s := sidequestion.Snapshot{Parent: sidequestion.Parent{TaskID: task.ID, ExplorationID: task.ExplorationID, IntentID: intent}, RunID: 1, Version: 2, CapturedAt: time.Now().UTC(), Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("archived main context")}}}
+				s := question.Snapshot{Parent: question.Parent{TaskID: task.ID, ExplorationID: task.ExplorationID, IntentID: intent}, RunID: 1, Version: 2, CapturedAt: time.Now().UTC(), Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("archived main context")}}}
 				if err = d.SaveSideSnapshot(t.Context(), s); err != nil {
 					t.Fatal(err)
 				}
@@ -355,7 +355,7 @@ func TestSideTaskArchiveVersions(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				memory := sidequestion.Memory{History: "archived early decision", Through: e.Ordinal, SnapshotKey: s.Parent.Key(), SnapshotSummary: "archived evidence", TailStart: 1}
+				memory := question.Memory{History: "archived early decision", Through: e.Ordinal, SnapshotKey: s.Parent.Key(), SnapshotSummary: "archived evidence", TailStart: 1}
 				if err = d.SaveSideMemory(t.Context(), *e, memory); err != nil {
 					t.Fatal(err)
 				}

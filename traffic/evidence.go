@@ -17,8 +17,6 @@ import (
 )
 
 // EvidenceExchange exposes complete captured bodies only during the callback.
-// Readers are closed before releasing the writer lock, so host deletion cannot
-// remove a blob between its index lookup and its evidence copy.
 type EvidenceExchange struct {
 	ID, URL, Method, ContentType string
 	TS                           int64
@@ -29,8 +27,7 @@ type EvidenceExchange struct {
 	Request, Response            io.Reader
 }
 
-// ExchangeExists reports whether id is an exchange in this capture store. A nil
-// store or a failed lookup is an error, never a silent false or true.
+// ExchangeExists reports whether id is an exchange in this capture store.
 func (t *Traffic) ExchangeExists(ctx context.Context, id string) (bool, error) {
 	if t == nil {
 		return false, errors.New("traffic recording store unavailable")
@@ -145,8 +142,7 @@ func splitLegacyEvidence(r io.Reader) (string, io.Reader, error) {
 	}
 }
 
-// LatestProbeResponse returns the newest captured exchange for (host, path) since
-// sinceTS, with status, response length, and SHA-256 hash of the response body.
+// LatestProbeResponse returns the newest captured exchange for (host, path) since sinceTS, with status, response length....
 func (t *Traffic) LatestProbeResponse(host, path string, sinceTS int64) (status int, length int64, bodyHash string, ok bool, err error) {
 	if t == nil || t.db == nil {
 		return 0, 0, "", false, nil

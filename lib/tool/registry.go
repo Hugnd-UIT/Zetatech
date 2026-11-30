@@ -40,8 +40,7 @@ func (r *Registry) List() []CoreTool {
 	return out
 }
 
-// Schemas renders the registry into provider-facing tool definitions, merging
-// each tool's extended Prompt into its description.
+// Schemas renders the registry into provider-facing tool definitions, merging each tool's extended Prompt into its desc....
 func (r *Registry) Schemas() []llm.ToolSchema {
 	tools := r.List()
 	out := make([]llm.ToolSchema, 0, len(tools))
@@ -55,10 +54,7 @@ func (r *Registry) Schemas() []llm.ToolSchema {
 	return out
 }
 
-// DefaultTools returns the core toolset every agent gets: the file/shell tools
-// (Read, Write, Edit, MultiEdit, LS, Glob, Grep, Bash) plus Sleep — a small
-// context-cancellable wait that pairs with background execution. Network and
-// stateful tools (WebFetch, TodoWrite) remain opt-in via their own constructors.
+// DefaultTools returns the core toolset every agent gets: the file/shell tools (Read, Write, Edit, MultiEdit, LS, Glob,....
 func DefaultTools() []CoreTool {
 	return []CoreTool{
 		NewRead(), NewWrite(), NewEdit(), NewMultiEdit(), NewLS(), NewGlob(), NewGrep(), NewBash(),

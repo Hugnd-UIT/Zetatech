@@ -19,27 +19,20 @@ import (
 	"time"
 )
 
-// Replay sends an edited HTTP request through the local recording proxy, so the
-// exchange is captured by the proxy's sink like any other traffic and shows up
-// in the Traffic list. It is driven only by an operator (POST /api/traffic/replay).
+// Replay sends an edited HTTP request through the local recording proxy, so the exchange is captured by the proxy's sin....
 
 const (
 	// maxReplayBody bounds the request body an operator can replay.
 	maxReplayBody = 8 * 1024 * 1024
-	// maxReplayResponse bounds the response body returned to the caller; the
-	// recorded exchange keeps whatever the proxy captured.
+	// maxReplayResponse bounds the response body returned to the caller; the recorded exchange keeps whatever the proxy cap....
 	maxReplayResponse = 2 * 1024 * 1024
 	// maxReplayHeaders bounds the number of request header lines.
 	maxReplayHeaders = 200
-	// replayNonceHeader is the internal header Replay attaches when ApplyRules
-	// is false (the default). The capture proxy strips it unconditionally
-	// before forwarding and bypasses rewrite rules only when the value matches
-	// a live registered nonce.
+	// replayNonceHeader is the internal header Replay attaches when ApplyRules is false (the default).
 	replayNonceHeader = "X-ARTEX-Replay-Nonce"
 )
 
-// replayNonces holds live single-use nonces for in-flight Replay calls that
-// bypass capture rewrite rules (ApplyRules == false).
+// replayNonces holds live single-use nonces for in-flight Replay calls that bypass capture rewrite rules (ApplyRules ==....
 var replayNonces struct {
 	mu   sync.Mutex
 	live map[string]struct{}
@@ -92,8 +85,7 @@ var ErrReplayInvalid = errors.New("invalid replay request")
 // ErrReplayTooLarge marks a request body over maxReplayBody.
 var ErrReplayTooLarge = errors.New("replay body too large")
 
-// ReplayHeader is one request header line, kept as a list so duplicates and
-// their order survive.
+// ReplayHeader is one request header line, kept as a list so duplicates and their order survive.
 type ReplayHeader struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
@@ -116,15 +108,11 @@ type ReplayResult struct {
 	Raw        string // status line, headers and (possibly truncated) body
 	DurationMS int64
 	Truncated  bool // the body exceeded maxReplayResponse and was cut
-	// Recorded reports whether the proxy records this exchange: false for an
-	// https host the proxy tunnels without interception (passthrough).
+	// Recorded reports whether the proxy records this exchange: false for an https host the proxy tunnels without intercept....
 	Recorded bool
 }
 
-// replayDropped are the headers the client must not send as given: hop-by-hop
-// fields and framing that net/http recomputes (Content-Length,
-// Transfer-Encoding). Headers named in Connection are dropped too. Upgrade is
-// rejected rather than dropped, see Replay.
+// replayDropped are the headers the client must not send as given: hop-by-hop fields and framing that net/http recomput....
 var replayDropped = map[string]bool{
 	"Content-Length":      true,
 	"Transfer-Encoding":   true,
@@ -138,8 +126,7 @@ var replayDropped = map[string]bool{
 	http.CanonicalHeaderKey(replayNonceHeader): true,
 }
 
-// replayRecorded reports whether the proxy records a request to scheme://host:
-// plain http is always intercepted, https is unless the host is in passthrough.
+// replayRecorded reports whether the proxy records a request to scheme://host: plain http is always intercepted, https....
 func (t *Traffic) replayRecorded(scheme, host string) bool {
 	if scheme != "https" {
 		return true
@@ -168,14 +155,7 @@ func validHeaderName(name string) bool {
 	return true
 }
 
-// Replay sends req through the recording proxy and returns the response. The
-// proxy's sink records the exchange; Replay never calls record() itself. A host
-// the proxy tunnels without interception (passthrough, see maybePassthrough)
-// still answers, but that exchange is not recorded (Recorded is false).
-//
-// Redirects are not followed, no cookie jar is kept, and compression is not
-// negotiated: the edited headers go out as given, without an Accept-Encoding
-// added by the transport.
+// Replay sends req through the recording proxy and returns the response.
 func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, error) {
 	method := strings.TrimSpace(req.Method)
 	if method == "" || strings.EqualFold(method, http.MethodConnect) {
@@ -204,7 +184,7 @@ func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, 
 		return ReplayResult{}, replayInvalid("%d headers, over the limit of %d", len(req.Headers), maxReplayHeaders)
 	}
 
-	// Headers named in Connection are hop-by-hop too (RFC 9110 §7.6.1).
+	// Headers named in Connection are hop-by-hop too (RFC 9110 Â§7.6.1).
 	connectionNamed := map[string]bool{}
 	for _, h := range req.Headers {
 		if http.CanonicalHeaderKey(strings.TrimSpace(h.Name)) != "Connection" {
@@ -234,12 +214,6 @@ func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, 
 			return ReplayResult{}, replayInvalid("Upgrade requests cannot be replayed")
 		case canonical == "Host":
 			// A Host override is refused because the URL and the destination diverge.
-			// For plain http, net/http puts Request.Host in the absolute-form request
-			// target it sends to the proxy, so the proxy dials the Host value and ignores
-			// the URL host. For https, the CONNECT tunnel stays on the URL host but
-			// go-mitmproxy records the exchange under the inner Host (attacker.ServeHTTP
-			// sets URL.Host from req.Host), so the recorded URL is not the host contacted.
-			// Either way the replay would not do what the URL says; edit the URL instead.
 			host = strings.TrimSpace(h.Value)
 			if !strings.EqualFold(host, target.Host) {
 				return ReplayResult{}, replayInvalid("Host %q differs from the URL host %q; the replay would contact or record a different host than the URL says, so edit the URL instead", host, target.Host)
@@ -251,8 +225,7 @@ func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, 
 		}
 	}
 	if _, ok := header["User-Agent"]; !ok {
-		// An empty value keeps net/http from adding its default User-Agent: a
-		// header the operator removed stays removed.
+		// An empty value keeps net/http from adding its default User-Agent: a header the operator removed stays removed.
 		header["User-Agent"] = []string{""}
 	}
 
@@ -316,9 +289,7 @@ func (t *Traffic) Replay(ctx context.Context, req ReplayRequest) (ReplayResult, 
 	return res, nil
 }
 
-// replayClient builds a one-shot client that goes through the local proxy and
-// trusts its CA. The system roots stay trusted too, so a passthrough host (whose
-// real certificate reaches the client) still verifies.
+// replayClient builds a one-shot client that goes through the local proxy and trusts its CA.
 func (t *Traffic) replayClient() (*http.Client, func(), error) {
 	proxyURL, err := url.Parse(t.ProxyAddr())
 	if err != nil {

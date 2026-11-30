@@ -19,28 +19,22 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 )
 
-// judgeWorkerLane is the usage-ledger "worker" label for intercept fallback-judge
-// calls, so judge spend can be queried apart from the worker/planner/main lanes.
+// judgeWorkerLane is the usage-ledger "worker" label for intercept fallback-judge calls, so judge spend can be queried....
 const judgeWorkerLane = "judge"
 
-// chatGuard returns a guard wired with the manager's interceptor, used for chat
-// conversations. Called once per applyLLM so a new LLM config always gets a fresh guard.
+// chatGuard returns a guard wired with the manager's interceptor, used for chat conversations.
 func (s *Server) chatGuard() *guard.Guard {
 	return guard.NewWithInterceptor(s.m.interceptor)
 }
 
-// wireInterceptReviewer installs the LLM fallback judge into the interceptor. The
-// judge runs only on tool calls that matched no rule (see intercept.Judge). It
-// resolves the configured judge profile (0 → active/default), builds a provider,
-// runs a one-shot JSON classification with an explanation for every verdict.
+// wireInterceptReviewer installs the LLM fallback judge into the interceptor.
 func (s *Server) wireInterceptReviewer() {
 	s.m.interceptor.SetReviewer(func(ctx context.Context, profileID int64, prompt string, input intercept.ReviewInput) (intercept.Decision, error) {
 		prov, profileID, err := s.judgeProvider(profileID)
 		if err != nil {
 			return intercept.Decision{ProfileID: profileID}, err
 		}
-		// Tag this call's usage as the "judge" lane so the config page can report
-		// how much the fallback approval has spent, separate from model profiles.
+		// Tag this call's usage as the "judge" lane so the config page can report how much the fallback approval has spent, sep....
 		ctx = llmrec.WithWorker(ctx, judgeWorkerLane)
 		text, err := reviewCompletion(ctx, prov, prompt, input)
 		if err != nil {
@@ -64,11 +58,10 @@ func (s *Server) wireInterceptReviewer() {
 	})
 }
 
-// closedJudgeMaxTokens bounds the closed-question reply: eight short answers
-// with one evidence line of at most 200 characters each.
+// closedJudgeMaxTokens bounds the closed-question reply: eight short answers with one evidence line of at most 200 char....
 const closedJudgeMaxTokens = 1536
 
-// judgeProvider resolves the judge profile (0 → active/default) to a provider.
+// judgeProvider resolves the judge profile (0 â†’ active/default) to a provider.
 func (s *Server) judgeProvider(profileID int64) (llm.Provider, int64, error) {
 	if profileID == 0 {
 		if p, err := s.m.pg.ActiveProfile(); err == nil && p != nil {
@@ -93,9 +86,7 @@ func reviewCompletion(ctx context.Context, prov llm.Provider, prompt string, inp
 	return streamCollectText(ctx, prov, prompt, string(user), 1024)
 }
 
-// streamCollectText runs a single non-streaming-style completion (thinking off,
-// low temperature, bounded output) and returns the concatenated text. The
-// budget includes the explanation and complete closing JSON delimiters.
+// streamCollectText runs a single non-streaming-style completion (thinking off, low temperature, bounded output) and re....
 func streamCollectText(ctx context.Context, prov llm.Provider, system, user string, maxTokens int) (string, error) {
 	temp := 0.0
 	req := llm.CompletionRequest{
@@ -231,8 +222,7 @@ func (s *Server) interceptToggleRule(w http.ResponseWriter, r *http.Request) {
 
 // --- pending (ask) ---
 
-// interceptPendingDTO is a pending row plus its risk score. The embedded row
-// keeps every existing JSON field; the score is computed on read, never stored.
+// interceptPendingDTO is a pending row plus its risk score.
 type interceptPendingDTO struct {
 	db.InterceptPending
 	Risk intercept.RiskReport `json:"risk"`
@@ -409,7 +399,6 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// On a target request "allowed" pins the addresses the request displayed.
-	// Every human decision records who took it and from where.
 	if err := s.m.interceptor.Decide(id, req.Decision == "allowed", s.approver(r), clientIP(r, s.trustedProxies)); err != nil {
 		if errors.Is(err, intercept.ErrAlreadyDecided) {
 			writeErr(w, 409, err.Error())
@@ -436,10 +425,6 @@ type batchDecideResult struct {
 }
 
 // interceptBatchDecide applies one human decision to several pending requests.
-// Each id goes through the same Interceptor.Decide as the single decide route,
-// with the same approver and address: target pins, the decided_by=human audit
-// and the waiter wake-up are identical. One id failing (already decided, empty
-// target pin) is reported for that id and does not stop the others.
 func (s *Server) interceptBatchDecide(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs      []int64 `json:"ids"`
@@ -484,13 +469,10 @@ func (s *Server) interceptBatchDecide(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"decided": decided, "failed": len(ids) - decided, "results": results})
 }
 
-// alwaysAllowPriority places "always allow" rules below every default and
-// manual rule, so any deny or ask rule that matches the same call wins.
+// alwaysAllowPriority places "always allow" rules below every default and manual rule, so any deny or ask rule that mat....
 const alwaysAllowPriority = -1000
 
 // interceptAlwaysAllow creates an argv allow rule from a pending Bash request.
-// The request body is never read: the command comes from the stored row, so a
-// caller cannot choose what gets allowed. The request itself stays pending.
 func (s *Server) interceptAlwaysAllow(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -599,8 +581,7 @@ func (s *Server) listTargetPins(w http.ResponseWriter, scope db.TargetScopeRef) 
 	writeJSON(w, 200, map[string]any{"pins": pins})
 }
 
-// revokeTargetPin revokes pin {pid} of the scope. The next call to that host
-// asks again. Revoking a pin that is no longer active changes nothing.
+// revokeTargetPin revokes pin {pid} of the scope.
 func (s *Server) revokeTargetPin(w http.ResponseWriter, r *http.Request, scope db.TargetScopeRef) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -625,9 +606,7 @@ func (s *Server) revokeTargetPin(w http.ResponseWriter, r *http.Request, scope d
 
 // --- target-gate exemptions (hosts that need no target approval, global) ---
 
-// targetGateGetExemptions returns the stored exemption list with its digest,
-// and the exemptions derived from the configuration (LLM gateways, search
-// backend, platform proxies), which are computed and cannot be edited.
+// targetGateGetExemptions returns the stored exemption list with its digest, and the exemptions derived from the config....
 func (s *Server) targetGateGetExemptions(w http.ResponseWriter, r *http.Request) {
 	list, digest, err := s.m.interceptor.Exemptions()
 	if err != nil {
@@ -640,9 +619,7 @@ func (s *Server) targetGateGetExemptions(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]any{"exemptions": list, "digest": digest, "derived": s.m.interceptor.DerivedExemptions()})
 }
 
-// targetGateSetExemptions replaces the stored exemption list. Entries are an
-// exact host and port. The change is appended to the exemption log with the
-// approver of the session.
+// targetGateSetExemptions replaces the stored exemption list.
 func (s *Server) targetGateSetExemptions(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Exemptions []db.TargetExemption `json:"exemptions"`
@@ -663,8 +640,7 @@ func (s *Server) targetGateSetExemptions(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]any{"exemptions": list, "digest": digest})
 }
 
-// targetGateExemptionHistory returns the most recent changes of the exemption
-// list, newest first.
+// targetGateExemptionHistory returns the most recent changes of the exemption list, newest first.
 func (s *Server) targetGateExemptionHistory(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -680,8 +656,7 @@ func (s *Server) targetGateExemptionHistory(w http.ResponseWriter, r *http.Reque
 
 // --- tool-config (global tool interception scope) ---
 
-// interceptGetToolConfig returns the list of tool names that are currently
-// configured to enter the intercept rule system.
+// interceptGetToolConfig returns the list of tool names that are currently configured to enter the intercept rule system.
 func (s *Server) interceptGetToolConfig(w http.ResponseWriter, r *http.Request) {
 	tools, err := s.m.interceptor.GetEnabledTools()
 	if err != nil {
@@ -691,8 +666,7 @@ func (s *Server) interceptGetToolConfig(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, 200, map[string]any{"enabled_tools": tools})
 }
 
-// interceptSetToolConfig replaces the list of tool names that should enter
-// the intercept rule system.
+// interceptSetToolConfig replaces the list of tool names that should enter the intercept rule system.
 func (s *Server) interceptSetToolConfig(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		EnabledTools []string `json:"enabled_tools"`
@@ -713,8 +687,7 @@ func (s *Server) interceptSetToolConfig(w http.ResponseWriter, r *http.Request) 
 
 // --- LLM fallback judge config (global model fallback) ---
 
-// interceptGetJudgeConfig returns the resolved judge configuration. Prompt is the
-// effective prompt (built-in template when unset), so the UI can prefill it.
+// interceptGetJudgeConfig returns the resolved judge configuration.
 func (s *Server) interceptGetJudgeConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.m.interceptor.GetJudgeConfig())
 }
@@ -751,8 +724,7 @@ func (s *Server) interceptSetJudgeConfig(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// interceptJudgeUsage returns the fallback judge's cumulative token spend plus a
-// recent daily series, for the config page. ?days bounds the daily series (default 30).
+// interceptJudgeUsage returns the fallback judge's cumulative token spend plus a recent daily series, for the config page.
 func (s *Server) interceptJudgeUsage(w http.ResponseWriter, r *http.Request) {
 	pg := s.m.PG()
 	if pg == nil {
@@ -846,8 +818,7 @@ func (s *Server) interceptDetail(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "not found")
 		return
 	}
-	// The "always allow" button label: the prefix the endpoint would allow,
-	// derived here so the UI never parses the command.
+	// The "always allow" button label: the prefix the endpoint would allow, derived here so the UI never parses the command.
 	out := struct {
 		*db.InterceptDetail
 		AlwaysAllowPrefix string `json:"always_allow_prefix,omitempty"`
@@ -885,9 +856,7 @@ func (s *Server) interceptExecution(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if target == nil {
-		// Conversation deletion cascades approval rows. A stale source link still
-		// carries its conversation ID, allowing a precise message without retaining
-		// deleted conversations or changing their deletion semantics.
+		// Conversation deletion cascades approval rows.
 		if convID, parseErr := strconv.ParseInt(r.URL.Query().Get("conversation"), 10, 64); parseErr == nil && convID > 0 {
 			conv, getErr := pg.GetConversation(convID)
 			if getErr != nil {

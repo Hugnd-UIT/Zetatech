@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 // localhostURL names an httptest server by host name: the MITM leaf certificate
@@ -284,7 +284,7 @@ func TestSSEEventsRecorded(t *testing.T) {
 
 // unitStream opens a recorder without starting the proxy and drives its hooks
 // directly with a synthetic WebSocket flow.
-func unitStream(t *testing.T, host string) (*Traffic, *sink, *mproxy.Flow) {
+func unitStream(t *testing.T, host string) (*Traffic, *sink, *proxy.Flow) {
 	t.Helper()
 	tr, err := Open(t.TempDir(), "127.0.0.1:0")
 	if err != nil {
@@ -292,14 +292,14 @@ func unitStream(t *testing.T, host string) (*Traffic, *sink, *mproxy.Flow) {
 	}
 	t.Cleanup(func() { _ = tr.Close() })
 	u, _ := url.Parse("https://" + host + "/ws")
-	f := &mproxy.Flow{Request: &mproxy.Request{Method: "GET", URL: u, Proto: "HTTP/1.1", Header: http.Header{}}, WebScoket: &mproxy.WebSocketData{}}
+	f := &proxy.Flow{Request: &proxy.Request{Method: "GET", URL: u, Proto: "HTTP/1.1", Header: http.Header{}}, WebScoket: &proxy.WebSocketData{}}
 	s := tr.proxy.Addons[0].(*sink)
 	s.WebSocketStart(f)
 	return tr, s, f
 }
 
-func addWS(f *mproxy.Flow, fromClient bool, mt int, content []byte) {
-	f.WebScoket.Messages = append(f.WebScoket.Messages, &mproxy.WebSocketMessage{Type: mt, Content: content, FromClient: fromClient, Timestamp: time.Now()})
+func addWS(f *proxy.Flow, fromClient bool, mt int, content []byte) {
+	f.WebScoket.Messages = append(f.WebScoket.Messages, &proxy.WebSocketMessage{Type: mt, Content: content, FromClient: fromClient, Timestamp: time.Now()})
 }
 
 func onlyExchange(t *testing.T, tr *Traffic) string {
@@ -627,7 +627,7 @@ func TestWebSocketConcurrentDirections(t *testing.T) {
 // The library's unexported lock is what makes reading its message slices safe;
 // a go-mitmproxy upgrade that renames it must fail here, not race silently.
 func TestLibMutexFound(t *testing.T) {
-	if libMutex(&mproxy.WebSocketData{}) == nil || libMutex(&mproxy.SSEData{}) == nil {
+	if libMutex(&proxy.WebSocketData{}) == nil || libMutex(&proxy.SSEData{}) == nil {
 		t.Fatal("go-mitmproxy WebSocketData/SSEData no longer have a sync.Mutex field named mu")
 	}
 	// Without the lock nothing is read: no unlocked fallback.

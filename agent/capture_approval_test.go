@@ -8,7 +8,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/guard"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
@@ -106,7 +106,7 @@ func TestCaptureApprovalLifecycle(t *testing.T) {
 					return tool.Text("probe succeeded"), nil
 				},
 			})
-			_, _, err := captureRun(ctx, agentcore.Options{Provider: provider, Tools: []tool.CoreTool{probe}, Hooks: g.Hooks(),
+			_, _, err := captureRun(ctx, agent.Options{Provider: provider, Tools: []tool.CoreTool{probe}, Hooks: g.Hooks(),
 				PermissionMode: permission.ModeBypass, WorkingDir: t.TempDir(), MaxTurns: 2}, "record this review", nil)
 			if err != nil {
 				t.Fatal(err)

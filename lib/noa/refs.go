@@ -10,8 +10,7 @@ import (
 
 var refPattern = regexp.MustCompile(`^m0*(\d{1,5})$`)
 
-// IndexToRef renders a 1-based index as mNNNNN. Out-of-range input is a
-// programming error and yields "".
+// IndexToRef renders a 1-based index as mNNNNN.
 func IndexToRef(index int) string {
 	if index < MinRefIndex || index > MaxRefIndex {
 		return ""
@@ -19,9 +18,7 @@ func IndexToRef(index int) string {
 	return fmt.Sprintf("m%0*d", RefWidth, index)
 }
 
-// RefToIndex parses mNNNNN back to its index, tolerating surrounding space,
-// upper case, and missing zero padding (m5 == m00005). Returns ok=false for
-// anything else.
+// RefToIndex parses mNNNNN back to its index, tolerating surrounding space, upper case, and missing zero padding (m5 ==....
 func RefToIndex(ref string) (int, bool) {
 	m := refPattern.FindStringSubmatch(strings.ToLower(strings.TrimSpace(ref)))
 	if m == nil {
@@ -34,8 +31,7 @@ func RefToIndex(ref string) (int, bool) {
 	return n, true
 }
 
-// HighestUsedIndex is the largest ref index handed out so far, skipping BLOCKED
-// entries (which occupy no number).
+// HighestUsedIndex is the largest ref index handed out so far, skipping BLOCKED entries (which occupy no number).
 func HighestUsedIndex(m MessageRefMap) int {
 	highest := 0
 	for _, ref := range m.ByRaw {
@@ -55,8 +51,7 @@ type AssignRefsOptions struct {
 	Existing MessageRefMap
 	// NextIndex is where allocation resumes; below MinRefIndex it is clamped.
 	NextIndex int
-	// IsProtected marks a message as hard-protected: it is recorded as BLOCKED
-	// and never becomes addressable.
+	// IsProtected marks a message as hard-protected: it is recorded as BLOCKED and never becomes addressable.
 	IsProtected func(CoreMessage) bool
 	// ShouldSkip leaves a message out of the map entirely.
 	ShouldSkip func(CoreMessage) bool
@@ -70,11 +65,6 @@ type AssignRefsResult struct {
 }
 
 // AssignRefs hands out a ref to every message that does not have one.
-//
-// CORE INVARIANT: a ref, once assigned, is never reassigned. A message already
-// present in ByRaw is skipped outright, so no compression, prune, or rebuild
-// can renumber it. Every ref the model has ever seen stays valid for the life
-// of the session.
 func AssignRefs(messages []CoreMessage, opts AssignRefsOptions) AssignRefsResult {
 	out := MessageRefMap{
 		ByRaw: make(map[string]string, len(opts.Existing.ByRaw)+len(messages)),

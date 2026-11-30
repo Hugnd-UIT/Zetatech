@@ -23,51 +23,23 @@ import (
 type WebFetchConfig struct {
 	// Proxy, when set, routes requests through this http(s) proxy URL. Empty = direct.
 	Proxy string
-	// CACert, when set, is a path to a PEM CA certificate added to the system
-	// trust pool. This lets WebFetch *verify* HTTPS fetched through a MITM/recording
-	// proxy that re-signs certificates with its own CA — the proper alternative to
-	// InsecureTLS, keeping verification on for every other connection. Preferred
-	// over InsecureTLS; ignored when InsecureTLS is set.
+	// CACert, when set, is a path to a PEM CA certificate added to the system trust pool.
 	CACert string
-	// InsecureTLS skips TLS certificate verification entirely (equivalent to
-	// curl -k). A blunt fallback when no CA cert is available; prefer CACert.
+	// InsecureTLS skips TLS certificate verification entirely (equivalent to curl -k).
 	InsecureTLS bool
-	// CheckRedirect, when set, is installed as the http.Client CheckRedirect of
-	// both the primary client and the direct (no-proxy) retry client, so it sees
-	// every redirect hop on either path. Returning an error stops the redirect and
-	// fails the fetch with that error. nil keeps net/http's default policy.
+	// CheckRedirect, when set, is installed as the http.Client CheckRedirect of both the primary client and the direct (no-....
 	CheckRedirect func(req *http.Request, via []*http.Request) error
-	// DialContext, when set, is installed as the http.Transport DialContext of
-	// both the primary client and the direct (no-proxy) retry client, so every
-	// connection either path opens goes through it. With Proxy set, the primary
-	// client dials the proxy address; the direct retry dials the origin. A dial
-	// error fails the fetch with that error. nil keeps net/http's default dialer.
-	// With DialContext set and no Proxy, CACert or InsecureTLS, the transport is a
-	// clone of http.DefaultTransport (environment proxy, timeouts and HTTP/2 kept)
-	// with only the dialer replaced. On every transport that carries DialContext,
-	// keep-alive is disabled: each request opens a new connection through the
-	// dialer, so a connection dialled for an earlier request is never reused.
+	// DialContext, when set, is installed as the http.Transport DialContext of both the primary client and the direct (no-p....
 	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
-	// DisableDirectRetry, when true, turns off the direct (no-proxy) retry made
-	// after a proxy-caused failure: a fetch that fails through Proxy fails.
-	// When the retry is on, the direct client is built like the primary one
-	// without Proxy or CACert: with DialContext set (and no InsecureTLS) it uses
-	// the http.DefaultTransport clone, keep-alive disabled.
+	// DisableDirectRetry, when true, turns off the direct (no-proxy) retry made after a proxy-caused failure: a fetch that....
 	DisableDirectRetry bool
 }
 
-// NewWebFetch builds the WebFetch tool: fetches a URL over HTTP(S) and returns
-// its content as Markdown (HTML is parsed and rendered; non-HTML is returned
-// as-is). With extract=true it also appends a RECON section that preserves the
-// signal HTML→Markdown normally discards — comments, <script> sources, inline
-// endpoints, forms/inputs (including hidden) and meta tags — useful for security
-// reconnaissance. cfg optionally routes requests through a proxy and/or skips
-// TLS verification (see WebFetchConfig). It is network-facing, so it is not part
-// of DefaultTools and requires permission to run.
+// NewWebFetch builds the WebFetch tool: fetches a URL over HTTP(S) and returns its content as Markdown (HTML is parsed....
 func NewWebFetch(cfg WebFetchConfig) CoreTool {
 	return Build(Spec{
 		Name:        "WebFetch",
-		Description: "Fetches an HTTP(S) HTML page, documentation page, or API response and returns it as Markdown. Do not use this tool for static assets, including JavaScript, CSS, source maps, images, fonts, audio, or video—even if their URLs are found in a fetched page or explicitly requested. Fetch the owning page instead. Set `extract=true` to list comments, scripts, stylesheets, endpoints, forms, links, and meta tags. Listed asset URLs are for inspection only and must not be fetched. Large responses may be truncated. This makes an external network request.",
+		Description: "Fetches an HTTP(S) HTML page, documentation page, or API response and returns it as Markdown. Do not use this tool for static assets, including JavaScript, CSS, source maps, images, fonts, audio, or videoâ€”even if their URLs are found in a fetched page or explicitly requested. Fetch the owning page instead. Set `extract=true` to list comments, scripts, stylesheets, endpoints, forms, links, and meta tags. Listed asset URLs are for inspection only and must not be fetched. Large responses may be truncated. This makes an external network request.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -96,10 +68,7 @@ func newFetchClient(cfg WebFetchConfig) *http.Client {
 		if cfg.DialContext == nil {
 			return &http.Client{CheckRedirect: cfg.CheckRedirect}
 		}
-		// Dialer only: clone http.DefaultTransport so ProxyFromEnvironment, its
-		// timeouts (TLSHandshakeTimeout etc.) and HTTP/2 (ForceAttemptHTTP2) are
-		// kept, and replace only the dialer. Keep-alive is disabled so every
-		// request dials through DialContext; no earlier connection is reused.
+		// Dialer only: clone http.DefaultTransport so ProxyFromEnvironment, its timeouts (TLSHandshakeTimeout etc.) and HTTP/2....
 		tr, ok := http.DefaultTransport.(*http.Transport)
 		if ok {
 			tr = tr.Clone()
@@ -110,8 +79,7 @@ func newFetchClient(cfg WebFetchConfig) *http.Client {
 		tr.DisableKeepAlives = true
 		return &http.Client{Transport: tr, CheckRedirect: cfg.CheckRedirect}
 	}
-	// Proxy / TLS option: dedicated transport. With a dialer set, keep-alive is
-	// disabled so every request dials through DialContext (no connection reuse).
+	// Proxy / TLS option: dedicated transport.
 	tr := &http.Transport{DialContext: cfg.DialContext, DisableKeepAlives: cfg.DialContext != nil}
 	if cfg.Proxy != "" {
 		if pu, err := url.Parse(cfg.Proxy); err == nil {
@@ -122,8 +90,7 @@ func newFetchClient(cfg WebFetchConfig) *http.Client {
 	case cfg.InsecureTLS:
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 	case cfg.CACert != "":
-		// Trust the proxy's CA in addition to the system roots, so certs it
-		// re-signs verify while every other connection stays fully checked.
+		// Trust the proxy's CA in addition to the system roots, so certs it re-signs verify while every other connection stays....
 		if pem, err := os.ReadFile(cfg.CACert); err == nil {
 			pool, _ := x509.SystemCertPool()
 			if pool == nil {
@@ -137,9 +104,7 @@ func newFetchClient(cfg WebFetchConfig) *http.Client {
 	return &http.Client{Transport: tr, CheckRedirect: cfg.CheckRedirect}
 }
 
-// newDirectClient returns the direct (no-proxy) retry client, carrying the same
-// TLS skip, CheckRedirect and DialContext as the primary client. It returns nil
-// when no proxy is configured or DisableDirectRetry is set (no retry is made).
+// newDirectClient returns the direct (no-proxy) retry client, carrying the same TLS skip, CheckRedirect and DialContext....
 func newDirectClient(cfg WebFetchConfig) *http.Client {
 	if cfg.Proxy == "" || cfg.DisableDirectRetry {
 		return nil
@@ -147,11 +112,7 @@ func newDirectClient(cfg WebFetchConfig) *http.Client {
 	return newFetchClient(WebFetchConfig{InsecureTLS: cfg.InsecureTLS, CheckRedirect: cfg.CheckRedirect, DialContext: cfg.DialContext})
 }
 
-// proxyLikelyErr reports whether a fetch error is the kind a recording/MITM proxy
-// introduces — a closed tunnel (EOF / connection reset), a failed CONNECT, or a
-// TLS/HTTP2 mismatch — so a direct (no-proxy) retry may succeed. Name-resolution
-// failures and caller cancellation/timeout are target- or caller-side problems a
-// direct retry won't fix, so those return false (no retry).
+// proxyLikelyErr reports whether a fetch error is the kind a recording/MITM proxy introduces â€” a closed tunnel (EOF /....
 func proxyLikelyErr(err error) bool {
 	if err == nil {
 		return false
@@ -174,8 +135,7 @@ func proxyLikelyErr(err error) bool {
 	return false
 }
 
-// staticAssetExts are file extensions WebFetch refuses: linked resources (scripts,
-// styles, source maps, images, fonts, media, wasm) that are not page content.
+// staticAssetExts are file extensions WebFetch refuses: linked resources (scripts, styles, source maps, images, fonts,....
 var staticAssetExts = map[string]bool{
 	".js": true, ".mjs": true, ".cjs": true, ".css": true, ".map": true,
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".svg": true,
@@ -184,9 +144,7 @@ var staticAssetExts = map[string]bool{
 	".wasm": true, ".mp4": true, ".webm": true, ".mp3": true, ".wav": true, ".ogg": true,
 }
 
-// staticAssetExt returns the offending extension (with dot) if rawURL points at a
-// static asset, or "" otherwise. The query string and fragment are ignored, so
-// "/app.js?v=3" is still caught.
+// staticAssetExt returns the offending extension (with dot) if rawURL points at a static asset, or "" otherwise.
 func staticAssetExt(rawURL string) string {
 	path := rawURL
 	if u, err := url.Parse(rawURL); err == nil {
@@ -207,11 +165,7 @@ func staticAssetExt(rawURL string) string {
 
 func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *ToolContext) (Result, error) {
 	client := newFetchClient(cfg)
-	// direct is the no-proxy fallback used when a proxied fetch fails for a
-	// proxy-caused reason (closed tunnel / failed CONNECT / TLS or HTTP2 mismatch):
-	// it bypasses the configured proxy so a recording/MITM hiccup doesn't fail an
-	// otherwise-reachable URL. nil when no proxy is configured (nothing to bypass)
-	// or when DisableDirectRetry is set.
+	// direct is the no-proxy fallback used when a proxied fetch fails for a proxy-caused reason (closed tunnel / failed CON....
 	direct := newDirectClient(cfg)
 	return func(ctx context.Context, input json.RawMessage, _ *ToolContext) (Result, error) {
 		var in struct {
@@ -225,7 +179,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 			return Errorf("Error: url must start with http:// or https://"), nil
 		}
 		if ext := staticAssetExt(in.URL); ext != "" {
-			return Errorf("Error: WebFetch does not fetch static assets (" + ext + " file). It reads HTML pages, documentation, and API responses — not linked resources like scripts, styles, images, or fonts. Fetch the page that references this asset instead."), nil
+			return Errorf("Error: WebFetch does not fetch static assets (" + ext + " file). It reads HTML pages, documentation, and API responses â€” not linked resources like scripts, styles, images, or fonts. Fetch the page that references this asset instead."), nil
 		}
 		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -236,8 +190,6 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 		req.Header.Set("user-agent", "norma/0.4")
 		resp, err := client.Do(req)
 		// One direct retry when the proxied attempt failed for a proxy-caused reason.
-		// A non-proxy error (bad host, caller timeout/cancel) is returned as-is — a
-		// direct retry wouldn't fix it. The direct response is NOT captured by the proxy.
 		if err != nil && direct != nil && proxyLikelyErr(err) {
 			if r2, e2 := http.NewRequestWithContext(cctx, http.MethodGet, in.URL, nil); e2 == nil {
 				r2.Header.Set("user-agent", "norma/0.4")
@@ -255,7 +207,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxFetchBytes))
 
 		header := fmt.Sprintf("[%d %s] %s\n", resp.StatusCode, http.StatusText(resp.StatusCode), in.URL)
-		// Cheap fingerprint signal that HTML→Markdown would otherwise hide.
+		// Cheap fingerprint signal that HTMLâ†’Markdown would otherwise hide.
 		if sv := resp.Header.Get("Server"); sv != "" {
 			header += "Server: " + sv + "\n"
 		}
@@ -286,7 +238,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 var (
 	reWS         = regexp.MustCompile(`[ \t]+`)
 	reLineTrim   = regexp.MustCompile(` *\n *`) // strip spaces hugging a newline
-	reBlankLines = regexp.MustCompile(`\n{2,}`) // collapse blank lines → one newline
+	reBlankLines = regexp.MustCompile(`\n{2,}`) // collapse blank lines â†’ one newline
 	// reEndpoint matches quoted absolute URLs and root-relative paths in inline JS.
 	reEndpoint = regexp.MustCompile("[\"'`](https?://[^\"'`\\s]+|/[A-Za-z0-9._~$&'()*+,;=:@%/?#\\[\\]-]{2,})[\"'`]")
 )
@@ -295,13 +247,12 @@ var (
 var skipMarkdown = map[string]bool{"script": true, "style": true, "noscript": true, "svg": true, "template": true}
 
 // htmlToMarkdown renders the visible content of a parsed document as Markdown.
-// Text nodes are already entity-decoded by the parser, so no unescaping is needed.
 func htmlToMarkdown(doc *html.Node) string {
 	var b strings.Builder
 	renderNode(&b, doc)
 	s := reWS.ReplaceAllString(b.String(), " ")
 	s = reLineTrim.ReplaceAllString(s, "\n")   // drop indentation / trailing spaces per line
-	s = reBlankLines.ReplaceAllString(s, "\n") // no blank lines — compact, token-lean output
+	s = reBlankLines.ReplaceAllString(s, "\n") // no blank lines â€” compact, token-lean output
 	return strings.TrimSpace(s)
 }
 
@@ -383,8 +334,7 @@ func renderChildren(b *strings.Builder, n *html.Node) {
 	}
 }
 
-// extractRecon walks the document for security-relevant signal that Markdown
-// rendering drops: comments, script sources, inline endpoints, forms, meta, links.
+// extractRecon walks the document for security-relevant signal that Markdown rendering drops: comments, script sources,....
 func extractRecon(doc *html.Node) string {
 	var comments, scriptSrcs, inlineEndpoints, forms, metas, links []string
 	seenLink := map[string]bool{}
@@ -445,8 +395,7 @@ func extractRecon(doc *html.Node) string {
 	return b.String()
 }
 
-// describeForm summarizes a <form> as "METHOD action → name(type[=value]) …".
-// Hidden inputs keep their value (CSRF tokens, parameter defaults matter in recon).
+// describeForm summarizes a <form> as "METHOD action â†’ name(type[=value]) â€¦".
 func describeForm(form *html.Node) string {
 	method := strings.ToUpper(attr(form, "method"))
 	if method == "" {
@@ -476,7 +425,7 @@ func describeForm(form *html.Node) string {
 		}
 	}
 	walk(form)
-	return fmt.Sprintf("%s %s → %s", method, attr(form, "action"), strings.Join(inputs, " "))
+	return fmt.Sprintf("%s %s â†’ %s", method, attr(form, "action"), strings.Join(inputs, " "))
 }
 
 // --- small helpers ---
@@ -503,7 +452,7 @@ func textOnly(b *strings.Builder, n *html.Node) {
 func oneLine(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > max {
-		return s[:max] + "…"
+		return s[:max] + "â€¦"
 	}
 	return s
 }
@@ -535,5 +484,5 @@ func capSlice(in []string, n int) []string {
 	if len(in) <= n {
 		return in
 	}
-	return append(in[:n:n], fmt.Sprintf("… (%d more)", len(in)-n))
+	return append(in[:n:n], fmt.Sprintf("â€¦ (%d more)", len(in)-n))
 }

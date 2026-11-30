@@ -1,0 +1,156 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/lib/tool"
+	"github.com/google/uuid"
+)
+
+// sharedBrowserToolNote is appended to the description of every browser MCP tool while the shared browser is on, so the....
+const sharedBrowserToolNote = "\nThis browser is shared with the human operator, who watches it live and can take over. " +
+	"At a CAPTCHA, a \"verify you are human\" page, an email/SMS code or a 2FA prompt: do not try to solve or bypass it; " +
+	"call ask_operator (attach a screenshot) and the operator completes it in this same browser, then continue after their reply."
+
+// isSharedBrowserMCP reports whether an MCP row is the browser MCP the shared browser takes over: the seeded "browser"....
+func isSharedBrowserMCP(m *db.MCPServer) bool {
+	if m == nil || m.Name != browserMCPName || m.Transport != "stdio" {
+		return false
+	}
+	line := m.Command + " " + strings.Join(jsonStrSlice(m.Args), " ")
+	return strings.Contains(line, "playwright-mcp") || strings.Contains(line, "@playwright/mcp")
+}
+
+// browserMCPProxy reads the proxy that syncBrowserMCPProxy put on the row, and the recording proxy CA PEM path (NODE_EX....
+func browserMCPProxy(args []string, env map[string]string) (proxy string, caCertPath string) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--proxy-server" && i+1 < len(args) {
+			proxy = args[i+1]
+			i++
+		} else if v, ok := strings.CutPrefix(a, "--proxy-server="); ok {
+			proxy = v
+		}
+	}
+	if proxy != "" && env != nil {
+		caCertPath = strings.TrimSpace(env["NODE_EXTRA_CA_CERTS"])
+	}
+	return proxy, caCertPath
+}
+
+// sharedBrowserMCPArgs rewrites the browser MCP's arguments to drive the shared browser: launch options that no longer....
+func sharedBrowserMCPArgs(args []string, endpoint string) []string {
+	withValue := map[string]bool{
+		"--proxy-server": true, "--proxy-bypass": true, "--user-data-dir": true, "--cdp-endpoint": true,
+		"--executable-path": true, "--storage-state": true, "--device": true, "--user-agent": true,
+	}
+	flags := map[string]bool{"--headless": true, "--isolated": true, "--headed": true}
+	out := make([]string, 0, len(args)+2)
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		name, _, hasEq := strings.Cut(a, "=")
+		if flags[name] {
+			continue
+		}
+		if withValue[name] {
+			if !hasEq {
+				i++ // its value is the next argument
+			}
+			continue
+		}
+		out = append(out, a)
+	}
+	return append(out, "--cdp-endpoint", endpoint)
+}
+
+// browserRunHolder names the agent run for the browser lease: the worker intent when there is one (the key ask_operator....
+func browserRunHolder(ri agent.RunInfo, agentKey string) (key, label string) {
+	switch {
+	case ri.TaskID != 0 && ri.IntentID != 0:
+		return fmt.Sprintf("t%d/i%d", ri.TaskID, ri.IntentID), fmt.Sprintf("task %d Ã‚Â· intent %d (%s)", ri.TaskID, ri.IntentID, agentKey)
+	case ri.TaskID != 0:
+		return fmt.Sprintf("t%d/%s", ri.TaskID, agentKey), fmt.Sprintf("task %d (%s)", ri.TaskID, agentKey)
+	case ri.SessionID != "":
+		return "chat/" + ri.SessionID, fmt.Sprintf("chat (%s)", agentKey)
+	}
+	return "run/" + uuid.NewString(), agentKey
+}
+
+// browserProfileScope returns the isolated profile directory name for a run: per task ("task-<id>"), per chat session (....
+func browserProfileScope(ri agent.RunInfo) string {
+	switch {
+	case ri.TaskID != 0:
+		return fmt.Sprintf("task-%d", ri.TaskID)
+	case strings.TrimSpace(ri.SessionID) != "":
+		return "session-" + sanitizeProfileScope(ri.SessionID)
+	}
+	return "run-" + sanitizeProfileScope(uuid.NewString())
+}
+
+// sanitizeProfileScope restricts a profile scope segment to [A-Za-z0-9_-] (max 64 bytes) so untrusted session IDs can n....
+func sanitizeProfileScope(in string) string {
+	var b strings.Builder
+	for i := 0; i < len(in) && b.Len() < 64; i++ {
+		c := in[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
+			b.WriteByte(c)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	out := strings.Trim(b.String(), "_-")
+	if out == "" {
+		return "default"
+	}
+	return out
+}
+
+// sharedBrowserTool wraps one browser MCP tool with the shared-browser gate: operator control, the one-run-at-a-time le....
+type sharedBrowserTool struct {
+	tool.CoreTool
+	b      *sharedBrowser
+	holder string
+	label  string
+}
+
+func (t *sharedBrowserTool) Call(ctx context.Context, in json.RawMessage, tc *tool.ToolContext) (tool.Result, error) {
+	if refusal := t.b.AgentGate(ctx, t.holder, t.label, t.Name()); refusal != "" {
+		return tool.Errorf(refusal), nil
+	}
+	return t.CoreTool.Call(ctx, in, tc)
+}
+
+// AcceptsRawInput forwards the wrapped tool's opt-out of the harness schema check.
+func (t *sharedBrowserTool) AcceptsRawInput() bool {
+	r, ok := t.CoreTool.(interface{ AcceptsRawInput() bool })
+	return ok && r.AcceptsRawInput()
+}
+
+// prepareSharedBrowserMCP starts (or reuses) the shared browser for the run's isolated task/session profile, issues a p....
+func prepareSharedBrowserMCP(ctx context.Context, b *sharedBrowser, m *db.MCPServer, ri agent.RunInfo, holder string) (*db.MCPServer, bool, func()) {
+	args := jsonStrSlice(m.Args)
+	proxy, caCertPath := browserMCPProxy(args, jsonStrMap(m.Env))
+	scope := browserProfileScope(ri)
+	if err := b.Ensure(ctx, scope, proxy, caCertPath, holder); err != nil {
+		logSharedBrowserFallback(err)
+		return m, false, nil
+	}
+	endpoint, revoke, err := b.IssueMCPEndpoint(holder)
+	if err != nil {
+		logSharedBrowserFallback(err)
+		return m, false, nil
+	}
+	cp := *m
+	cp.Args = encodeJSON(sharedBrowserMCPArgs(args, endpoint))
+	return &cp, true, revoke
+}
+
+// logSharedBrowserFallback logs a failed shared-browser start once per distinct error, so a missing Chromium does not r....
+func logSharedBrowserFallback(err error) {
+	logExecOnce("[browser] shared browser unavailable, agents fall back to a private headless browser: %v", err)
+}

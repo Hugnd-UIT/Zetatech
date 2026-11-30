@@ -7,9 +7,7 @@ import (
 	"time"
 )
 
-// NewTaskOutput builds the TaskOutput tool: read the captured output of a
-// background task (from Bash run_in_background or Monitor), optionally blocking
-// until it finishes.
+// NewTaskOutput builds the TaskOutput tool: read the captured output of a background task (from Bash run_in_background....
 func NewTaskOutput() CoreTool {
 	return Build(Spec{
 		Name:        "TaskOutput",

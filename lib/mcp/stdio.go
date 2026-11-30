@@ -24,11 +24,7 @@ func (s *stdioCloser) Close() error {
 	return nil
 }
 
-// NewStdioClient spawns an MCP server as a subprocess, performs the handshake,
-// and returns a connected Client (FR-10.1). Call Close to terminate it.
-//
-// env holds extra environment variables (e.g. API tokens an MCP server needs)
-// applied on top of the parent process environment; pass nil for none.
+// NewStdioClient spawns an MCP server as a subprocess, performs the handshake, and returns a connected Client (FR-10.1).
 func NewStdioClient(ctx context.Context, server, command string, env map[string]string, args ...string) (*Client, error) {
 	cmd := exec.Command(command, args...)
 	if len(env) > 0 {

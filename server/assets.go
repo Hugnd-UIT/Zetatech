@@ -12,8 +12,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// companyScopeInputs accepts both the new [{kind,value}] contract and the
-// historical ["example.com","203.0.113.10"] contract.
+// companyScopeInputs accepts both the new [{kind,value}] contract and the historical ["example.com","203.0.113.10"] con....
 type companyScopeInputs []db.ScopeInput
 
 const maxCompanyMutationBodyBytes = 2 << 20
@@ -70,9 +69,7 @@ func (s *Server) companyStore() *db.CompanyStore {
 	return s.m.pg.Companies()
 }
 
-// companyHosts lists the hosts a company owns, for the views that filter on a
-// host string instead of an asset id (traffic). Empty for "all companies" and
-// for a company that owns no host yet.
+// companyHosts lists the hosts a company owns, for the views that filter on a host string instead of an asset id (traffic).
 func (s *Server) companyHosts(id int64) ([]string, error) {
 	if id <= 0 || s.m.pg == nil {
 		return nil, nil
@@ -97,9 +94,7 @@ func (s *Server) companyHosts(id int64) ([]string, error) {
 	return out, rows.Err()
 }
 
-// =====================================================================
-// GET /api/companies
-// =====================================================================
+// ===================================================================== GET /api/companies ============================....
 
 func (s *Server) listCompanies(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -115,9 +110,7 @@ func (s *Server) listCompanies(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, companies)
 }
 
-// =====================================================================
-// POST /api/companies
-// =====================================================================
+// ===================================================================== POST /api/companies ===========================....
 
 func (s *Server) createCompany(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -169,9 +162,7 @@ func (s *Server) createCompany(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, out)
 }
 
-// =====================================================================
-// GET /api/companies/{id}
-// =====================================================================
+// ===================================================================== GET /api/companies/{id} =======================....
 
 func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -201,9 +192,7 @@ func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"company": c, "scope": scope})
 }
 
-// =====================================================================
-// POST /api/companies/{id}/scope
-// =====================================================================
+// ===================================================================== POST /api/companies/{id}/scope ================....
 
 func (s *Server) addCompanyScope(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -257,19 +246,14 @@ func (s *Server) addCompanyScope(w http.ResponseWriter, r *http.Request) {
 	if len(errs) > 0 {
 		out["errors"] = errs
 	}
-	// Reported separately from errors: this is pre-existing bad data, not a fault
-	// in the submitted rules, but the operator still has to see it or those assets
-	// look like the IP/CIDR rules simply never match. A failure to build the
-	// warning must not fail the scope write that already committed.
+	// Reported separately from errors: this is pre-existing bad data, not a fault in the submitted rules, but the operator....
 	if warning, err := cs.MalformedIPAssetWarning(); err == nil && warning != "" {
 		out["warnings"] = []string{warning}
 	}
 	writeJSON(w, 200, out)
 }
 
-// =====================================================================
-// DELETE /api/companies/{id}
-// =====================================================================
+// ===================================================================== DELETE /api/companies/{id} ====================....
 
 func (s *Server) deleteCompany(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -285,8 +269,7 @@ func (s *Server) deleteCompany(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		DeleteAssets bool `json:"delete_assets"`
 	}
-	// The body is optional. Only an actual empty body is ignored; malformed or
-	// trailing JSON is a client error.
+	// The body is optional.
 	decoder := json.NewDecoder(r.Body)
 	if err := decoder.Decode(&req); err != nil {
 		if !errors.Is(err, io.EOF) {
@@ -317,9 +300,7 @@ func (s *Server) deleteCompany(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"deleted": 1, "assets_deleted": assetsDeleted})
 }
 
-// =====================================================================
-// POST /api/companies/reattribute
-// =====================================================================
+// ===================================================================== POST /api/companies/reattribute ===============....
 
 func (s *Server) reattribute(w http.ResponseWriter, r *http.Request) {
 	cs := s.companyStore()
@@ -334,9 +315,7 @@ func (s *Server) reattribute(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// =====================================================================
-// GET /api/assets
-// =====================================================================
+// ===================================================================== GET /api/assets ===============================....
 
 const (
 	defaultAssetPageSize = 50
@@ -364,8 +343,7 @@ func (s *Server) listAssets(w http.ResponseWriter, r *http.Request) {
 
 	assets := []*db.Asset{}
 	var err error
-	// total is the full match count ignoring limit/offset. Count first so an offset
-	// beyond the last row can return an empty page without an expensive scan.
+	// total is the full match count ignoring limit/offset.
 	total := 0
 
 	if dsl := q.Get("dsl"); dsl != "" {
@@ -373,10 +351,7 @@ func (s *Server) listAssets(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		// task_id scopes the DSL search to a task's assets (the task detail
-		// "test assets" search); 0 means the global asset view. company_id
-		// narrows it to one company (the sidebar switcher). Both are applied as
-		// SQL clauses next to the compiled DSL, never pasted into the DSL text.
+		// task_id scopes the DSL search to a task's assets (the task detail "test assets" search); 0 means the global asset view.
 		taskID, _ := strconv.ParseInt(q.Get("task_id"), 10, 64)
 		companyID, _ := strconv.ParseInt(q.Get("company_id"), 10, 64)
 		total, err = as.CountDSLForCompany(dsl, typ, taskID, companyID)
@@ -419,9 +394,7 @@ func (s *Server) listAssets(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// =====================================================================
-// GET /api/assets/counts
-// =====================================================================
+// ===================================================================== GET /api/assets/counts ========================....
 
 func (s *Server) assetCounts(w http.ResponseWriter, r *http.Request) {
 	as := s.assetStore()
@@ -443,9 +416,7 @@ func (s *Server) assetCounts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, counts)
 }
 
-// =====================================================================
-// DELETE /api/assets
-// =====================================================================
+// ===================================================================== DELETE /api/assets ============================....
 
 func (s *Server) deleteAssets(w http.ResponseWriter, r *http.Request) {
 	as := s.assetStore()
@@ -472,9 +443,7 @@ func (s *Server) deleteAssets(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"deleted": deleted})
 }
 
-// =====================================================================
-// POST /api/assets
-// =====================================================================
+// ===================================================================== POST /api/assets ==============================....
 
 func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 	var req struct {

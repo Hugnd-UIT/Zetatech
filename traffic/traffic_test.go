@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 func TestRequestHeaderLinesIncludesHost(t *testing.T) {
-	req := &mproxy.Request{
+	req := &proxy.Request{
 		URL:    &url.URL{Host: "target.example:8443"},
 		Header: http.Header{"Accept": []string{"application/json"}},
 	}
@@ -128,8 +128,8 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 	}
 }
 
-// TestDeleteHostsExact verifies the batch delete: exact host match only — a
-// host whose name contains another as a substring is untouched — duplicates in
+// TestDeleteHostsExact verifies the batch delete: exact host match only â€” a
+// host whose name contains another as a substring is untouched â€” duplicates in
 // the batch are harmless, and the per-host trees are removed.
 func TestDeleteHostsExact(t *testing.T) {
 	dir := t.TempDir()
@@ -453,7 +453,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 		t.Fatal(err)
 	}
 
-	// Delete a: blobA orphaned → removed; blobB/blobC still referenced → kept.
+	// Delete a: blobA orphaned â†’ removed; blobB/blobC still referenced â†’ kept.
 	if n, err := tr.DeleteHost("a.example"); err != nil || n != 1 {
 		t.Fatalf("DeleteHost(a.example)=%d, err=%v; want 1, nil", n, err)
 	}
@@ -478,7 +478,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 		t.Fatalf("stream payload blobD removed while d still references it: %v", err)
 	}
 
-	// Delete d: last reference gone → blobC collected, and d's stream message
+	// Delete d: last reference gone â†’ blobC collected, and d's stream message
 	// and its payload blob go with it.
 	if n, err := tr.DeleteHost("d.example"); err != nil || n != 1 {
 		t.Fatalf("DeleteHost(d.example)=%d, err=%v; want 1, nil", n, err)

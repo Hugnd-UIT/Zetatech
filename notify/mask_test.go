@@ -125,7 +125,7 @@ func TestMergeConfigKeepsUnmentionedStoredKeys(t *testing.T) {
 //
 // These cases use inputs in the exact shape of the attack (change only the
 // address, say nothing about the credentials) rather than "valid inputs to the
-// defense logic" — testing only the latter would stay green even if the defense
+// defense logic" â€” testing only the latter would stay green even if the defense
 // did nothing.
 func TestPrepareConfigUpdateBlocksDestinationSwap(t *testing.T) {
 	cases := []struct {
@@ -276,7 +276,7 @@ func TestPrepareConfigUpdateAllowsLegitimateEdits(t *testing.T) {
 // database reads it back as float64 too, but the two values can have different
 // types (e.g. int vs float64). Comparing with == would judge "unchanged" as
 // "changed", popping "please re-fill the password" at a user who only renamed
-// the channel — false alarms teach people to stop trusting this protection.
+// the channel â€” false alarms teach people to stop trusting this protection.
 func TestPrepareConfigUpdatePortTypeTolerance(t *testing.T) {
 	stored := map[string]any{"host": "smtp.corp.com", "port": float64(587), "password": "PW"}
 	// The same port, submitted as an int.
@@ -298,9 +298,9 @@ func TestPrepareConfigUpdatePortTypeTolerance(t *testing.T) {
 //
 //	at creation, base_url:"" is stored (the creation path stores the frontend-submitted
 //	config directly, without going through MergeConfig)
-//	→ first save: MergeConfig treats the empty string as an explicit clear and deletes the key
-//	→ second save: incoming is still "" while stored no longer has the key, judged as "address changed"
-//	→ bot_token is the masked echo value → 400 "destination address has changed, please re-fill the credential fields"
+//	â†’ first save: MergeConfig treats the empty string as an explicit clear and deletes the key
+//	â†’ second save: incoming is still "" while stored no longer has the key, judged as "address changed"
+//	â†’ bot_token is the masked echo value â†’ 400 "destination address has changed, please re-fill the credential fields"
 //
 // The user changed nothing, yet could never save again unless they re-pasted the
 // Bot Token.
@@ -325,7 +325,7 @@ func TestPrepareConfigUpdateSurvivesRepeatedSaveWithBlankDestination(t *testing.
 		t.Fatalf("first save was blocked by mistake: %v", err)
 	}
 	if _, ok := merged["base_url"]; ok {
-		t.Fatal("precondition changed: the empty string should have been deleted by MergeConfig — what this case covers is exactly the step 'after the key disappears'")
+		t.Fatal("precondition changed: the empty string should have been deleted by MergeConfig â€” what this case covers is exactly the step 'after the key disappears'")
 	}
 
 	// Second save: the submission is identical to last time; the user changed
@@ -348,7 +348,7 @@ func TestPrepareConfigUpdateSurvivesRepeatedSaveWithBlankDestination(t *testing.
 // TestPrepareConfigUpdateStillGuardsBlankDestinationChanges is the paired
 // assertion of the previous case: treating an empty string and "key absent" as
 // equivalent must **not** also let real address changes through. Both directions
-// are real credential exfiltration paths — Telegram's Bot Token travels in the
+// are real credential exfiltration paths â€” Telegram's Bot Token travels in the
 // URL path, so changing base_url means handing the Token to the new address.
 func TestPrepareConfigUpdateStillGuardsBlankDestinationChanges(t *testing.T) {
 	// Direction one: from "empty" (the official address) to a self-hosted one.
@@ -386,7 +386,7 @@ func TestDestinationKeysDeclaredForEveryKind(t *testing.T) {
 
 func TestSecretKeysDeclaredForEveryKind(t *testing.T) {
 	// The compiler already forces every channel to implement SecretKeys; this
-	// double-checks that "no channel turns in a blank sheet on masking" — a
+	// double-checks that "no channel turns in a blank sheet on masking" â€” a
 	// channel returning an empty slice means its credentials would be echoed to
 	// the browser in plaintext.
 	expect := map[string]bool{
@@ -408,7 +408,7 @@ func TestSecretKeysDeclaredForEveryKind(t *testing.T) {
 // review: when the masking sentinel is stuffed into a **non-string** structure
 // (e.g. webhook.headers is an object), MergeConfig only recognizes "a string with
 // the prefix" as masked, so the literal "__masked__" would be stored as a real
-// header value — authentication silently fails afterwards, with no error
+// header value â€” authentication silently fails afterwards, with no error
 // anywhere.
 func TestPrepareConfigUpdateRejectsMaskedInContainer(t *testing.T) {
 	stored := map[string]any{

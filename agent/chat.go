@@ -11,7 +11,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/guard"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
@@ -66,7 +66,7 @@ func (c *ChatAgent) SetWebSearch(o WebSearchOpts) { c.webSearch = o }
 func (c *ChatAgent) SetGuard(g *guard.Guard) { c.guard = g }
 
 func workSpec(dir string) string {
-	return "\n\n**File output rules**: whenever you need to write a file, write it to the working directory " + dir + " (this is the default CWD — relative paths land here, and you may also use this absolute path) — do not write to /tmp or other absolute paths."
+	return "\n\n**File output rules**: whenever you need to write a file, write it to the working directory " + dir + " (this is the default CWD â€” relative paths land here, and you may also use this absolute path) â€” do not write to /tmp or other absolute paths."
 }
 
 func orchestrator(key string) bool { return key == "coordinator" }
@@ -149,7 +149,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	}
 
 	system, boundary := deferredSystem(chatSystem(agentKey, c.workDir, sessionDir), def)
-	opts := agentcore.Options{
+	opts := agent.Options{
 		Provider:              c.prov,
 		SystemPrompt:          system,
 		DynamicBoundary:       boundary,
@@ -192,7 +192,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 
 	enableNoa(&opts, c.noaEnabledFn, c.workDir, "chat-"+sessionID, noaWarn("chat-"+sessionID))
 	ctx = attachSideCapture(ctx, &opts)
-	session := agentcore.NewSession(opts)
+	session := agent.NewSession(opts)
 	defer session.Close()
 
 	if c.tx != nil {

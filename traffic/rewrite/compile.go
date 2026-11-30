@@ -9,16 +9,12 @@ import (
 // Options configure a compiled Set.
 type Options struct {
 	// TraceKey is the instance sub-key of the sensitive-value fingerprint.
-	// Empty: sensitive values get no fingerprint at all.
 	TraceKey []byte
-	// Errors receives the run-time rule errors. Pass the same log to every
-	// Compile so the entries survive a reload. Nil: errors are not kept.
+	// Errors receives the run-time rule errors.
 	Errors *ErrorLog
 }
 
-// Set is an immutable snapshot of the enabled rules, compiled and in execution
-// order: priority ascending, then id ascending, so the highest priority applies
-// last. A nil *Set holds no rule.
+// Set is an immutable snapshot of the enabled rules, compiled and in execution order: priority ascending, then id ascen....
 type Set struct {
 	request, response []*compiledRule
 	loadErrors        map[int64]string
@@ -26,8 +22,7 @@ type Set struct {
 	errors            *ErrorLog
 }
 
-// Compile builds the snapshot of the enabled rules. An enabled rule that fails
-// validation is left out and reported by LoadErrors.
+// Compile builds the snapshot of the enabled rules.
 func Compile(rules []Rule, opts Options) *Set {
 	s := &Set{loadErrors: map[int64]string{}, traceKey: opts.TraceKey, errors: opts.Errors}
 	enabled := make([]Rule, 0, len(rules))
@@ -71,8 +66,7 @@ func (s *Set) rules(phase Phase) []*compiledRule {
 	return s.response
 }
 
-// LoadErrors maps the id of each enabled rule left out of the snapshot to the
-// reason. The map must not be modified.
+// LoadErrors maps the id of each enabled rule left out of the snapshot to the reason.
 func (s *Set) LoadErrors() map[int64]string {
 	if s == nil {
 		return nil
@@ -80,24 +74,21 @@ func (s *Set) LoadErrors() map[int64]string {
 	return s.loadErrors
 }
 
-// NoteError records a run-time error of a rule seen outside the engine, such
-// as the transport failure of a request the rule rewrote.
+// NoteError records a run-time error of a rule seen outside the engine, such as the transport failure of a request the....
 func (s *Set) NoteError(id int64, class string) {
 	if s != nil {
 		s.errors.record(id, class)
 	}
 }
 
-// LastError is the most recent run-time error of a rule. It lives in memory
-// only; the per-exchange trace keeps the history.
+// LastError is the most recent run-time error of a rule.
 type LastError struct {
 	Class string    `json:"class"`
 	At    time.Time `json:"at"`
 	Count int64     `json:"count"`
 }
 
-// ErrorLog keeps the last run-time error of each rule. The zero value is ready
-// to use.
+// ErrorLog keeps the last run-time error of each rule.
 type ErrorLog struct {
 	mu sync.Mutex
 	m  map[int64]LastError

@@ -31,11 +31,7 @@ const (
 	jwtTTL            = 7 * 24 * time.Hour
 	keyChars          = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	// The lower bound matches the setup page's frontend validation — validation that
-	// lives only in the frontend is as good as none: hitting the API directly bypasses
-	// it. The upper bound is bcrypt's hard limit: past 72 bytes GenerateFromPassword returns ErrPasswordTooLong; rejecting early beats a cryptic "password encryption failed".
-	// Both apply to new passwords only (init, change-password); login never checks
-	// length, so passwords set under the old 8-character minimum still log in.
+	// The lower bound matches the setup page's frontend validation â€” validation that lives only in the frontend is as goo....
 	minPasswordRunes = 12
 	maxPasswordBytes = 72
 
@@ -43,12 +39,9 @@ const (
 )
 
 // errDataSourceUnavailable is the uniform reply when a password-related read fails.
-// These handlers must never mistake a failed read for "not set": authInit once let an
-// unauthenticated request through on a database error, overwriting the admin password.
 const errDataSourceUnavailable = "Data source temporarily unavailable, please retry later"
 
-// pwdState values. The zero value is unread, which still accepts a valid token
-// at version 0. unreadable means a startup read failed and every token is rejected.
+// pwdState values.
 const (
 	pwdUnread int32 = iota
 	pwdReady
@@ -66,18 +59,10 @@ func validatePassword(pw string) string {
 	return ""
 }
 
-// jwtLegacyBaseDir is the second legacy key location (the executable's directory,
-// where releases before ZETATECH_JWT_KEY_DIR wrote the key). A var so tests can point it
-// at a temp dir.
+// jwtLegacyBaseDir is the second legacy key location (the executable's directory, where releases before ZETATECH_JWT_KE....
 var jwtLegacyBaseDir = config.BaseDir
 
-// loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key. keyDir is
-// ZETATECH_JWT_KEY_DIR (the /app/keys volume in Docker) or the project base dir, NOT
-// the browsable workspace root (dataDir) — the signing key must never be
-// listable/downloadable via the file manager. When keyDir/jwt.key is missing, a key
-// at dataDir/jwt.key, then at BaseDir()/jwt.key, is migrated (key preserved, so
-// sessions stay valid) and the old file removed. Otherwise a random key is
-// generated. An existing key file is never overwritten.
+// loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key.
 func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create jwt key dir: %w", err)
@@ -114,8 +99,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	return buf, nil
 }
 
-// migrateJWTKey copies the first legacy key found (dataDir, then BaseDir) to dst
-// and removes the old file. Candidates equal to dst are skipped.
+// migrateJWTKey copies the first legacy key found (dataDir, then BaseDir) to dst and removes the old file.
 func migrateJWTKey(dst, dataDir string) error {
 	for _, src := range []string{
 		filepath.Join(dataDir, jwtKeyFilename),
@@ -173,8 +157,6 @@ func samePath(a, b string) bool {
 }
 
 // sessionClaims carries the password version the token was signed under.
-// Two changes in the same second get different versions, so a cutoff based on
-// the issued-at second cannot leave the older token valid.
 type sessionClaims struct {
 	Pwd int64 `json:"pwd"`
 	jwt.RegisteredClaims
@@ -198,8 +180,6 @@ func signJWTVersion(key []byte, version int64) (string, error) {
 }
 
 // verifyJWT returns true when tokenStr is a valid, non-expired HS256 token.
-// version 0 means no password change is stored yet, and any valid token is
-// accepted. A later version requires the token's pwd claim to equal it.
 func verifyJWT(tokenStr string, key []byte, version int64) bool {
 	claims := &sessionClaims{}
 	t, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
@@ -217,9 +197,7 @@ func verifyJWT(tokenStr string, key []byte, version int64) bool {
 	return true
 }
 
-// sessionOK reports whether token is still a session for the password version
-// this process has loaded. A failed version read rejects every token until
-// login reads the counter again.
+// sessionOK reports whether token is still a session for the password version this process has loaded.
 func (s *Server) sessionOK(token string) bool {
 	if s.pwdState.Load() == pwdUnreadable {
 		return false
@@ -247,8 +225,7 @@ func (s *Server) applyPasswordVersion(n int64) {
 	s.pwdState.Store(pwdReady)
 }
 
-// jwtSubject returns the subject of tokenStr when it is a valid, non-expired
-// HS256 token, and "" otherwise.
+// jwtSubject returns the subject of tokenStr when it is a valid, non-expired HS256 token, and "" otherwise.
 func jwtSubject(tokenStr string, key []byte) string {
 	var claims jwt.RegisteredClaims
 	t, err := jwt.ParseWithClaims(tokenStr, &claims, func(t *jwt.Token) (any, error) {
@@ -263,8 +240,7 @@ func jwtSubject(tokenStr string, key []byte) string {
 	return claims.Subject
 }
 
-// approver is who a human decision is recorded for: the subject of the
-// request's session token.
+// approver is who a human decision is recorded for: the subject of the request's session token.
 func (s *Server) approver(r *http.Request) string {
 	tok := extractToken(r)
 	if !s.sessionOK(tok) {
@@ -274,7 +250,6 @@ func (s *Server) approver(r *http.Request) string {
 }
 
 // extractToken reads the JWT from Authorization: Bearer or the session cookie.
-// URLs must never carry reusable session credentials, including for SSE.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
@@ -285,9 +260,7 @@ func extractToken(r *http.Request) string {
 	return ""
 }
 
-// cookieAuthenticated reports whether extractToken takes the session from the
-// artex_token cookie. The browser attaches that cookie on its own, to requests
-// a foreign page makes as well; a bearer token is put there by the caller.
+// cookieAuthenticated reports whether extractToken takes the session from the artex_token cookie.
 func cookieAuthenticated(r *http.Request) bool {
 	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 		return false
@@ -296,10 +269,7 @@ func cookieAuthenticated(r *http.Request) bool {
 	return err == nil && c.Value != ""
 }
 
-// sameOrigin reports whether the browser states that the request comes from a
-// page of this server: Sec-Fetch-Site is same-origin, or Origin names the
-// scheme, host and port the request was sent to. Scripts can set neither
-// header. A request that carries neither is not same-origin.
+// sameOrigin reports whether the browser states that the request comes from a page of this server: Sec-Fetch-Site is sa....
 func sameOrigin(r *http.Request) bool {
 	if r.Header.Get("Sec-Fetch-Site") == "same-origin" {
 		return true
@@ -307,10 +277,7 @@ func sameOrigin(r *http.Request) bool {
 	return originMatchesRequest(r)
 }
 
-// originMatchesRequest checks strictly whether the Origin header matches the
-// request's scheme and host:port, without trusting Sec-Fetch-Site. Used by
-// cors() before echoing Access-Control-Allow-Origin so a non-browser caller or
-// proxy cannot trigger reflection of an arbitrary Origin via Sec-Fetch-Site.
+// originMatchesRequest checks strictly whether the Origin header matches the request's scheme and host:port, without tr....
 func originMatchesRequest(r *http.Request) bool {
 	o, err := url.Parse(r.Header.Get("Origin"))
 	if err != nil || o.Host == "" {
@@ -323,8 +290,7 @@ func originMatchesRequest(r *http.Request) bool {
 	return strings.EqualFold(o.Scheme, scheme) && hostWithPort(o.Host, scheme) == hostWithPort(r.Host, scheme)
 }
 
-// hostWithPort returns host in lower case with its port, the scheme's default
-// when host names none.
+// hostWithPort returns host in lower case with its port, the scheme's default when host names none.
 func hostWithPort(host, scheme string) string {
 	u := url.URL{Host: host}
 	port := u.Port()
@@ -337,11 +303,7 @@ func hostWithPort(host, scheme string) string {
 	return strings.ToLower(u.Hostname()) + ":" + port
 }
 
-// loopbackOrigin reports whether the Origin and the request target are both
-// loopback names, on any port. `next dev` serves the console on :3000 and opens
-// the live streams directly against the Go backend on :8787, which is a
-// cross-origin request that the strict same-origin policy refuses. Only cors()
-// uses this: sameOrigin() keeps its strict check for cookie-based writes.
+// loopbackOrigin reports whether the Origin and the request target are both loopback names, on any port.
 func loopbackOrigin(r *http.Request) bool {
 	o, err := url.Parse(r.Header.Get("Origin"))
 	if err != nil || o.Host == "" {
@@ -361,10 +323,6 @@ func isLoopbackHost(host string) bool {
 }
 
 // requireAuth wraps h with JWT validation.
-// /api/auth/*, /api/health and /api/ready are exempt.
-// A state-changing request whose session is the cookie must be same-origin
-// (see sameOrigin), so that a foreign page cannot act with the operator's
-// session. Requests that carry a bearer token, and GET and HEAD, are not checked.
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
@@ -392,10 +350,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 	})
 }
 
-// GET /api/auth/status — reports whether the admin password has been initialised.
-// A read failure must answer 503, not initialized:false: on initialized:false the
-// frontend ships the user to /setup to set a password (login/page.tsx); wrapping a
-// database outage in a 200 pushes the user toward overwriting the existing password.
+// GET /api/auth/status â€” reports whether the admin password has been initialised.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -410,14 +365,9 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // setupTokenOut is where the setup token is printed: the stderr of the process.
-// It is a variable so that tests can capture it.
 var setupTokenOut io.Writer = os.Stderr
 
-// initSetupToken generates the one-time setup token when no admin password is set
-// and prints it on the server console. Without it, anyone who can reach the port
-// before the operator could claim the instance through POST /api/auth/init.
-// The token goes to stderr directly, not through the standard logger: the log
-// sink keeps every line for /api/logs and persists it.
+// initSetupToken generates the one-time setup token when no admin password is set and prints it on the server console.
 func (s *Server) initSetupToken() {
 	if s.m == nil || s.m.pg == nil {
 		return
@@ -454,10 +404,7 @@ func (s *Server) initSetupToken() {
 	log.Printf("[auth] no admin password is set. The setup token for the /setup page was printed on the server console (stderr); it is not kept in this log")
 }
 
-// loadPasswordVersion reads auth.password_version. A missing key leaves the
-// version at zero, which accepts every valid token. A read that still fails
-// after three tries rejects every token. Login calls this again when the
-// state is unreadable, and stays closed if that read fails too.
+// loadPasswordVersion reads auth.password_version.
 func (s *Server) loadPasswordVersion() {
 	if s.m == nil || s.m.pg == nil {
 		return
@@ -495,15 +442,13 @@ func (s *Server) loadPasswordVersion() {
 }
 
 // checkSetupToken compares got with the active setup token in constant time.
-// It fails when no token is active.
 func (s *Server) checkSetupToken(got string) bool {
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
 	return s.setupToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(s.setupToken)) == 1
 }
 
-// POST /api/auth/init — sets the password for the first time; rejected if already set.
-// Requires the setup token from the server log.
+// POST /api/auth/init â€” sets the password for the first time; rejected if already set.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -540,9 +485,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Password encryption failed")
 		return
 	}
-	// The hash and version commit in one transaction. ON CONFLICT DO NOTHING on the
-	// hash keeps the first password: the GetSetting above is only a fast-fail path.
-	// bcrypt runs tens of milliseconds, another request may set the password meanwhile, and the read check itself can fail under an outage.
+	// The hash and version commit in one transaction.
 	version, inserted, err := pg.InsertPassword(s.passwordHashKey(), string(hash), s.passwordVersionKey())
 	if err != nil {
 		writeErr(w, 500, "Save failed: "+err.Error())
@@ -564,9 +507,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
-// POST /api/auth/change-password — changes the admin password. Requires a valid
-// token (this route is under /api/auth/* which requireAuth exempts, so the token
-// is validated here) AND the current password.
+// POST /api/auth/change-password â€” changes the admin password.
 func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -616,8 +557,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Password encryption failed")
 		return
 	}
-	// Hash and version commit together. A failed write returns 500 and leaves
-	// the previous session valid. This response has no replacement token.
+	// Hash and version commit together.
 	version, err := pg.RotatePassword(s.passwordHashKey(), string(newHash), s.passwordVersionKey())
 	if err != nil {
 		writeErr(w, 500, "Save failed: "+err.Error())
@@ -628,9 +568,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// passwordChangeWait records one authenticated change-password attempt against
-// the client IP and the session token. Either bucket can block; rotating the
-// source address with a stolen token still hits the token bucket.
+// passwordChangeWait records one authenticated change-password attempt against the client IP and the session token.
 func (s *Server) passwordChangeWait(r *http.Request) time.Duration {
 	if s.pwdLimit == nil {
 		return 0
@@ -648,7 +586,7 @@ func (s *Server) passwordChangeReset(r *http.Request) {
 	s.pwdLimit.reset(pwdLimitTokenPrefix + extractToken(r))
 }
 
-// POST /api/auth/login — validates username/password and returns a JWT.
+// POST /api/auth/login â€” validates username/password and returns a JWT.
 func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -657,10 +595,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	s.login(w, r, pg.GetSetting)
 }
 
-// login is authLogin past the data-source check; getSetting is pg.GetSetting,
-// a parameter so tests can run it without PostgreSQL. Every attempt counts
-// against the caller's IP (s.loginLimit, keyed by clientIP) and a successful
-// one clears it. There is no per-account lockout and no password length check here.
+// login is authLogin past the data-source check; getSetting is pg.GetSetting, a parameter so tests can run it without P....
 func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(string) (string, bool, error)) {
 	ip := clientIP(r, s.trustedProxies)
 	if wait := s.loginLimit.allow(ip); wait > 0 {

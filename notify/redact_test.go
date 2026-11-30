@@ -18,14 +18,14 @@ import (
 // Why a separate file: the original channel cases covered only success paths and
 // platform business errors, never looking at transport-layer failures. Yet
 // transport-layer errors (connection refused / DNS failure / timeout) are the
-// most dangerous — the *url.Error returned by http.Client.Do prints the **full
+// most dangerous â€” the *url.Error returned by http.Client.Do prints the **full
 // URL** into the error text, and the credentials of these platforms are in the
 // URL. The credentials rode this string to four outlets:
 //
-//	notification_deliveries.last_error  → stored in plaintext
-//	GET /api/notify/deliveries response → bypasses the channel config masking, echoed to the browser
-//	server logs                         → often exported and retained
-//	the test-send API's 502 response    → popped up directly in the frontend
+//	notification_deliveries.last_error  â†’ stored in plaintext
+//	GET /api/notify/deliveries response â†’ bypasses the channel config masking, echoed to the browser
+//	server logs                         â†’ often exported and retained
+//	the test-send API's 502 response    â†’ popped up directly in the frontend
 //
 // So instead of testing one function, this file fires one doomed-to-fail request
 // per channel and asserts the credential cannot be found in the error text.
@@ -101,7 +101,7 @@ func TestChannelErrorsNeverLeakCredentialsInPermanentPath(t *testing.T) {
 		ch   Channel
 		cfg  map[string]any
 	}{
-		// Address carries a credential but is malformed → exercises the
+		// Address carries a credential but is malformed â†’ exercises the
 		// validateHTTPURL / url.Parse branch.
 		{"DingTalk address malformed", dingTalkChannel{}, map[string]any{"webhook": "file:///" + leakProbeToken}},
 		{"WeCom address malformed", weComChannel{}, map[string]any{"webhook": "gopher://" + leakProbeToken}},
@@ -129,11 +129,11 @@ func assertNoSecret(t *testing.T, text, secret string) {
 
 func TestRedactRequestTargetKeepsOnlySchemeAndHost(t *testing.T) {
 	cases := map[string]string{
-		"https://oapi.dingtalk.com/robot/send?access_token=S1":    "https://oapi.dingtalk.com/…",
-		"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=S2": "https://qyapi.weixin.qq.com/…",
-		"https://open.feishu.cn/open-apis/bot/v2/hook/S3":         "https://open.feishu.cn/…",
-		"https://api.telegram.org/botS4/sendMessage":              "https://api.telegram.org/…",
-		"http://10.0.0.5:8080/hook":                               "http://10.0.0.5:8080/…",
+		"https://oapi.dingtalk.com/robot/send?access_token=S1":    "https://oapi.dingtalk.com/â€¦",
+		"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=S2": "https://qyapi.weixin.qq.com/â€¦",
+		"https://open.feishu.cn/open-apis/bot/v2/hook/S3":         "https://open.feishu.cn/â€¦",
+		"https://api.telegram.org/botS4/sendMessage":              "https://api.telegram.org/â€¦",
+		"http://10.0.0.5:8080/hook":                               "http://10.0.0.5:8080/â€¦",
 	}
 	for in, want := range cases {
 		got := redactRequestTarget(in)
@@ -185,10 +185,10 @@ func TestRedactTransportErrorStripsURL(t *testing.T) {
 // custom errors that are not *url.Error (such as the errors returned by the
 // redirect policy) must likewise be stripped.
 func TestRedactURLsInTextHandlesFallback(t *testing.T) {
-	in := fmt.Sprintf("refusing cross-host redirect (a.example → http://b.example/bot%s/send)", leakProbeToken)
+	in := fmt.Sprintf("refusing cross-host redirect (a.example â†’ http://b.example/bot%s/send)", leakProbeToken)
 	got := redactURLsInText(in)
 	assertNoSecret(t, got, leakProbeToken)
-	if !strings.Contains(got, "http://b.example/…") {
+	if !strings.Contains(got, "http://b.example/â€¦") {
 		t.Errorf("addresses should be replaced with the redacted form, got %q", got)
 	}
 	// Text without addresses is kept as-is.
@@ -200,7 +200,7 @@ func TestRedactURLsInTextHandlesFallback(t *testing.T) {
 // TestCrossHostRedirectRefused covers "credentials in the URL + following a
 // cross-host redirect = handing over the credentials". The two httptest servers
 // listen on different ports of 127.0.0.1, and different ports mean different
-// Hosts — exactly a cross-host redirect.
+// Hosts â€” exactly a cross-host redirect.
 func TestCrossHostRedirectRefused(t *testing.T) {
 	var hit bool
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -221,7 +221,7 @@ func TestCrossHostRedirectRefused(t *testing.T) {
 		t.Fatal("cross-host redirects should be refused")
 	}
 	if hit {
-		t.Fatal("the redirect target was hit — the credentials leaked along with the redirect")
+		t.Fatal("the redirect target was hit â€” the credentials leaked along with the redirect")
 	}
 	assertNoSecret(t, err.Error(), leakProbeToken)
 }

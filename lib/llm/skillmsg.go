@@ -2,26 +2,16 @@ package llm
 
 import "strings"
 
-// Skill-invocation messages carry an invoked skill's full instructions in the
-// conversation as an independent user message (not a tool_result), wrapped in a
-// <system-reminder> so the model reads them as standing guidance. They are
-// self-identifying via the <invoked-skill …> envelope so compaction can find the
-// latest invocation of each skill in the retained (non-destructive) history and
-// re-inject it verbatim after a summary boundary — keeping skill instructions
-// alive across compactions even though the transcript copy gets summarized.
+// Skill-invocation messages carry an invoked skill's full instructions in the conversation as an independent user messa....
 
 const (
 	skillReminderLead = "The following skill was invoked in this session. Continue to follow these guidelines:"
 	skillOpenPrefix   = "<invoked-skill name=\""
 	skillFooter       = "\n</invoked-skill>\n</system-reminder>"
-	skillTruncNote    = "\n…[skill instructions truncated to save context — re-read the skill's base directory for the full text]"
+	skillTruncNote    = "\nâ€¦[skill instructions truncated to save context â€” re-read the skill's base directory for the full text]"
 )
 
-// SkillInvocationMessage builds the independent user message that carries a
-// skill's instructions. name is required; path (the skill's base directory) is
-// optional and, when present, is surfaced both as an attribute (for detection)
-// and as a human-readable "Base directory:" line. body is the instructions plus
-// any caller-supplied context.
+// SkillInvocationMessage builds the independent user message that carries a skill's instructions.
 func SkillInvocationMessage(name, path, body string) Message {
 	var b strings.Builder
 	b.WriteString("<system-reminder>\n")
@@ -46,9 +36,7 @@ func SkillInvocationMessage(name, path, body string) Message {
 	return Message{Role: RoleUser, Content: []ContentBlock{TextBlock(b.String())}}
 }
 
-// SkillInvocationName reports whether m is a skill-invocation message and, if so,
-// returns the invoked skill's name (used by compaction to dedupe to the latest
-// invocation per skill).
+// SkillInvocationName reports whether m is a skill-invocation message and, if so, returns the invoked skill's name (use....
 func SkillInvocationName(m Message) (string, bool) {
 	if m.Role != RoleUser || len(m.Content) != 1 || m.Content[0].Type != BlockText {
 		return "", false
@@ -64,10 +52,7 @@ func SkillInvocationName(m Message) (string, bool) {
 	return name, true
 }
 
-// TruncateSkillMessage returns m with its instructions body clipped so the whole
-// message stays within roughly maxChars, preserving the envelope tags and
-// appending a truncation note. Messages already within budget are returned
-// unchanged.
+// TruncateSkillMessage returns m with its instructions body clipped so the whole message stays within roughly maxChars,....
 func TruncateSkillMessage(m Message, maxChars int) Message {
 	if maxChars <= 0 || len(m.Content) != 1 || m.Content[0].Type != BlockText {
 		return m

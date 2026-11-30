@@ -1,9 +1,4 @@
-// Package harness implements the agent's core loop as a state machine:
-// stream a completion, recover from max-output-tokens / prompt-too-long,
-// surface text/thinking/tool events, execute tool calls through a streaming
-// executor (FIFO + exclusive scheduling), gate the Stop transition with hooks
-// and a token budget, and repeat. It is exposed as a range-over-func iterator
-// of Events and threads context cancellation throughout.
+// Package harness implements the agent's core loop as a state machine: stream a completion, recover from max-output-tok....
 package harness
 
 import "github.com/Hugnd-UIT/Zetatech/lib/llm"
@@ -48,8 +43,7 @@ const (
 	ReasonTimeout           TerminalReason = "timeout"             // hit a wall-clock run budget (host-imposed)
 )
 
-// ContinueReason names why the loop took another turn. These drive control
-// flow; they are recorded on the loop for telemetry.
+// ContinueReason names why the loop took another turn.
 type ContinueReason string
 
 const (

@@ -13,13 +13,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/db"
 )
 
-// Scheduler drives P3 triggers: on each tick it fires due interval triggers and
-// scans for new findings / newly-met goals (any task) to fire event triggers.
-// Each fire enqueues a NEW conversation on the agent's per-agent trigger queue
-// (StartTriggeredRun): fires for the same agent run one at a time in FIFO order,
-// distinct agents still run concurrently. State is persisted (per-trigger last_fire
-// + finding watermark + fired-goal set) so a restart resumes without double-firing.
-// Triggers only attach to CUSTOM agents.
+// Scheduler drives P3 triggers: on each tick it fires due interval triggers and scans for new findings / newly-met goal....
 type Scheduler struct {
 	s    *Server
 	pg   *db.DB
@@ -57,8 +51,7 @@ func (sc *Scheduler) Run(ctx context.Context) {
 	}
 }
 
-// init seeds the watermarks on first run so pre-existing findings/goals don't all
-// fire at once — only events created AFTER the scheduler first starts count.
+// init seeds the watermarks on first run so pre-existing findings/goals don't all fire at once â€” only events created....
 func (sc *Scheduler) init() {
 	if sc.mustState(schedKeyLastFinding) == "" {
 		var maxID int64
@@ -142,12 +135,11 @@ func (sc *Scheduler) fireIntervals(triggers []*db.AgentTrigger) {
 		}
 		_ = sc.pg.TouchTriggerFire(tr.ID)
 		ctx := "\n\n[This run was triggered by the schedule]" + now.Format(" 2006-01-02 15:04:05 MST")
-		sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Scheduled trigger · %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
+		sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Scheduled trigger Â· %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
 	}
 }
 
-// fireFindings fires on_finding triggers for findings above the persisted
-// watermark (monotonic node id → no double-fire across restarts).
+// fireFindings fires on_finding triggers for findings above the persisted watermark (monotonic node id â†’ no double-fi....
 func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -160,9 +152,7 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 	if err != nil || len(events) == 0 {
 		return
 	}
-	// Advance the watermark whether or not any on_finding trigger is active: a
-	// finding fires only for triggers live at the moment it appears. Otherwise a
-	// trigger enabled later would replay the entire historical backlog at once.
+	// Advance the watermark whether or not any on_finding trigger is active: a finding fires only for triggers live at the....
 	maxID := last
 	for _, e := range events {
 		if e.NodeID > maxID {
@@ -173,7 +163,7 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := findingTriggerContext(e)
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Finding trigger · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Finding trigger Â· task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastFinding, strconv.FormatInt(maxID, 10))
@@ -191,8 +181,7 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 	if err != nil || len(events) == 0 {
 		return
 	}
-	// Mark goals as consumed whether or not a trigger is active, so enabling an
-	// on_goal_met trigger later doesn't replay every already-met goal.
+	// Mark goals as consumed whether or not a trigger is active, so enabling an on_goal_met trigger later doesn't replay ev....
 	fired := sc.firedSet(schedKeyFiredGoals)
 	changed := false
 	for _, e := range events {
@@ -206,7 +195,7 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := goalTriggerContext(e)
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Goal trigger · task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Goal trigger Â· task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 	if changed {
@@ -214,10 +203,7 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 	}
 }
 
-// fireTaskTimeouts fires on_task_timeout triggers for tasks that newly reached
-// status='timeout'. Tasks time out in deadline order, not id order, so fired
-// tasks are kept in a persisted set (like goals) rather than an id watermark:
-// a watermark would skip an older task that times out after a newer one.
+// fireTaskTimeouts fires on_task_timeout triggers for tasks that newly reached status='timeout'.
 func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -225,20 +211,19 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 			want = append(want, tr)
 		}
 	}
-	// Consume the timeouts even with no active trigger — see fireFindings.
+	// Consume the timeouts even with no active trigger â€” see fireFindings.
 	for _, e := range sc.newTaskTimeouts() {
 		if len(want) == 0 {
 			continue
 		}
 		msgCtx := "\n\n[This run was triggered by a task timeout]"
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Timeout trigger · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Timeout trigger Â· task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
 
-// newTaskTimeouts returns the timed-out tasks not fired for yet and records
-// them as consumed.
+// newTaskTimeouts returns the timed-out tasks not fired for yet and records them as consumed.
 func (sc *Scheduler) newTaskTimeouts() []db.TaskEvent {
 	events, err := sc.pg.TimedOutTasks()
 	if err != nil || len(events) == 0 {
@@ -259,8 +244,7 @@ func (sc *Scheduler) newTaskTimeouts() []db.TaskEvent {
 	return out
 }
 
-// fireTaskCreates fires on_task_create triggers for tasks newly created above the
-// persisted watermark (task id → no double-fire across restarts).
+// fireTaskCreates fires on_task_create triggers for tasks newly created above the persisted watermark (task id â†’ no d....
 func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -273,7 +257,7 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 	if err != nil || len(events) == 0 {
 		return
 	}
-	// Advance the watermark even with no active trigger — see fireFindings.
+	// Advance the watermark even with no active trigger â€” see fireFindings.
 	maxID := last
 	for _, e := range events {
 		if e.NodeID > maxID {
@@ -284,15 +268,13 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := "\n\n[This run was triggered by task creation]"
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Task-create trigger · task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Task-create trigger Â· task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastTaskCreate, strconv.FormatInt(maxID, 10))
 }
 
-// fireToolCalls fires on_tool_call triggers for tool calls (tool_result rows) above
-// the persisted watermark whose tool name is in the trigger's selected set. The fire
-// message carries the task id/desc/goal + tool name + (truncated) input & output.
+// fireToolCalls fires on_tool_call triggers for tool calls (tool_result rows) above the persisted watermark whose tool....
 func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -305,7 +287,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 	if err != nil || len(events) == 0 {
 		return
 	}
-	// Advance the watermark even with no active trigger — see fireFindings.
+	// Advance the watermark even with no active trigger â€” see fireFindings.
 	maxID := last
 	for _, e := range events {
 		if e.NodeID > maxID {
@@ -314,8 +296,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 		if len(want) == 0 {
 			continue
 		}
-		// A failed finding write has no committed finding to report. Keep other
-		// tool-error triggers available for user-defined automation.
+		// A failed finding write has no committed finding to report.
 		if e.ToolIsErr && e.Tool == "report_finding" {
 			continue
 		}
@@ -324,7 +305,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 			if !containsFold(tr.ToolNames, e.Tool) {
 				continue
 			}
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Tool trigger · %s · task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Tool trigger Â· %s Â· task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastToolCall, strconv.FormatInt(maxID, 10))
@@ -365,7 +346,7 @@ func trunc(s string, max int) string {
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + fmt.Sprintf("…(truncated, %d chars in total)", len(r))
+	return string(r[:max]) + fmt.Sprintf("â€¦(truncated, %d chars in total)", len(r))
 }
 
 func (sc *Scheduler) mustState(key string) string {

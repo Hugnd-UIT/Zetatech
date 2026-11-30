@@ -17,33 +17,24 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/traffic/rewrite"
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
-// Stream recording (WebSocket and Server-Sent Events). go-mitmproxy reports a
-// stream as Start, one Message hook per message, then End; a stream never reaches
-// the Response hook, so record() never sees it. Each stream becomes one exchange
-// (status 101 "websocket", or the real text/event-stream response) whose messages
-// go to stream_messages in arrival order.
+// Stream recording (WebSocket and Server-Sent Events).
 
 const (
-	// wsText and wsBinary are the WebSocket data opcodes (RFC 6455 §5.2), the
-	// values go-mitmproxy reports in WebSocketMessage.Type.
+	// wsText and wsBinary are the WebSocket data opcodes (RFC 6455 Ã‚Â§5.2), the values go-mitmproxy reports in WebSocketMe....
 	wsText   = 1
 	wsBinary = 2
-	// streamPreview caps one message's payload in a StreamMessages row; a longer
-	// payload lives in the blob store and the row carries its hash.
+	// streamPreview caps one message's payload in a StreamMessages row; a longer payload lives in the blob store and the ro....
 	streamPreview = 4 * 1024
-	// maxStreamInline is the inline threshold for message payloads: anything
-	// longer spills to the blob store, so a page of 200 rows stays bounded.
+	// maxStreamInline is the inline threshold for message payloads: anything longer spills to the blob store, so a page of....
 	maxStreamInline = streamPreview
-	// toolStreamPreview caps one message's preview in traffic_messages, so a page
-	// of messages stays small in the agent's context.
+	// toolStreamPreview caps one message's preview in traffic_messages, so a page of messages stays small in the agent's co....
 	toolStreamPreview = 1024
 )
 
-// streamState tracks one live stream. mu serializes the two WebSocket forwarding
-// goroutines, which both fire WebSocketMessage on the same flow.
+// streamState tracks one live stream.
 type streamState struct {
 	mu       sync.Mutex
 	id       string // exchange id; "" when the stream could not be recorded
@@ -51,14 +42,12 @@ type streamState struct {
 	consumed int    // library messages/events already handled
 	seq      int64
 	stored   int
-	// storedBytes counts what the kept messages occupy: the payload after
-	// truncation, plus the inline preview spill keeps for a spilled payload.
+	// storedBytes counts what the kept messages occupy: the payload after truncation, plus the inline preview spill keeps f....
 	storedBytes  int64
 	dropped      bool
 	droppedMsgs  int64
 	droppedBytes int64
-	// reqBytes and respBytes are the bytes observed in each direction, dropped
-	// messages included.
+	// reqBytes and respBytes are the bytes observed in each direction, dropped messages included.
 	reqBytes, respBytes int64
 }
 
@@ -76,10 +65,10 @@ type streamRow struct {
 	ctype     string // content type handed to spill for the binary check
 }
 
-func (s *sink) WebSocketStart(f *mproxy.Flow) { s.startStream(f, "websocket") }
-func (s *sink) SSEStart(f *mproxy.Flow)       { s.startStream(f, "sse") }
+func (s *sink) WebSocketStart(f *proxy.Flow) { s.startStream(f, "websocket") }
+func (s *sink) SSEStart(f *proxy.Flow)       { s.startStream(f, "sse") }
 
-func (s *sink) WebSocketMessage(f *mproxy.Flow) {
+func (s *sink) WebSocketMessage(f *proxy.Flow) {
 	st := s.stream(f)
 	if st == nil || f.WebScoket == nil {
 		return
@@ -89,7 +78,7 @@ func (s *sink) WebSocketMessage(f *mproxy.Flow) {
 	s.t.persistStream(st, wsMessagesSince(f.WebScoket, st))
 }
 
-func (s *sink) SSEMessage(f *mproxy.Flow) {
+func (s *sink) SSEMessage(f *proxy.Flow) {
 	st := s.stream(f)
 	if st == nil || f.SSE == nil {
 		return
@@ -99,7 +88,7 @@ func (s *sink) SSEMessage(f *mproxy.Flow) {
 	s.t.persistStream(st, sseEventsSince(f.SSE, st))
 }
 
-func (s *sink) WebSocketEnd(f *mproxy.Flow) {
+func (s *sink) WebSocketEnd(f *proxy.Flow) {
 	v, ok := s.streams.LoadAndDelete(f)
 	if !ok {
 		return
@@ -113,7 +102,7 @@ func (s *sink) WebSocketEnd(f *mproxy.Flow) {
 	s.t.finishStream(st)
 }
 
-func (s *sink) SSEEnd(f *mproxy.Flow) {
+func (s *sink) SSEEnd(f *proxy.Flow) {
 	v, ok := s.streams.LoadAndDelete(f)
 	if !ok {
 		return
@@ -127,7 +116,7 @@ func (s *sink) SSEEnd(f *mproxy.Flow) {
 	s.t.finishStream(st)
 }
 
-func (s *sink) stream(f *mproxy.Flow) *streamState {
+func (s *sink) stream(f *proxy.Flow) *streamState {
 	v, ok := s.streams.Load(f)
 	if !ok {
 		return nil
@@ -135,9 +124,8 @@ func (s *sink) stream(f *mproxy.Flow) *streamState {
 	return v.(*streamState)
 }
 
-// startStream registers the flow before recording its exchange, so a message
-// hook racing the start waits on st.mu instead of being dropped.
-func (s *sink) startStream(f *mproxy.Flow, kind string) {
+// startStream registers the flow before recording its exchange, so a message hook racing the start waits on st.mu inste....
+func (s *sink) startStream(f *proxy.Flow, kind string) {
 	st := &streamState{kind: kind}
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -164,8 +152,7 @@ func (s *sink) startStream(f *mproxy.Flow, kind string) {
 	}
 }
 
-// recordError names the step of a recording that failed. Its text is the step
-// and the cause, as recordStreamStart always reported.
+// recordError names the step of a recording that failed.
 type recordError struct {
 	step string
 	err  error
@@ -174,12 +161,7 @@ type recordError struct {
 func (e *recordError) Error() string { return e.step + ": " + e.err.Error() }
 func (e *recordError) Unwrap() error { return e.err }
 
-// libMutex returns the unexported mu sync.Mutex that go-mitmproxy holds while it
-// appends to WebSocketData.Messages / SSEData.Events. The library exposes no
-// accessor, and the two WebSocket goroutines append concurrently, so reading the
-// slice without that lock is a data race. Reaching a private field ties this to
-// the pinned go-mitmproxy v1.9.2: TestLibMutexFound is the upgrade guard. Nil
-// when the field is absent, and then nothing is read (see lockLib).
+// libMutex returns the unexported mu sync.Mutex that go-mitmproxy holds while it appends to WebSocketData.Messages / SS....
 func libMutex(v any) *sync.Mutex {
 	rv := reflect.ValueOf(v)
 	if rv.Kind() != reflect.Pointer || rv.IsNil() {
@@ -194,8 +176,7 @@ func libMutex(v any) *sync.Mutex {
 
 var libMutexMissing sync.Once
 
-// lockLib takes the library's lock on v. ok is false when the lock cannot be
-// found; callers then read nothing rather than race the library.
+// lockLib takes the library's lock on v.
 func lockLib(v any) (unlock func(), ok bool) {
 	mu := libMutex(v)
 	if mu == nil {
@@ -208,10 +189,8 @@ func lockLib(v any) (unlock func(), ok bool) {
 	return mu.Unlock, true
 }
 
-// wsMessagesSince returns every WebSocket message appended since the last call,
-// in the library's order, so each is handled exactly once whichever goroutine's
-// hook gets there first. The library slice itself is never modified.
-func wsMessagesSince(ws *mproxy.WebSocketData, st *streamState) []streamRow {
+// wsMessagesSince returns every WebSocket message appended since the last call, in the library's order, so each is hand....
+func wsMessagesSince(ws *proxy.WebSocketData, st *streamState) []streamRow {
 	unlock, ok := lockLib(ws)
 	if !ok {
 		return nil
@@ -220,7 +199,7 @@ func wsMessagesSince(ws *mproxy.WebSocketData, st *streamState) []streamRow {
 	if st.consumed > len(msgs) {
 		st.consumed = len(msgs)
 	}
-	fresh := append([]*mproxy.WebSocketMessage(nil), msgs[st.consumed:]...)
+	fresh := append([]*proxy.WebSocketMessage(nil), msgs[st.consumed:]...)
 	st.consumed = len(msgs)
 	unlock()
 	rows := make([]streamRow, 0, len(fresh))
@@ -244,7 +223,7 @@ func wsMessagesSince(ws *mproxy.WebSocketData, st *streamState) []streamRow {
 }
 
 // sseEventsSince is wsMessagesSince for Server-Sent Events.
-func sseEventsSince(sse *mproxy.SSEData, st *streamState) []streamRow {
+func sseEventsSince(sse *proxy.SSEData, st *streamState) []streamRow {
 	unlock, ok := lockLib(sse)
 	if !ok {
 		return nil
@@ -253,7 +232,7 @@ func sseEventsSince(sse *mproxy.SSEData, st *streamState) []streamRow {
 	if st.consumed > len(events) {
 		st.consumed = len(events)
 	}
-	fresh := append([]*mproxy.SSEEvent(nil), events[st.consumed:]...)
+	fresh := append([]*proxy.SSEEvent(nil), events[st.consumed:]...)
 	st.consumed = len(events)
 	unlock()
 	rows := make([]streamRow, 0, len(fresh))
@@ -268,9 +247,7 @@ func sseEventsSince(sse *mproxy.SSEData, st *streamState) []streamRow {
 	return rows
 }
 
-// streamDisplayURL is the URL shown for a WebSocket exchange: http→ws and
-// https→wss. A plain ws:// connection reaches the WebSocket hooks through its
-// CONNECT tunnel, where only the target authority is known, not the path.
+// streamDisplayURL is the URL shown for a WebSocket exchange: httpÃ¢â€ â€™ws and httpsÃ¢â€ â€™wss.
 func streamDisplayURL(reqMethod string, reqURL *url.URL, kind string) (method, display, tmpl string) {
 	u := *reqURL
 	method = reqMethod
@@ -292,11 +269,7 @@ func streamDisplayURL(reqMethod string, reqURL *url.URL, kind string) (method, d
 	return method, u.String(), db.TemplatePath(reqURL.EscapedPath())
 }
 
-// recordStreamStart writes the stream's exchange: metadata, request head and
-// body, the response head (synthetic 101 for WebSocket), the rewrite trace,
-// and the header text in the full-text index. Messages are never indexed. rq
-// is the request the client sent and rs (SSE only) the status and headers the
-// target sent, whatever the rules changed.
+// recordStreamStart writes the stream's exchange: metadata, request head and body, the response head (synthetic 101 for....
 func (t *Traffic) recordStreamStart(rq requestView, rs responseView, kind string, lines []rewrite.TraceLine) (string, error) {
 	now := time.Now()
 	id := t.newExchangeID(now)
@@ -326,8 +299,7 @@ func (t *Traffic) recordStreamStart(rq requestView, rs responseView, kind string
 		return "", &recordError{"beginning transaction", err}
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op once committed
-	// An id can repeat (seconds plus a rolling counter); the trace of the
-	// exchange it replaces must not stay attached to this one.
+	// An id can repeat (seconds plus a rolling counter); the trace of the exchange it replaces must not stay attached to th....
 	if _, err := tx.Exec(`DELETE FROM exchange_rewrites WHERE exchange_id=?`, id); err != nil {
 		return "", &recordError{"clearing rewrite trace", err}
 	}
@@ -364,10 +336,7 @@ VALUES(?,?,?,?,?,NULL,NULL)`, id, reqHead, reqB.inline, nullIfEmpty(reqB.hash), 
 	return id, nil
 }
 
-// persistStream applies the per-message and per-exchange limits to rows and
-// writes what is kept. The first message past a per-exchange limit stores one
-// 'meta' row instead; nothing is stored after it. Caller holds st.mu. Errors are
-// logged: a recording failure never interrupts the stream.
+// persistStream applies the per-message and per-exchange limits to rows and writes what is kept.
 func (t *Traffic) persistStream(st *streamState, rows []streamRow) {
 	if st.id == "" || len(rows) == 0 {
 		return
@@ -403,9 +372,7 @@ func (t *Traffic) persistStream(st *streamState, rows []streamRow) {
 
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
-	// Sequence numbers and blob writes come first, as in record(): blob writes are
-	// filesystem work and must not sit inside the SQLite transaction. Holding wmu
-	// keeps gcBlobs from collecting a blob before its reference is committed.
+	// Sequence numbers and blob writes come first, as in record(): blob writes are filesystem work and must not sit inside....
 	type preparedRow struct {
 		streamRow
 		seq  int64
@@ -458,9 +425,7 @@ VALUES(?,?,?,'meta',0,?,?)`, st.id, metaSeq, time.Now().Unix(), len(meta), meta)
 	}
 }
 
-// streamStoredCost is what keeping r adds to the index and blob store: the
-// payload, plus the inline preview spillAt keeps when the payload spills (a text
-// prefix of at most blobPreview, or a one-line tag for binary).
+// streamStoredCost is what keeping r adds to the index and blob store: the payload, plus the inline preview spillAt kee....
 func streamStoredCost(r streamRow) int64 {
 	n := int64(len(r.payload))
 	if len(r.payload) <= maxStreamInline {
@@ -484,8 +449,7 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// finishStream records the bytes observed in each direction and the final
-// counts of the limit marker. Caller holds st.mu.
+// finishStream records the bytes observed in each direction and the final counts of the limit marker.
 func (t *Traffic) finishStream(st *streamState) {
 	if st.id == "" {
 		return
@@ -509,8 +473,7 @@ type StreamMessage struct {
 	TS        int64  `json:"ts"` // unix seconds, like an exchange's ts; Seq orders
 	Direction string `json:"direction"`
 	Kind      int    `json:"kind"`
-	// Type is "text" or "binary" (WebSocket), "event" (SSE), or "meta" (the
-	// limit marker).
+	// Type is "text" or "binary" (WebSocket), "event" (SSE), or "meta" (the limit marker).
 	Type    string `json:"type"`
 	Event   string `json:"event,omitempty"`
 	EventID string `json:"event_id,omitempty"`
@@ -523,9 +486,7 @@ type StreamMessage struct {
 	Truncated bool   `json:"truncated,omitempty"`
 }
 
-// StreamMessagePage keeps row totals for pagination separate from message
-// totals for display. Items and Total include any 'meta' limit marker;
-// MessageTotal counts only recorded WebSocket messages or SSE events.
+// StreamMessagePage keeps row totals for pagination separate from message totals for display.
 type StreamMessagePage struct {
 	Items        []StreamMessage `json:"items"`
 	Total        int             `json:"total"`
@@ -533,20 +494,14 @@ type StreamMessagePage struct {
 }
 
 // StreamMessages returns one page of an exchange's stream messages in order.
-// limit is 1..200 (default 50) and offset >= 0. Every payload comes back as at
-// most streamPreview (4 KiB); a longer one lives in the blob store and the row
-// carries its hash for the rest (traffic_blob, GET /api/traffic/blob).
 func (t *Traffic) StreamMessages(exchangeID string, offset, limit int) ([]StreamMessage, int, error) {
 	return t.StreamMessagesByDirection(exchangeID, "", offset, limit)
 }
 
-// ErrBadStreamDirection is returned by StreamMessagesByDirection for a
-// direction other than "", "c2s" or "s2c".
+// ErrBadStreamDirection is returned by StreamMessagesByDirection for a direction other than "", "c2s" or "s2c".
 var ErrBadStreamDirection = errors.New(`direction must be "c2s", "s2c" or empty`)
 
-// streamDirectionFilter returns the SQL condition (after exchange_id=?) and its
-// argument for a direction filter. A filtered page keeps the 'meta' limit
-// marker, so a reader never misses that messages were dropped.
+// streamDirectionFilter returns the SQL condition (after exchange_id=?) and its argument for a direction filter.
 func streamDirectionFilter(direction string) (cond string, args []any, err error) {
 	switch direction {
 	case "":
@@ -558,19 +513,13 @@ func streamDirectionFilter(direction string) (cond string, args []any, err error
 	}
 }
 
-// StreamMessagesByDirection is StreamMessages restricted to one direction:
-// "c2s" (client to server), "s2c" (server to client), or "" for both. total
-// counts only the matching rows, so offset pages through the filtered list.
-// The 'meta' row (messages dropped past the recorder's limits) is kept in a
-// filtered page. Seq stays the message's position in the whole stream.
+// StreamMessagesByDirection is StreamMessages restricted to one direction: "c2s" (client to server), "s2c" (server to c....
 func (t *Traffic) StreamMessagesByDirection(exchangeID, direction string, offset, limit int) ([]StreamMessage, int, error) {
 	page, err := t.StreamMessagePageByDirection(exchangeID, direction, offset, limit)
 	return page.Items, page.Total, err
 }
 
-// StreamMessagePageByDirection returns the same rows and pagination total as
-// StreamMessagesByDirection, plus a message total that excludes limit markers.
-// Both totals cover the entire filtered stream, regardless of offset or limit.
+// StreamMessagePageByDirection returns the same rows and pagination total as StreamMessagesByDirection, plus a message....
 func (t *Traffic) StreamMessagePageByDirection(exchangeID, direction string, offset, limit int) (StreamMessagePage, error) {
 	cond, dirArgs, err := streamDirectionFilter(direction)
 	if err != nil {
@@ -620,8 +569,7 @@ FROM stream_messages WHERE exchange_id=?`+cond+` ORDER BY seq LIMIT ? OFFSET ?`,
 		}
 		if m.Type == "binary" {
 			if m.Blob != "" {
-				// A spilled binary payload keeps only a descriptive tag inline;
-				// the preview is the payload's own leading bytes.
+				// A spilled binary payload keeps only a descriptive tag inline; the preview is the payload's own leading bytes.
 				payload, _, _ = t.BlobRange(m.Blob, 0, streamPreview)
 			}
 			m.Payload, m.Encoding = base64.StdEncoding.EncodeToString(clipBytes(payload, streamPreview)), "base64"
@@ -633,8 +581,7 @@ FROM stream_messages WHERE exchange_id=?`+cond+` ORDER BY seq LIMIT ? OFFSET ?`,
 	return page, rows.Err()
 }
 
-// StreamInfo reports how many stream messages an exchange holds and whether it
-// is a WebSocket or SSE exchange ("" for an ordinary exchange).
+// StreamInfo reports how many stream messages an exchange holds and whether it is a WebSocket or SSE exchange ("" for a....
 func (t *Traffic) StreamInfo(exchangeID string) (count int, kind string, err error) {
 	var ct sql.NullString
 	err = t.db.QueryRow(`SELECT content_type FROM exchanges WHERE id=?`, exchangeID).Scan(&ct)
@@ -653,8 +600,7 @@ func (t *Traffic) StreamInfo(exchangeID string) (count int, kind string, err err
 	return count, kind, nil
 }
 
-// streamToolPreview renders one message for traffic_messages: at most 1 KiB of
-// text (hex for binary), plus the blob hash when the payload spilled.
+// streamToolPreview renders one message for traffic_messages: at most 1 KiB of text (hex for binary), plus the blob has....
 func streamToolPreview(m StreamMessage) string {
 	if m.Encoding == "base64" {
 		raw, _ := base64.StdEncoding.DecodeString(m.Payload)
@@ -665,7 +611,7 @@ func streamToolPreview(m StreamMessage) string {
 		p = truncateUTF8([]byte(p), toolStreamPreview)
 	}
 	if !utf8.ValidString(p) {
-		p = strings.ToValidUTF8(p, "�")
+		p = strings.ToValidUTF8(p, "Ã¯Â¿Â½")
 	}
 	return p
 }

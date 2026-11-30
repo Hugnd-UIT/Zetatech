@@ -23,9 +23,7 @@ func (s *Server) pgListCommands(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"commands": records, "total": total})
 }
 
-// pgToolStats returns per-tool call counts for the tool-execution history, under
-// the same task/keyword filters the list takes — the summary describes the whole
-// filtered set, not the page on screen.
+// pgToolStats returns per-tool call counts for the tool-execution history, under the same task/keyword filters the list....
 func (s *Server) pgToolStats(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pg := s.m.PG()
@@ -41,8 +39,7 @@ func (s *Server) pgToolStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"stats": stats})
 }
 
-// commandTaskFilter parses the ?task= exploration id. Absent or unparsable → nil
-// (no filter), matching the list endpoint's long-standing lenient behaviour.
+// commandTaskFilter parses the ?task= exploration id.
 func commandTaskFilter(v string) *int64 {
 	if v == "" {
 		return nil
@@ -71,10 +68,7 @@ func (s *Server) pgListLLMRecords(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"records": records, "total": total})
 }
 
-// pgTokenByModel returns a task's LLM token usage grouped by model, from the
-// always-on llm_usage metering ledger. Accurate even with per-agent model bindings,
-// pool rotation/failover, and interrupted runs (every call is metered on success or
-// error). No recording toggle required.
+// pgTokenByModel returns a task's LLM token usage grouped by model, from the always-on llm_usage metering ledger.
 func (s *Server) pgTokenByModel(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("task"))
 	if id == "" {
@@ -94,10 +88,7 @@ func (s *Server) pgTokenByModel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"models": models})
 }
 
-// pgUsageStats returns global llm_usage aggregates for the dashboard's "new" token
-// view: per-profile totals (all-time) + per-(profile, day) buckets for the daily
-// chart. Sourced from the always-on metering ledger, so it is accurate across
-// per-agent bindings, pool rotation, and interrupted runs.
+// pgUsageStats returns global llm_usage aggregates for the dashboard's "new" token view: per-profile totals (all-time)....
 func (s *Server) pgUsageStats(w http.ResponseWriter, r *http.Request) {
 	pg := s.m.PG()
 	if pg == nil {
@@ -118,8 +109,7 @@ func (s *Server) pgUsageStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"by_profile": byProfile, "daily": daily})
 }
 
-// pgLLMTasks returns distinct recorded tasks with counts, for the page's task
-// picker (pick a task → filter the list, then delete its conversations).
+// pgLLMTasks returns distinct recorded tasks with counts, for the page's task picker (pick a task â†’ filter the list,....
 func (s *Server) pgLLMTasks(w http.ResponseWriter, r *http.Request) {
 	tasks, err := s.m.PG().LLMTasks()
 	if err != nil {
@@ -129,8 +119,7 @@ func (s *Server) pgLLMTasks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tasks": tasks})
 }
 
-// pgDeleteLLMRecords removes all LLM records for one exact task_id (the same
-// match the task picker uses). Empty task → 400. Returns rows deleted.
+// pgDeleteLLMRecords removes all LLM records for one exact task_id (the same match the task picker uses).
 func (s *Server) pgDeleteLLMRecords(w http.ResponseWriter, r *http.Request) {
 	task := strings.TrimSpace(r.URL.Query().Get("task"))
 	if task == "" {

@@ -1,7 +1,4 @@
-// Package hook provides Go-native lifecycle hooks (FR-08): callbacks fired at
-// eight points in the agent loop that can observe state, block or rewrite tool
-// calls, inject context, and gate the Stop transition. A Registry implements
-// harness.HookRunner, so wiring it into a Session needs no glue.
+// Package hook provides Go-native lifecycle hooks (FR-08): callbacks fired at eight points in the agent loop that can o....
 package hook
 
 import (
@@ -47,10 +44,7 @@ type Result struct {
 	UpdatedInput json.RawMessage
 	// AdditionalContext is injected into the conversation (UserPromptSubmit, Stop).
 	AdditionalContext string
-	// PreventContinuation, on a Stop hook, hard-terminates the loop
-	// (stop_hook_prevented) even if other logic would continue. A "block"
-	// decision instead forces the loop to continue with AdditionalContext
-	// injected (stop_hook_blocking).
+	// PreventContinuation, on a Stop hook, hard-terminates the loop (stop_hook_prevented) even if other logic would continue.
 	PreventContinuation bool
 }
 
@@ -84,8 +78,7 @@ func (r *Registry) run(ctx context.Context, t EventType, ev Event) []Result {
 
 // --- harness.HookRunner implementation ---
 
-// PreToolUse runs PreToolUse hooks. The first block halts; the last non-empty
-// UpdatedInput wins.
+// PreToolUse runs PreToolUse hooks.
 func (r *Registry) PreToolUse(ctx context.Context, name string, input []byte) (bool, string, []byte) {
 	var updated []byte
 	for _, res := range r.run(ctx, PreToolUse, Event{ToolName: name, Input: input}) {
@@ -108,10 +101,7 @@ func (r *Registry) PostToolUse(ctx context.Context, name string, input, result [
 	}
 }
 
-// Stop runs Stop hooks and reports two distinct outcomes: a hook may
-// hard-terminate the loop (preventContinuation), or it
-// may force the loop to continue by emitting blocking errors injected as
-// messages (FR-08.4). preventContinuation wins if any hook sets it.
+// Stop runs Stop hooks and reports two distinct outcomes: a hook may hard-terminate the loop (preventContinuation), or....
 func (r *Registry) Stop(ctx context.Context, messages []llm.Message) (prevent bool, blockingErrors []string, message string) {
 	for _, res := range r.run(ctx, Stop, Event{Messages: messages}) {
 		if res.PreventContinuation {
@@ -130,8 +120,7 @@ func (r *Registry) Stop(ctx context.Context, messages []llm.Message) (prevent bo
 
 // --- fired by agentcore / subagent ---
 
-// FireUserPromptSubmit runs UserPromptSubmit hooks and returns concatenated
-// additional context to inject (empty if none).
+// FireUserPromptSubmit runs UserPromptSubmit hooks and returns concatenated additional context to inject (empty if none).
 func (r *Registry) FireUserPromptSubmit(ctx context.Context, prompt string) string {
 	var ctxAdd string
 	for _, res := range r.run(ctx, UserPromptSubmit, Event{Prompt: prompt}) {

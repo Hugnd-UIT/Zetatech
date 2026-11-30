@@ -9,8 +9,7 @@ import (
 	"strings"
 )
 
-// NewRead builds the Read tool: reads a file with cat -n style line numbers and
-// optional offset/limit.
+// NewRead builds the Read tool: reads a file with cat -n style line numbers and optional offset/limit.
 func NewRead() CoreTool {
 	return Build(Spec{
 		Name:        "Read",
@@ -56,7 +55,7 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 		return Errorf(fmt.Sprintf("Error reading %s: %v", in.FilePath, err)), nil
 	}
 	if isBinary(data) {
-		return Text(fmt.Sprintf("[binary file %s not shown — %d bytes]", in.FilePath, len(data))), nil
+		return Text(fmt.Sprintf("[binary file %s not shown â€” %d bytes]", in.FilePath, len(data))), nil
 	}
 	lines := strings.Split(string(data), "\n")
 	start := 0
@@ -78,7 +77,7 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	for i := start; i < end; i++ {
 		line := lines[i]
 		if len(line) > maxLineLen {
-			line = line[:maxLineLen] + "… [line truncated]"
+			line = line[:maxLineLen] + "â€¦ [line truncated]"
 		}
 		fmt.Fprintf(&b, "%6d\t%s\n", i+1, line)
 	}
@@ -91,15 +90,10 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	return Text(readCapture(tc, b.String(), start)), nil
 }
 
-// readOutputBonus lifts the Read tool's output budget above the shared default
-// (ToolContext.MaxOutputChars): Read gets a little more room before truncating.
+// readOutputBonus lifts the Read tool's output budget above the shared default (ToolContext.MaxOutputChars): Read gets....
 const readOutputBonus = 1000
 
-// readCapture bounds Read's line-numbered output. When it exceeds the Read budget
-// (MaxToolOutputChars + readOutputBonus) it cuts at a line boundary and tells the
-// model the exact offset to continue from — the source file is already on disk, so
-// there is no need to spill a copy: the model just pages on with Read(offset=…).
-// start is the 0-based line the output began at.
+// readCapture bounds Read's line-numbered output.
 func readCapture(tc *ToolContext, s string, start int) string {
 	max := maxOut(tc) + readOutputBonus
 	if len(s) <= max {
@@ -112,9 +106,7 @@ func readCapture(tc *ToolContext, s string, start int) string {
 		nextOffset)
 }
 
-// headWithinBudget returns the largest whole-line prefix of s within max bytes and
-// the number of lines it contains. Falls back to a hard cut if a single line
-// already exceeds the budget (no newline within reach).
+// headWithinBudget returns the largest whole-line prefix of s within max bytes and the number of lines it contains.
 func headWithinBudget(s string, max int) (string, int) {
 	if len(s) <= max {
 		return s, strings.Count(s, "\n")
@@ -127,8 +119,7 @@ func headWithinBudget(s string, max int) (string, int) {
 	return head, strings.Count(head, "\n")
 }
 
-// isBinary reports whether data looks like a binary (non-text) file, using the
-// common heuristic of a NUL byte in the first chunk.
+// isBinary reports whether data looks like a binary (non-text) file, using the common heuristic of a NUL byte in the fi....
 func isBinary(data []byte) bool {
 	n := len(data)
 	if n > 8000 {
@@ -147,7 +138,7 @@ func NewWrite() CoreTool {
 	return Build(Spec{
 		Name:        "Write",
 		Description: "Writes a file to the local filesystem, creating parent directories and overwriting any existing file. Prefer Edit for modifying existing files.",
-		Prompt:      "Provide the complete file contents — Write replaces the whole file.",
+		Prompt:      "Provide the complete file contents â€” Write replaces the whole file.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

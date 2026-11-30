@@ -1,9 +1,4 @@
-// Package plan implements plan mode: the agent first
-// explores read-only and drafts a plan, then calls ExitPlanMode to present it
-// for approval. On approval the session transitions out of the read-only "plan"
-// permission mode so the agent can implement. A Controller holds the current
-// mode; the harness reads it via QueryInput.PermissionModeFunc so the change
-// takes effect mid-loop.
+// Package plan implements plan mode: the agent first explores read-only and drafts a plan, then calls ExitPlanMode to p....
 package plan
 
 import (
@@ -15,9 +10,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
-// Approver is the host's plan-approval callback (a CLI prompt, a GUI, or an
-// automated policy). It returns whether the plan is approved and, if not,
-// optional feedback for the agent to revise against.
+// Approver is the host's plan-approval callback (a CLI prompt, a GUI, or an automated policy).
 type Approver func(ctx context.Context, plan string) (approved bool, feedback string)
 
 // Controller tracks the live permission mode for a planning session.
@@ -28,8 +21,7 @@ type Controller struct {
 	target  permission.Mode
 }
 
-// NewController starts in `start` mode; on approval the mode becomes `target`
-// (defaulting to acceptEdits when empty).
+// NewController starts in `start` mode; on approval the mode becomes `target` (defaulting to acceptEdits when empty).
 func NewController(start, target permission.Mode) *Controller {
 	if target == "" {
 		target = permission.ModeAcceptEdits
@@ -71,8 +63,7 @@ func (c *Controller) approve() {
 	c.mode = c.target
 }
 
-// Tools returns the EnterPlanMode and ExitPlanMode tools bound to this
-// controller and approver.
+// Tools returns the EnterPlanMode and ExitPlanMode tools bound to this controller and approver.
 func Tools(c *Controller, approve Approver) []tool.CoreTool {
 	return []tool.CoreTool{EnterTool(c), ExitTool(c, approve)}
 }
@@ -95,8 +86,7 @@ func EnterTool(c *Controller) tool.CoreTool {
 	})
 }
 
-// ExitTool presents the agent's plan for approval and, on approval, exits plan
-// mode so implementation can begin.
+// ExitTool presents the agent's plan for approval and, on approval, exits plan mode so implementation can begin.
 func ExitTool(c *Controller, approve Approver) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "ExitPlanMode",
@@ -107,8 +97,7 @@ func ExitTool(c *Controller, approve Approver) tool.CoreTool {
 			"properties": map[string]any{"plan": map[string]any{"type": "string", "description": "The implementation plan, as markdown."}},
 			"required":   []any{"plan"},
 		},
-		// Read-only for permission purposes (allowed while in plan mode); not
-		// concurrency-safe (it prompts and mutates mode), so it never runs early.
+		// Read-only for permission purposes (allowed while in plan mode); not concurrency-safe (it prompts and mutates mode), s....
 		ReadOnly:   func(json.RawMessage) bool { return true },
 		Concurrent: func(json.RawMessage) bool { return false },
 		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
@@ -131,7 +120,7 @@ func ExitTool(c *Controller, approve Approver) tool.CoreTool {
 			}
 			if approved {
 				c.approve()
-				return tool.Text("The user approved the plan. Plan mode is now exited — implement the approved plan:\n\n" + in.Plan), nil
+				return tool.Text("The user approved the plan. Plan mode is now exited â€” implement the approved plan:\n\n" + in.Plan), nil
 			}
 			msg := "The user did NOT approve the plan."
 			if feedback != "" {

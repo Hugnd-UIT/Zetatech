@@ -6,9 +6,7 @@ import (
 	"strings"
 )
 
-// RiskReport is a deterministic estimate of how dangerous a pending tool call
-// is. No model is involved, and it is computed when a pending row is read,
-// never stored: changing the rules below re-scores every open request.
+// RiskReport is a deterministic estimate of how dangerous a pending tool call is.
 type RiskReport struct {
 	Score   int      `json:"score"`   // 0..100
 	Level   string   `json:"level"`   // low (<30) | medium (30..69) | high (>=70)
@@ -65,8 +63,7 @@ var shellSignals = []riskSignal{
 
 var teeRE = regexp.MustCompile(`(^|[|;&]\s*)tee\b`)
 
-// writesFile reports an output redirection to a file, or tee. "2>&1" and
-// redirections to /dev/null are not writes.
+// writesFile reports an output redirection to a file, or tee.
 func writesFile(cmd string) bool {
 	if teeRE.MatchString(cmd) {
 		return true
@@ -84,8 +81,7 @@ func writesFile(cmd string) bool {
 	return false
 }
 
-// fileBase is the score of a file write or edit; a sensitive path adds
-// fileSensitive on top, which makes it high.
+// fileBase is the score of a file write or edit; a sensitive path adds fileSensitive on top, which makes it high.
 const (
 	fileBase      = 30
 	fileSensitive = 40
@@ -99,12 +95,10 @@ const (
 	webMutating = 30
 )
 
-// unknownBase is the floor for MCP tools, unrecognized tools and unreadable
-// input: medium, never low.
+// unknownBase is the floor for MCP tools, unrecognized tools and unreadable input: medium, never low.
 const unknownBase = 30
 
-// ScoreRisk scores one tool call. It never panics on malformed input: input
-// that is not a JSON object scores medium with a reason.
+// ScoreRisk scores one tool call.
 func ScoreRisk(tool string, input json.RawMessage) RiskReport {
 	var fields map[string]any
 	if err := json.Unmarshal(input, &fields); err != nil || fields == nil {

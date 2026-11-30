@@ -10,17 +10,13 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 )
 
-// DTO/serialization layer: each handler emits EXACTLY the frontend's spec shapes
-// (artex/web/src/lib/types.ts). These reshape db package structs so the
-// internal DB model never leaks over the API. The db structs and the frontend are
-// the canonical contracts; this file maps one onto the other.
+// DTO/serialization layer: each handler emits EXACTLY the frontend's spec shapes (artex/web/src/lib/types.ts).
 
 func i64s(v int64) string { return strconv.FormatInt(v, 10) }
 
 func rfc3339(t time.Time) string { return t.Format(time.RFC3339) }
 
-// rawString stringifies a json.RawMessage, returning "" for empty/nil so omitempty
-// fields drop out.
+// rawString stringifies a json.RawMessage, returning "" for empty/nil so omitempty fields drop out.
 func rawString(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
@@ -85,8 +81,7 @@ func applyTaskArchiveBlocker(dto *TaskDTO, blockers map[int64]int64) {
 	applyTaskArchiveBlockerID(dto, blockers[taskID])
 }
 
-// applyTaskArchiveBlockerID records dependentID as the task's archive blocker;
-// 0 (nothing blocks it) leaves the DTO unchanged.
+// applyTaskArchiveBlockerID records dependentID as the task's archive blocker; 0 (nothing blocks it) leaves the DTO unc....
 func applyTaskArchiveBlockerID(dto *TaskDTO, dependentID int64) {
 	if dto == nil || dependentID <= 0 {
 		return
@@ -189,7 +184,7 @@ func trafficDTOs(ex []traffic.ExchangeMeta) []TrafficExchangeDTO {
 	return out
 }
 
-// ---- TaskNode (frontend "TaskNode") — frontier, intents, exploration graph nodes ----
+// ---- TaskNode (frontend "TaskNode") â€” frontier, intents, exploration graph nodes ----
 
 type TaskNodeDTO struct {
 	ID           string `json:"id"`
@@ -222,8 +217,7 @@ func taskNodeDTO(n *db.Node) TaskNodeDTO {
 	return d
 }
 
-// GoalDTO is a goal node with its payload unpacked into text/vulnclass — the shape
-// the overview "Goal Management" UI works with (vs TaskNodeDTO which carries raw payload JSON).
+// GoalDTO is a goal node with its payload unpacked into text/vulnclass â€” the shape the overview "Goal Management" UI....
 type GoalDTO struct {
 	ID        string `json:"id"`
 	Text      string `json:"text"`
@@ -274,7 +268,7 @@ func taskNodeDTOs(in []*db.Node) []TaskNodeDTO {
 	return out
 }
 
-// ---- Edge (frontend "Edge") — exploration edges and asset edges ----
+// ---- Edge (frontend "Edge") â€” exploration edges and asset edges ----
 
 type EdgeDTO struct {
 	Src string `json:"src"`
@@ -330,7 +324,7 @@ type FindingDTO struct {
 	ConfidenceRationale   string                     `json:"confidence_rationale,omitempty"` // why the conclusion holds; optional
 
 	ID          string `json:"id"`
-	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id â€” the handle for status updates
 	VulnClass   string `json:"vulnclass"`
 	Name        string `json:"name,omitempty"` // vulnerability name; the frontend falls back to displaying vulnclass when empty
 	Severity    string `json:"severity"`       // critical | high | medium | low
@@ -388,8 +382,7 @@ func assetLabel(a *db.Asset) string {
 	}
 }
 
-// findingPayload mirrors the JSON written by the worker's report_finding tool
-// (agent/tools.go addFinding): {vulnclass, severity, summary, evidence:{by,poc}}.
+// findingPayload mirrors the JSON written by the worker's report_finding tool (agent/tools.go addFinding): {vulnclass,....
 type findingPayload struct {
 	VulnClass string          `json:"vulnclass"`
 	Name      string          `json:"name"`
@@ -418,12 +411,7 @@ func findingDTO(n *db.Node) FindingDTO {
 	return d
 }
 
-// findingDTOsForTask converts a task's finding nodes to DTOs, stamping each with
-// the owning task's id/description so the global findings page can group across tasks.
-// meta maps node id → the standalone findings row (id + status + asset ids), so the
-// per-task view shows the same triage state and anchored assets as the global page;
-// nodes with no row keep the 'pending' default and no finding_id (not editable).
-// assets pre-resolves the anchored asset rows for label rendering.
+// findingDTOsForTask converts a task's finding nodes to DTOs, stamping each with the owning task's id/description so th....
 func findingDTOsForTask(t *Task, in []*db.Node, meta map[int64]db.FindingMeta, assets map[int64]*db.Asset) []FindingDTO {
 	return findingDTOsForOwner(t.ID, t.Description, in, meta, assets)
 }
@@ -445,8 +433,7 @@ func findingDTOsForOwner(taskID, description string, in []*db.Node, meta map[int
 	return out
 }
 
-// findingAssetDTOs maps anchored asset ids to display DTOs, skipping ids whose
-// asset row is missing (e.g. deleted).
+// findingAssetDTOs maps anchored asset ids to display DTOs, skipping ids whose asset row is missing (e.g.
 func findingAssetDTOs(ids []int64, assets map[int64]*db.Asset) []FindingAssetDTO {
 	var out []FindingAssetDTO
 	for _, aid := range ids {
@@ -457,8 +444,7 @@ func findingAssetDTOs(ids []int64, assets map[int64]*db.Asset) []FindingAssetDTO
 	return out
 }
 
-// findingFromDB converts a standalone DBFinding row to a FindingDTO. task_id and
-// task_description are empty when the originating task has been deleted (NULL).
+// findingFromDB converts a standalone DBFinding row to a FindingDTO.
 func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 	status := f.Status
 	if status == "" {
@@ -558,7 +544,7 @@ func activityDTOs(in []db.Activity) []ActivityDTO {
 	return out
 }
 
-// ---- Agent (frontend "Agent") — string id ----
+// ---- Agent (frontend "Agent") â€” string id ----
 
 type AgentDTO struct {
 	ID               string `json:"id"`
@@ -577,7 +563,7 @@ type AgentDTO struct {
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
-	// binding counts (populated only by the list endpoint) — shown on agent cards.
+	// binding counts (populated only by the list endpoint) â€” shown on agent cards.
 	McpCount   int `json:"mcp_count"`
 	SkillCount int `json:"skill_count"`
 	ToolCount  int `json:"tool_count"`
@@ -611,7 +597,7 @@ func agentDTOs(in []*db.Agent) []AgentDTO {
 	return out
 }
 
-// ---- LLMProfile (frontend "LLMProfile") — string id ----
+// ---- LLMProfile (frontend "LLMProfile") â€” string id ----
 
 type LLMProfileDTO struct {
 	ID              string  `json:"id"`
@@ -628,27 +614,20 @@ type LLMProfileDTO struct {
 	ThinkingType    string  `json:"thinking_type"`
 	ReasoningEffort string  `json:"reasoning_effort"`
 	IsDefault       bool    `json:"is_default"`
-	// Pooling (failover) parameters: higher priority is picked first (the active
-	// profile is always the chain head); pool_exclude=true excludes it as a failover target, though agents/tasks can still bind it explicitly.
+	// Pooling (failover) parameters: higher priority is picked first (the active profile is always the chain head); pool_ex....
 	Priority    int  `json:"priority"`
 	PoolExclude bool `json:"pool_exclude"`
-	// Send/receive mode: true=streaming (SSE) | false=non-streaming. No omitempty —
-	// false must appear in the response, otherwise the frontend cannot read "non-streaming" and the switch falls back to streaming by default.
+	// Send/receive mode: true=streaming (SSE) | false=non-streaming.
 	Streaming bool `json:"streaming"`
-	// Per-reply output cap (0=do not send; the server default applies) and which
-	// request field name it uses (''=max_tokens | 'max_completion_tokens', only meaningful for the openai format).
+	// Per-reply output cap (0=do not send; the server default applies) and which request field name it uses (''=max_tokens....
 	MaxTokens      int    `json:"max_tokens"`
 	MaxTokensField string `json:"max_tokens_field"`
-	// Custom session header name: when non-empty, every request carries this HTTP header,
-	// its value = the current session/intent's session id. '' = do not send. For gateways that key prompt caching/sticky routing off a session-id header.
+	// Custom session header name: when non-empty, every request carries this HTTP header, its value = the current session/i....
 	SessionHeaderKey string `json:"session_header_key"`
-	// Custom User-Agent: when non-empty, every outbound LLM request overrides its
-	// User-Agent header with this value. '' = do not override (keep the default UA).
+	// Custom User-Agent: when non-empty, every outbound LLM request overrides its User-Agent header with this value.
 	UserAgent        string `json:"user_agent"`
 	CustomHeadersSet bool   `json:"custom_headers_set"`
-	// This profile's retry overrides (connect / empty response / same-provider safe
-	// window). Per item attempts: 0=inherit the global policy | -1=disable that retry
-	// layer | >0=count; interval_ms: 0=default exponential backoff | >0=use that fixed millisecond interval. All zero = fully follow the global policy, i.e. the historical behavior.
+	// This profile's retry overrides (connect / empty response / same-provider safe window).
 	Retry db.RetryOverride `json:"retry"`
 	// Cost ledger prices, EUR per 1M tokens; 0 = unset.
 	PriceInputPerM      float64 `json:"price_input_per_m"`

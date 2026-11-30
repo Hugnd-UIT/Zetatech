@@ -13,9 +13,9 @@ import (
 )
 
 // This file covers two related hardenings:
-//   ① delivery addresses must not turn the server into a springboard into
+//   â‘  delivery addresses must not turn the server into a springboard into
 //     intranets / cloud metadata (SSRF)
-//   ② error messages from address validation must not carry the credentials
+//   â‘¡ error messages from address validation must not carry the credentials
 //     embedded in the address
 //
 // About the test environment: many cases in this package use httptest fake
@@ -48,7 +48,7 @@ func TestDialGuardRejectsLoopbackByDefault(t *testing.T) {
 		t.Fatal("delivery to loopback addresses should not be allowed by default")
 	}
 	if hit {
-		t.Fatal("the request already hit the local service — the guard did not work")
+		t.Fatal("the request already hit the local service â€” the guard did not work")
 	}
 	// The error message must be able to guide the user on how to opt in (a local
 	// SMTP relay is a legitimate configuration).
@@ -76,7 +76,7 @@ func TestDialGuardAllowsLoopbackWhenOptedIn(t *testing.T) {
 func TestIsBlockedDialIP(t *testing.T) {
 	blocked := []string{
 		"127.0.0.1", "127.1.2.3", "::1",
-		"169.254.169.254", // cloud metadata endpoint — the main reason this function exists
+		"169.254.169.254", // cloud metadata endpoint â€” the main reason this function exists
 		"169.254.1.1", "fe80::1",
 		"0.0.0.0", "::",
 		"224.0.0.1", "ff02::1",
@@ -90,7 +90,7 @@ func TestIsBlockedDialIP(t *testing.T) {
 	}
 	// RFC1918 private networks are **deliberately allowed**: self-hosted
 	// Mattermost / SMTP relays on an intranet are common legitimate uses. This
-	// assertion pins down the trade-off — if someone casually adds a private-net
+	// assertion pins down the trade-off â€” if someone casually adds a private-net
 	// check in the future, this fails, forcing a conscious decision (instead of
 	// silently killing a batch of deployments).
 	allowed := []string{"10.0.0.5", "172.16.3.4", "192.168.1.10", "8.8.8.8", "2606:4700::1111"}
@@ -131,7 +131,7 @@ func TestValidateHTTPURLRejectsLiteralPrivateTargets(t *testing.T) {
 // full original address. The previous round only redacted the errors returned by
 // http.Client.Do and missed this one; and the "permanent failure path" cases
 // added at the time (file://, gopher://, ftp://) all actually parse fine with
-// url.Parse and go down the scheme branch — so staying green proved nothing
+// url.Parse and go down the scheme branch â€” so staying green proved nothing
 // about this path being safe. It was a false guarantee.
 func TestValidateHTTPURLErrorNeverLeaksCredentials(t *testing.T) {
 	cases := []string{
@@ -170,12 +170,12 @@ func TestValidateHTTPURLErrorNeverLeaksCredentials(t *testing.T) {
 // protection: setting host to 169.254.169.254 or 127.0.0.1 connected directly,
 // and when the smtp.NewClient handshake failed it wrapped the peer's response
 // line into the error, echoed back via last_error through the delivery history
-// API — exactly the half-blind read primitive the other channels had already
+// API â€” exactly the half-blind read primitive the other channels had already
 // closed; and the timing difference between "connection refused vs timeout"
 // could be used to probe ports.
 //
 // This package's TestMain globally enables AllowLocalTargetsEnv (many cases use
-// fake receivers on 127.0.0.1), so this case must clear it itself — otherwise it
+// fake receivers on 127.0.0.1), so this case must clear it itself â€” otherwise it
 // passes whether the guard is there or not, which is exactly why the gap was
 // never caught by any test back then.
 func TestEmailDialGuardRejectsLoopbackByDefault(t *testing.T) {
@@ -190,7 +190,7 @@ func TestEmailDialGuardRejectsLoopbackByDefault(t *testing.T) {
 	// The connection should never be established at all: the guard blocks in the
 	// Control hook, and EHLO is never sent.
 	if f.sawCommand("EHLO") || f.sawCommand("HELO") {
-		t.Fatal("the SMTP session was already established — the guard did not work")
+		t.Fatal("the SMTP session was already established â€” the guard did not work")
 	}
 	// The error message must be able to guide the user on how to opt in (a local
 	// postfix relay is a legitimate configuration).
@@ -212,6 +212,6 @@ func TestEmailDialGuardAllowsLoopbackWhenOptedIn(t *testing.T) {
 		t.Fatalf("local SMTP should be deliverable once explicitly allowed: %v", err)
 	}
 	if !f.sawCommand("EHLO") {
-		t.Fatal("no EHLO seen — the session was never really established")
+		t.Fatal("no EHLO seen â€” the session was never really established")
 	}
 }

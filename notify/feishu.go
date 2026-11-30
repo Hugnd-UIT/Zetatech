@@ -12,16 +12,7 @@ import (
 	"time"
 )
 
-// feishuChannel implements the Feishu (incl. Lark) custom bot, using interactive
-// cards.
-//
-// Platform traits:
-//   - The signing algorithm is **different** from DingTalk's and extremely easy to
-//     get wrong; see the feishuSign comment.
-//   - Like DingTalk, business errors are stuffed into the body of an HTTP 200
-//     (code != 0).
-//   - Card headers support color templates; mapping severity to colors lets people
-//     spot severity at a glance in the message list.
+// feishuChannel implements the Feishu (incl.
 type feishuChannel struct{}
 
 func (feishuChannel) Kind() string { return KindFeishu }
@@ -29,12 +20,10 @@ func (feishuChannel) Kind() string { return KindFeishu }
 // Feishu custom bots allow about 5 requests/second, i.e. 100 per minute.
 func (feishuChannel) DefaultRatePerMin() int { return 100 }
 
-// The last segment of the webhook URL is the bot's unique identifier and counts
-// as a credential.
+// The last segment of the webhook URL is the bot's unique identifier and counts as a credential.
 func (feishuChannel) SecretKeys() []string { return []string{"webhook", "secret"} }
 
-// Likewise: changing the webhook URL requires re-declaring the signing secret for
-// the new address.
+// Likewise: changing the webhook URL requires re-declaring the signing secret for the new address.
 func (feishuChannel) DestinationKeys() []string { return []string{"webhook"} }
 
 func (feishuChannel) Validate(cfg map[string]any) error {
@@ -57,8 +46,7 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 		"msg_type": "interactive",
 		"card":     card,
 	}
-	// Signing parameters sit at the same level as the message, and appear only
-	// when a secret is configured.
+	// Signing parameters sit at the same level as the message, and appear only when a secret is configured.
 	if secret := cfgString(cfg, "secret"); secret != "" {
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
 		payload["timestamp"] = ts
@@ -88,24 +76,13 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 }
 
 // feishuSign computes the signature per Feishu's official rules.
-//
-// This is especially easy to get wrong: the official sample is
-//
-//	hmac.new(string_to_sign.encode(), digestmod=sha256)
-//
-// That is, **key = timestamp + "\n" + secret, with an empty message** — not the
-// intuitive "key=secret, message=stringToSign", which is exactly DingTalk's
-// algorithm. The two algorithms are mirror images of each other, and copying the
-// other platform's implementation always fails signature verification (error
-// 19021).
 func feishuSign(timestamp, secret string) string {
 	stringToSign := timestamp + "\n" + secret
 	mac := hmac.New(sha256.New, []byte(stringToSign))
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// feishuSeverityTemplate maps vulnerability severity to a card header color
-// template. Unknown severities use grey — not blue, to avoid confusion with low.
+// feishuSeverityTemplate maps vulnerability severity to a card header color template.
 func feishuSeverityTemplate(severity string) string {
 	switch severity {
 	case "critical":
@@ -121,25 +98,16 @@ func feishuSeverityTemplate(severity string) string {
 	}
 }
 
-// feishuMaxCardBytes is a conservative cap on card content. Feishu custom bots
-// reject a request body over 20 KB as a whole (not truncated); pick a value
-// clearly below that limit to also cover JSON wrapping overhead.
+// feishuMaxCardBytes is a conservative cap on card content.
 const feishuMaxCardBytes = 16000
 
-// feishuEnvelopeBytes is the size of what Send serializes around the card when a
-// signing secret is configured (without one the request is smaller):
-//
-//	{"card":…,"msg_type":"interactive","sign":"<44 characters>","timestamp":"<10 digits>"}
+// feishuEnvelopeBytes is the size of what Send serializes around the card when a signing secret is configured (without....
 const feishuEnvelopeBytes = 113
 
-// feishuCard builds the interactive card and returns it along with the **number
-// of items actually written**. kept serves the same purpose as in markdownBody:
-// only items that actually made it into the card should be marked as sent.
+// feishuCard builds the interactive card and returns it along with the **number of items actually written**.
 func feishuCard(m Message) (map[string]any, int) {
 	lim := m.limits()
-	// budget is the final truncation backstop for one item's text, the same role
-	// TruncateBytes plays in markdownBody. With the summary or asset limit set to
-	// 0 an item has no other bound, and an oversized card loses the whole message.
+	// budget is the final truncation backstop for one item's text, the same role TruncateBytes plays in markdownBody.
 	budget := feishuMaxCardBytes - markdownReservedBytes
 	card := map[string]any{
 		"config": map[string]any{"wide_screen_mode": true},
@@ -151,10 +119,7 @@ func feishuCard(m Message) (map[string]any, int) {
 	elements := []any{}
 	kept := 0
 	if m.Batch {
-		// digest assembles the elements of a digest card around the lines of its
-		// first n items. The intro must state "the remaining N items will continue
-		// in the next message", and N must come from the number of items that
-		// actually fit.
+		// digest assembles the elements of a digest card around the lines of its first n items.
 		digest := func(n int, lines []any) []any {
 			out := []any{feishuMarkdownDiv(markdownBatchIntro(m, m.Items[:n], len(m.Items)))}
 			out = append(out, lines...)
@@ -163,16 +128,7 @@ func feishuCard(m Message) (map[string]any, int) {
 			}
 			return out
 		}
-		// Pack whole items (see packItemCount) against the request body as it will
-		// be serialized, not against the text of the lines. Each line is sent as
-		// its own element: about 52 bytes of JSON around the text, plus whatever
-		// the encoding escapes. Counted as text alone, several hundred short lines
-		// left as one request of more than twice the 20 KB limit. The rest of the
-		// body is measured too: it changes with the number of items kept (the
-		// intro) and with the platform link.
-		//
-		// The first item is always kept: otherwise one oversized item would jam
-		// the whole batch in place. Its text is truncated to budget.
+		// Pack whole items (see packItemCount) against the request body as it will be serialized, not against the text of the l....
 		var lines []any
 		used := 0
 		for i, it := range m.Items {
@@ -222,15 +178,10 @@ func feishuButton(label, url string) map[string]any {
 }
 
 // feishuItemLines renders the lark_md body of a single vulnerability.
-//
-// lark_md and markdown are sibling text formats that also parse links and
-// emphasis, so every field coming from outside goes through markdownText
-// (single-lining + escaping) — otherwise a single vulnerability title could turn
-// into a clickable external link inside Feishu.
 func feishuItemLines(it Item, lim Limits) string {
-	out := fmt.Sprintf("**%s · %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	out := fmt.Sprintf("**%s Â· %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if it.IsStatusChange() {
-		out += fmt.Sprintf("\n**Status change**: %s → %s",
+		out += fmt.Sprintf("\n**Status change**: %s â†’ %s",
 			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -249,9 +200,9 @@ func feishuItemLines(it Item, lim Limits) string {
 
 // feishuBatchLine renders one entry of a digest card.
 func feishuBatchLine(it Item, index int, lim Limits) string {
-	line := fmt.Sprintf("**%d. %s · %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	line := fmt.Sprintf("**%d. %s Â· %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if a := assetLine(it.Assets, lim.AssetsShown); a != "" {
-		line += " — " + markdownText(a, 0)
+		line += " â€” " + markdownText(a, 0)
 	}
 	return line
 }

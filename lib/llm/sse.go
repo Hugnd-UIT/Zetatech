@@ -7,9 +7,7 @@ import (
 	"strings"
 )
 
-// sseScanner reads Server-Sent Events from a response body, yielding the
-// (event, data) pair of each message. Anthropic uses named events; OpenAI uses
-// bare data lines. Both are handled.
+// sseScanner reads Server-Sent Events from a response body, yielding the (event, data) pair of each message.
 type sseScanner struct {
 	r *bufio.Reader
 }
@@ -18,8 +16,7 @@ func newSSEScanner(body io.Reader) *sseScanner {
 	return &sseScanner{r: bufio.NewReaderSize(body, 64*1024)}
 }
 
-// next returns the next event's (type, data). event is "" for bare-data streams.
-// Returns io.EOF at end of stream.
+// next returns the next event's (type, data).
 func (s *sseScanner) next() (event, data string, err error) {
 	var buf bytes.Buffer
 	for {
@@ -46,7 +43,7 @@ func (s *sseScanner) next() (event, data string, err error) {
 			buf.WriteString(d)
 			buf.WriteByte('\n')
 		default:
-			// comment / unknown field — ignore
+			// comment / unknown field â€” ignore
 		}
 	}
 }

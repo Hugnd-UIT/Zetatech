@@ -35,17 +35,14 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/report"
 	"github.com/Hugnd-UIT/Zetatech/traffic"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
-	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 	"github.com/Hugnd-UIT/Zetatech/lib/transcript"
 )
 
-// BuildVersion is the backend application version, injected from cmd/zetatech at
-// startup (which in turn gets it from -ldflags "-X main.version=<tag>").
-// Defaults to "dev" for local builds. Exposed to the frontend via GET /api/health.
+// BuildVersion is the backend application version, injected from cmd/zetatech at startup (which in turn gets it from -l....
 var BuildVersion = "dev"
 
-// Server exposes the ARTEX backend over a JSON HTTP API for the shadcn/ui
-// frontend.
+// Server exposes the ARTEX backend over a JSON HTTP API for the shadcn/ui frontend.
 type Server struct {
 	m      *Manager
 	engine *Engine
@@ -61,28 +58,21 @@ type Server struct {
 
 	chatBridges *chatRunner // inbound chat bridges (issue #5); nil without PostgreSQL
 
-	// browser is the shared Chromium the operator can watch and take over
-	// (sharedbrowser.go); nil when turned off (-shared-browser=false).
+	// browser is the shared Chromium the operator can watch and take over (sharedbrowser.go); nil when turned off (-shared-....
 	browser                  *sharedBrowser
 	sharedBrowserOn          bool
 	sharedBrowserLockTimeout time.Duration
 
 	setupMu    sync.Mutex
 	setupToken string // one-time token POST /api/auth/init requires; empty when none is active
-	// pwdVersion is auth.password_version, a counter. Zero means no password
-	// change is stored yet, and any valid token is accepted. pwdState is
-	// pwdUnreadable when that counter could not be read; every session is
-	// rejected until login reads it again.
+	// pwdVersion is auth.password_version, a counter.
 	pwdVersion atomic.Int64
 	pwdState   atomic.Int32
-	// authHashKey and authVersionKey override the settings keys. Empty uses
-	// the production keys. Tests set unique keys so a shared database is left alone.
+	// authHashKey and authVersionKey override the settings keys.
 	authHashKey    string
 	authVersionKey string
 
-	// Test-only seams for pgListModels SSRF checks. All remain zero/nil in
-	// production (strict public-only default; only exact host:port entries in
-	// ZETATECH_LLM_PRIVATE_ENDPOINTS may resolve to private addresses).
+	// Test-only seams for pgListModels SSRF checks.
 	allowLoopbackModels bool
 	modelLookupIP       func(ctx context.Context, host string) ([]netip.Addr, error)
 	modelDialContext    func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -92,84 +82,52 @@ type Server struct {
 	pwdLimit       *loginLimiter  // attempt limit on POST /api/auth/change-password (IP + session token)
 	trustedProxies []netip.Prefix // ZETATECH_TRUSTED_PROXIES; see clientIP
 
-	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
-	// scheduler tick and an HTTP settings change / task creation can't both count
-	// free slots off the same snapshot and over-promote past the limit.
+	// concMu serializes concurrency-cap decisions (admission + reconcile) so a scheduler tick and an HTTP settings change /....
 	concMu sync.Mutex
 
 	readyPG readyCache
 
 	cfgMu     sync.Mutex
 	chatAgent *agent.ChatAgent // conversational runner for the chat page; nil w/o LLM
-	// llmProv is the fully-decorated global provider (recorder + failover chain)
-	// installed by applyLLM. Task routers use it after an explicit chain is cleared.
+	// llmProv is the fully-decorated global provider (recorder + failover chain) installed by applyLLM.
 	llmProv   llm.Provider
 	llmDirect llm.Provider // concrete global provider, before any failover pool
 	llmCfg    agent.Config // current LLM config (key not exposed)
-	// llmHealthProfileID is the llm_profiles row llmProv was built from, or 0
-	// when it came from environment settings. Task selections use it to key
-	// breaker health for the global fallback path.
+	// llmHealthProfileID is the llm_profiles row llmProv was built from, or 0 when it came from environment settings.
 	llmHealthProfileID int64
 	llmOn              bool
 	llmProf            string // active LLM profile name (for llmrec tagging)
 
-	// chatBusy guards the per-task main-agent run: the chat handler launches the
-	// agent on the server's background ctx (not the request ctx) and returns
-	// immediately, so a page reload / proxy timeout can't abort a live run. This
-	// map serializes turns per task — one main-agent run at a time per task, so
-	// concurrent messages don't corrupt the shared exp<id>-main transcript.
+	// chatBusy guards the per-task main-agent run: the chat handler launches the agent on the server's background ctx (not....
 	chatMu   sync.Mutex
 	chatBusy map[string]bool
-	// chatCancel holds the cancel func for each in-flight conversation run (keyed by
-	// convBusyKey), so a manual stop can abort JUST that session's agent run. Set/
-	// cleared alongside chatBusy under chatMu. Aborting a run does NOT touch the P3
-	// trigger queue — the drain goroutine simply proceeds to the next queued fire.
+	// chatCancel holds the cancel func for each in-flight conversation run (keyed by convBusyKey), so a manual stop can abo....
 	chatCancel map[string]context.CancelCauseFunc
 
-	// triggerQ buffers P3 trigger fires PER AGENT. A per-agent "pump" launches runs up
-	// to a concurrency limit derived from the agent's policy: serial → limit 1 (+ optional
-	// merge); parallel → limit = trigger_max_parallel (0=∞), no merge. triggerActive
-	// counts in-flight runs per agent (replaces a boolean drain flag); a run's
-	// completion decrements it and re-pumps to fill the freed slot. triggerCfg caches
-	// the agent's last-read policy so the pump never queries the DB while holding queueMu.
-	// Distinct agents always run concurrently. Queue is in-memory (matches chatBusy); a
-	// restart drops pending fires — the scheduler re-fires from watermarks next tick.
+	// triggerQ buffers P3 trigger fires PER AGENT.
 	queueMu       sync.Mutex
 	triggerQ      map[string][]triggeredRun
 	triggerActive map[string]int
 	triggerCfg    map[string]triggerBehavior
 
 	// profChatAgents caches a per-profile ChatAgent (chat page), keyed by profile id.
-	// Built lazily on first use; invalidated when any profile is saved/activated/deleted
-	// so edits take effect.
 	profMu         sync.Mutex
 	profChatAgents map[int64]*agent.ChatAgent // per-profile ChatAgent cache (chat page)
 
-	// provByProfile caches ONE provider per LLM profile id so every agent bound or
-	// pinned to the same profile shares a single provider instance — hence one rate
-	// limiter. applyLLM also resolves the persisted global-active profile through this
-	// cache, so global fallback and task chains do not accidentally double the
-	// configured request rate. Cleared on profile edits, then repopulated by active reapply.
+	// provByProfile caches ONE provider per LLM profile id so every agent bound or pinned to the same profile shares a sing....
 	provCacheMu   sync.Mutex
 	provByProfile map[int64]*provEntry
 	provCacheGen  uint64
 
 	// llmHealth is the process-wide circuit-breaker state for LLM failover (failover pool).
-	// It deliberately lives OUTSIDE the provider caches: rebuilding the chain
-	// (saving an unrelated profile, flipping a setting) must not erase what we
-	// learned about which backends are out of credit / rate-limited.
-	// llmHealthSync flushes that state when ctx is cancelled, before the database closes.
 	llmHealth     *llmpool.Registry
 	llmHealthSync *healthSync
 
-	// Explicit task chains use one task-scoped dynamic provider shared by goals,
-	// planner, workers, and the main agent. Bundles are stable; their runtime reads
-	// the persisted current profile at every new LLM call.
+	// Explicit task chains use one task-scoped dynamic provider shared by goals, planner, workers, and the main agent.
 	taskAgentMu sync.Mutex
 	taskAgents  map[string]*taskAgentBundle
 
-	// Cold task archives run through one persistent FIFO worker. The buffered wake
-	// channel coalesces enqueue bursts; the database remains the source of truth.
+	// Cold task archives run through one persistent FIFO worker.
 	archiveWake     chan struct{}
 	archiveWG       sync.WaitGroup
 	archiveStore    *store.Store
@@ -184,8 +142,6 @@ type provEntry struct {
 }
 
 // triggeredRun is one queued P3 trigger fire awaiting its turn for an agent.
-// taskID + mergeable let the drainer coalesce several event triggers (finding/goal)
-// from the SAME task into one conversation before it starts (interval fires don't merge).
 type triggeredRun struct {
 	agentKey  string
 	title     string
@@ -194,8 +150,7 @@ type triggeredRun struct {
 	taskDesc  string // task description (task-level, same across one task); rendered once when merged
 	taskGoal  string // task goal (task-level, same across one task); rendered once when merged
 	mergeable bool   // true for finding/goal event triggers (merge by taskID)
-	// targetGate: the source task had the target gate on when the event fired; a
-	// merged run is gated if any of its fires is. Never carries pins.
+	// targetGate: the source task had the target gate on when the event fired; a merged run is gated if any of its fires is.
 	targetGate bool
 }
 
@@ -218,12 +173,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.initSetupToken()
 	s.loadPasswordVersion()
 	s.initSideQuestions()
-	// Circuit-breaker thresholds/cooldowns are hot parameters on the failure path; push the global retry policy to the Registry once at startup,
-	// and again on every policy save (saveLLMRetryPolicy).
+	// Circuit-breaker thresholds/cooldowns are hot parameters on the failure path; push the global retry policy to the Regi....
 	s.applyRetryPolicy()
-	// Every task uses a stable task router. An empty explicit chain is resolved by
-	// that router through Agent bindings and then the global provider, so adding a
-	// first chain to a running task takes effect on its very next LLM call.
+	// Every task uses a stable task router.
 	s.engine.SetAuthoritativeAgentResolver(func(t *Task) (*agent.Planner, *agent.Worker) {
 		if !s.taskRuntimeAvailable(t, "planner", "worker") {
 			return nil, nil
@@ -231,15 +183,13 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		b := s.agentsForTask(t)
 		return b.pl, b.wk
 	})
-	// Global readiness (Ready()/llm_configured): a global active LLM provider is
-	// installed. Task-level runnability is separate (ReadyFor → the resolver above).
+	// Global readiness (Ready()/llm_configured): a global active LLM provider is installed.
 	s.engine.SetReadiness(func() bool {
 		s.cfgMu.Lock()
 		defer s.cfgMu.Unlock()
 		return s.llmOn
 	})
-	// Wire DB-stored prompt templates into the agents (new design plan §3.3 / §5a). With no
-	// override row, agents keep their built-in defaults — behavior is unchanged.
+	// Wire DB-stored prompt templates into the agents (new design plan Ã‚Â§3.3 / Ã‚Â§5a).
 	if m.pg != nil {
 		agent.SetPromptOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
@@ -252,7 +202,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return t, true
 		})
-		// Wire DB-stored wrap-up (settlement) prompts. Empty column → built-in default.
+		// Wire DB-stored wrap-up (settlement) prompts. Empty column Ã¢â€ â€™ built-in default.
 		agent.SetWrapupOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.WrapupPrompt == "" {
@@ -260,7 +210,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.WrapupPrompt, true
 		})
-		// Wire DB-stored wrap-up turn budgets. 0 / missing → built-in per-agent default.
+		// Wire DB-stored wrap-up turn budgets. 0 / missing Ã¢â€ â€™ built-in per-agent default.
 		agent.SetWrapupMaxTurnsOverride(func(key string) (int, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.WrapupMaxTurns <= 0 {
@@ -268,7 +218,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.WrapupMaxTurns, true
 		})
-		// Wire DB-stored TASK-TIMEOUT wrap-up prompt/turns (worker/planner). Empty/0 → default.
+		// Wire DB-stored TASK-TIMEOUT wrap-up prompt/turns (worker/planner). Empty/0 Ã¢â€ â€™ default.
 		agent.SetWrapupTaskTimeoutOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil || a.TaskTimeoutWrapupPrompt == "" {
@@ -302,11 +252,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // custom script tool: detect the python interpreter at boot and store it (only when empty)
 		go newScheduler(s).Run(s.ctx) // P3 trigger scheduling (scheduled/finding/goal events), custom agents only
-		// Vulnerability IM push delivery engine. Sits beside the Scheduler but independent: push latency demands (3s)
-		// differ from the triggers' business cadence, and neither's failures drag the other down — a stuck push must not affect agent triggers.
+		// Vulnerability IM push delivery engine.
 		go newNotifier(s).Run(s.ctx)
-		// Inbound chat bridges: an operator drives ARTEX from a chat app. Off until a bridge is enabled,
-		// and only allowlisted chats are served; long polling only, so no inbound port is opened.
+		// Inbound chat bridges: an operator drives ARTEX from a chat app.
 		s.chatBridges = newChatRunner(m.pg)
 		s.chatBridges.handlers = s.chatBridgeHandlers
 		go s.chatBridges.Run(s.ctx)
@@ -318,30 +266,25 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// precedence: persisted DB config > env.
 	if cfg, ok := s.loadLLMConfig(); ok {
 		if err := s.applyLLM(cfg); err != nil {
-			log.Printf("[engine] saved LLM config init failed — engine idle: %v", err)
+			log.Printf("[engine] saved LLM config init failed Ã¢â‚¬â€ engine idle: %v", err)
 		} else {
 			log.Printf("[engine] LLM configured from DB: %s / %s", cfg.Provider(), cfg.Model)
 		}
 	} else if cfg, ok := agent.FromEnv(); ok {
 		if err := s.applyLLM(cfg); err != nil {
-			log.Printf("[engine] env provider init failed — engine idle: %v", err)
+			log.Printf("[engine] env provider init failed Ã¢â‚¬â€ engine idle: %v", err)
 		} else {
 			log.Printf("[engine] LLM configured from env: %s / %s", cfg.Provider(), cfg.Model)
 		}
 	} else {
-		log.Printf("[engine] no LLM provider configured — engine idle until set via /api/llm or env")
+		log.Printf("[engine] no LLM provider configured Ã¢â‚¬â€ engine idle until set via /api/llm or env")
 	}
 	s.initTaskArchiveStore()
-	// Startup env readers have now run (NewManager for the DSN, the LLM provider
-	// and archive store for their credentials). Drop the secrets before anything
-	// below can spawn a child process:
-	// restoring runtimes resumes workers that run shells, and MCP discovery starts
-	// stdio servers.
+	// Startup env readers have now run (NewManager for the DSN, the LLM provider and archive store for their credentials).
 	if s.scrubSecrets {
 		ScrubSecretEnv()
 	}
-	// Fill the tool cache for any enabled MCP that has none yet (notably the
-	// seeded browser MCP on first run). Async so it never blocks startup.
+	// Fill the tool cache for any enabled MCP that has none yet (notably the seeded browser MCP on first run).
 	go s.discoverEmptyMCPsOnStartup()
 	s.restoreTaskRuntimes()
 	go s.reconcileConcurrency()
@@ -350,16 +293,13 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	return s
 }
 
-// Restored deadline and worker loops must inherit the same context as new tasks,
-// including the side-question checkpoint publisher installed during startup.
+// Restored deadline and worker loops must inherit the same context as new tasks, including the side-question checkpoint....
 func (s *Server) restoreTaskRuntimes() {
 	m := s.m
-	// reload tasks persisted on disk so the task list survives a restart, and
-	// restore persisted paused state (so a task paused before restart stays paused).
+	// reload tasks persisted on disk so the task list survives a restart, and restore persisted paused state (so a task pau....
 	for _, t := range m.LoadExisting() {
 		lifecycle := t.lifecycleSnapshot()
-		// clear stale 'running' intents from a prior crash/restart (no live worker
-		// owns them) so they re-claim instead of spinning forever in the UI.
+		// clear stale 'running' intents from a prior crash/restart (no live worker owns them) so they re-claim instead of spinn....
 		if n, err := t.Store.ResetRunningIntents(); err != nil {
 			log.Printf("[engine] task %s reset leftover running intents: %v", t.ID, err)
 		} else if n > 0 {
@@ -373,16 +313,12 @@ func (s *Server) restoreTaskRuntimes() {
 		if lifecycle.Paused {
 			s.engine.Pause(t.ID, agent.AbortPausedOnReload)
 		}
-		// Task-level timeout: start a deadline coordinator for every non-terminal task with a timeout, independent of the planner/worker
-		// loop — inactive tasks also get wrapped up on time after a restart (an already-passed deadline runs the wrap-up sequence immediately).
+		// Task-level timeout: start a deadline coordinator for every non-terminal task with a timeout, independent of the plann....
 		if !isTerminalStatus(lifecycle.Status) {
 			s.engine.startDeadlineCoordinator(s.ctx, t)
 		}
 	}
-	// Restore every task that had already been admitted before shutdown. Starting
-	// only the active UI task left other non-queued tasks counted as concurrency
-	// occupants without live loops, which could permanently block the persistent
-	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
+	// Restore every task that had already been admitted before shutdown.
 	for _, t := range m.List() {
 		lifecycle := t.lifecycleSnapshot()
 		if !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
@@ -391,8 +327,7 @@ func (s *Server) restoreTaskRuntimes() {
 	}
 }
 
-// Wait blocks until the task goroutines snapshotted now, and the archive
-// worker, have finished, or until ctx ends.
+// Wait blocks until the task goroutines snapshotted now, and the archive worker, have finished, or until ctx ends.
 func (s *Server) Wait(ctx context.Context) error {
 	if s == nil {
 		return nil
@@ -415,8 +350,7 @@ func (s *Server) Wait(ctx context.Context) error {
 	}
 }
 
-// agentMaxTurns returns the configured max_turns for an agent key (0 = unlimited,
-// also the fallback when no DB or no row).
+// agentMaxTurns returns the configured max_turns for an agent key (0 = unlimited, also the fallback when no DB or no row).
 func (s *Server) agentMaxTurns(key string) int {
 	if s.m.pg == nil {
 		return 0
@@ -428,8 +362,7 @@ func (s *Server) agentMaxTurns(key string) int {
 	return a.MaxTurns
 }
 
-// agentRunSeconds returns the configured wall-clock run budget (seconds) for an
-// agent key (0 = unlimited; 1200 fallback when no DB or no row, matching schema).
+// agentRunSeconds returns the configured wall-clock run budget (seconds) for an agent key (0 = unlimited; 1200 fallback....
 func (s *Server) agentRunSeconds(key string) int {
 	if s.m.pg == nil {
 		return 1200
@@ -470,13 +403,10 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 
 // saveLLMConfig persists the LLM config as the active "default" profile in PG.
 func (s *Server) saveLLMConfig(cfg agent.Config) error {
-	// cfg.Provider() already returns one of the three valid format strings
-	// (anthropic / openai / openai-responses), matching the DB CHECK constraint.
+	// cfg.Provider() already returns one of the three valid format strings (anthropic / openai / openai-responses), matchin....
 	format := cfg.Provider()
 	var id int64
-	// This legacy endpoint's request body carries no failover/streaming/output-cap params, so the values already stored in the DB are passed back untouched —
-	// otherwise every save would silently reset the profile's priority, pool_exclude, streaming and output caps
-	// (max_tokens / max_tokens_field) to zero values.
+	// This legacy endpoint's request body carries no failover/streaming/output-cap params, so the values already stored in....
 	var priority int
 	var poolExclude bool
 	streaming := true // legacy DBs / new saves default to streaming
@@ -489,8 +419,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	if profs, _ := s.m.pg.ListProfiles(); profs != nil {
 		for _, p := range profs {
 			if p.Name == "default" {
-				// A header saved for one gateway must not follow the legacy
-				// endpoint's default profile to another destination.
+				// A header saved for one gateway must not follow the legacy endpoint's default profile to another destination.
 				if !sameLLMEndpoint(format, cfg.BaseURL, p.Format, p.BaseURL) {
 					clearCustomHeaders = true
 				}
@@ -517,9 +446,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	return s.m.pg.SetActiveProfile(newID)
 }
 
-// reapplyActiveProfile hot-reloads the engine from the active DB profile so that
-// saving or activating a profile takes effect without a restart. Best-effort:
-// logs on failure and leaves the running engine untouched.
+// reapplyActiveProfile hot-reloads the engine from the active DB profile so that saving or activating a profile takes e....
 func (s *Server) reapplyActiveProfile() {
 	cfg, ok := s.loadLLMConfig()
 	if !ok {
@@ -532,8 +459,7 @@ func (s *Server) reapplyActiveProfile() {
 	log.Printf("[engine] LLM reapplied from active profile: %s / %s", cfg.Provider(), cfg.Model)
 }
 
-// webSearchFor gates the global web-search opts (backend/key) by an agent's own
-// web_search flag: the backend/key come from the global config, each agent decides on/off.
+// webSearchFor gates the global web-search opts (backend/key) by an agent's own web_search flag: the backend/key come f....
 func (s *Server) webSearchFor(key string) agent.WebSearchOpts {
 	o := s.m.WebSearchOpts()
 	if a, err := s.m.pg.GetAgentByKey(key); err != nil || a == nil || !a.WebSearch {
@@ -543,8 +469,6 @@ func (s *Server) webSearchFor(key string) agent.WebSearchOpts {
 }
 
 // nonStreamingResolver returns a resolver capturing a profile's streaming choice.
-// The agents read it per run; a profile change rebuilds the agents (applyLLM),
-// so the captured value is always the one in effect for this build.
 func nonStreamingResolver(cfg agent.Config) func() bool {
 	nonStreaming := !cfg.Stream
 	return func() bool { return nonStreaming }
@@ -556,13 +480,11 @@ func maxTokensResolver(cfg agent.Config) func() int {
 	return func() int { return maxTokens }
 }
 
-// applyLLM (re)builds the planner/worker/main-agent from cfg and installs them on
-// the running engine as the GLOBAL active pair. Safe to call at runtime (UI configures LLM).
+// applyLLM (re)builds the planner/worker/main-agent from cfg and installs them on the running engine as the GLOBAL acti....
 func (s *Server) applyLLM(cfg agent.Config) error {
 	var prov llm.Provider
 	var healthID int64
-	// A persisted active profile must use the same cached provider as task chains
-	// and Agent bindings, otherwise each path owns a separate rate limiter.
+	// A persisted active profile must use the same cached provider as task chains and Agent bindings, otherwise each path o....
 	if active, _ := s.m.pg.ActiveProfile(); active != nil {
 		if activeCfg, ok := s.loadProfileConfig(active.ID); ok && activeCfg == cfg {
 			prov, _, _ = s.providerForProfile(active.ID)
@@ -585,25 +507,17 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.cfgMu.Lock()
 	s.llmDirect = prov
 	s.cfgMu.Unlock()
-	// LLM failover pool (default off): wraps the active profile in a failover chain and switches to the next one automatically when the current is unavailable.
-	// It only affects this "global active profile" path — agent-bound / task-pinned ones go through providerForProfile,
-	// still owning that profile exclusively by default (see poolForBinding). When off or with no alternatives, the original provider is returned and behavior is unchanged.
+	// LLM failover pool (default off): wraps the active profile in a failover chain and switches to the next one automatica....
 	if act, err := s.m.pg.ActiveProfile(); err == nil && act != nil {
 		prov = s.poolForActive(act.ID, prov, cfg)
 	}
-	// No global planner/worker pair: every task runs on its own task-routed pair
-	// (agentsForTask), resolved through the engine's authoritative resolver. Global
-	// readiness (Ready()/llm_configured) is reported from s.llmOn, set below.
+	// No global planner/worker pair: every task runs on its own task-routed pair (agentsForTask), resolved through the engi....
 
 	tx := transcript.NewStore(filepath.Join(s.m.dir, "transcripts"))
 	win := cfg.CompactionWindow()
-	// chat stays the GLOBAL fallback since one ChatAgent serves many agent keys — its
-	// per-agent binding is resolved at Chat time (runConversationSync →
-	// chatAgentForProfile). The main-agent has no global instance: each task builds its
-	// own via agentsForTask (task-routed), so nothing is constructed for it here.
+	// chat stays the GLOBAL fallback since one ChatAgent serves many agent keys Ã¢â‚¬â€ its per-agent binding is resolved....
 	s.cfgMu.Lock()
-	// chat agent serves MANY custom agents by key → it holds the GLOBAL opts
-	// (backend/key) and gates Enabled per-conversation-agent at Chat time. Conversations always use the active profile.
+	// chat agent serves MANY custom agents by key Ã¢â€ â€™ it holds the GLOBAL opts (backend/key) and gates Enabled per-con....
 	s.chatAgent = agent.NewChatAgent(prov, cfg.Model, s.m.dir, tx, win) // chat page runner
 	s.chatAgent.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	s.chatAgent.SetWebSearch(s.m.WebSearchOpts())
@@ -626,8 +540,6 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 }
 
 // loadProfileConfig builds an agent.Config from a specific profile id (with its key).
-// ok=false when the profile is missing or unusable (no api key for the key-requiring
-// formats).
 func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	p, err := s.m.pg.ProfileByID(id)
 	if err != nil || p == nil {
@@ -650,11 +562,7 @@ func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	return cfg, true
 }
 
-// effectiveProfileForAgent resolves the LLM profile id an agent should run on, by
-// precedence: agent binding (agents.llm_profile_id) → pin (task/conversation) → nil
-// (caller falls back to the global active profile). A binding to a deleted profile
-// can't happen (FK ON DELETE SET NULL); an otherwise-invalid one is dropped downstream
-// by loadProfileConfig, letting the caller fall back.
+// effectiveProfileForAgent resolves the LLM profile id an agent should run on, by precedence: agent binding (agents.llm....
 func (s *Server) effectiveProfileForAgent(agentKey string, pinID *int64) *int64 {
 	if s.m.pg != nil && agentKey != "" {
 		if a, _ := s.m.pg.GetAgentByKey(agentKey); a != nil && a.LLMProfileID != nil {
@@ -664,12 +572,7 @@ func (s *Server) effectiveProfileForAgent(agentKey string, pinID *int64) *int64 
 	return pinID
 }
 
-// resolveChatAgent picks the ChatAgent for one conversation: the agent's own
-// binding or this conversation's chosen profile first, the global active config
-// only as a fallback. Both the send precheck and the background runner MUST use
-// this — resolving differently in the two paths is how a conversation that had
-// picked a valid profile still got rejected with "LLM not configured" when no global
-// config was active.
+// resolveChatAgent picks the ChatAgent for one conversation: the agent's own binding or this conversation's chosen prof....
 func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
 	ca := s.chatAgentRef()
 	if eff := s.effectiveProfileForAgent(c.AgentKey, c.LLMProfileID); eff != nil {
@@ -680,24 +583,20 @@ func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
 	return ca
 }
 
-// chatUnavailableReason explains why no ChatAgent could be resolved, so the user
-// knows whether to add a config, activate one, or pick one for this conversation
-// — rather than a flat "not configured" that hides which of those it is.
+// chatUnavailableReason explains why no ChatAgent could be resolved, so the user knows whether to add a config, activat....
 func (s *Server) chatUnavailableReason() string {
 	if s.m.pg != nil {
 		if profiles, err := s.m.pg.ListProfiles(); err == nil && len(profiles) == 0 {
-			return "No LLM configured yet: go to System → LLM Profiles to add one"
+			return "No LLM configured yet: go to System Ã¢â€ â€™ LLM Profiles to add one"
 		}
 		if active, err := s.m.pg.ActiveProfile(); err == nil && active == nil {
-			return "No active LLM profile: activate one under System → LLM Profiles, or pick one for this conversation"
+			return "No active LLM profile: activate one under System Ã¢â€ â€™ LLM Profiles, or pick one for this conversation"
 		}
 	}
-	return "LLM not ready for chat: check that System → LLM Profiles has a usable, activated profile"
+	return "LLM not ready for chat: check that System Ã¢â€ â€™ LLM Profiles has a usable, activated profile"
 }
 
-// providerForProfile returns a cached provider+cfg for a profile id, so every agent
-// bound/pinned to the same profile shares one provider instance (one rate limiter).
-// ok=false when the profile is missing/invalid → caller falls back to the global pair.
+// providerForProfile returns a cached provider+cfg for a profile id, so every agent bound/pinned to the same profile sh....
 func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool) {
 	s.provCacheMu.Lock()
 	if e := s.provByProfile[id]; e != nil {
@@ -725,7 +624,7 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 		s.provCacheMu.Unlock()
 		return s.providerForProfile(id)
 	}
-	if e := s.provByProfile[id]; e != nil { // lost the race → keep the winner
+	if e := s.provByProfile[id]; e != nil { // lost the race Ã¢â€ â€™ keep the winner
 		prov, cfg = e.prov, e.cfg
 	} else {
 		s.provByProfile[id] = &provEntry{prov: prov, cfg: cfg}
@@ -735,8 +634,7 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 	return prov, cfg, true
 }
 
-// chatAgentForProfile returns a ChatAgent built from a specific LLM profile, cached
-// per profile id. Returns nil if the profile is missing or has no API key.
+// chatAgentForProfile returns a ChatAgent built from a specific LLM profile, cached per profile id.
 func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	s.profMu.Lock()
 	cached := s.profChatAgents[id]
@@ -757,7 +655,7 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	ca.SetMaxTokens(maxTokensResolver(cfg))
 	ca.SetNoaEnabled(s.m.NoaCompactionEnabled) // experimental: noa context compaction (read per run)
 	s.profMu.Lock()
-	if ex := s.profChatAgents[id]; ex != nil { // lost the race → keep the winner
+	if ex := s.profChatAgents[id]; ex != nil { // lost the race Ã¢â€ â€™ keep the winner
 		ca = ex
 	} else {
 		s.profChatAgents[id] = ca
@@ -766,9 +664,7 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	return ca
 }
 
-// invalidateProfileAgents drops the per-profile ChatAgent + provider caches so a profile
-// save/activate/delete — or an agent's binding change — rebuilds pinned tasks' agents
-// (and re-resolves each agent's bound model) on their next round.
+// invalidateProfileAgents drops the per-profile ChatAgent + provider caches so a profile save/activate/delete Ã¢â‚¬â€....
 func (s *Server) invalidateProfileAgents() {
 	s.profMu.Lock()
 	s.profChatAgents = map[int64]*agent.ChatAgent{}
@@ -791,7 +687,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerSideRoutes(mux)
 	s.registerSharedBrowserRoutes(mux)
 
-	// Auth routes — exempt from JWT check (handled in requireAuth)
+	// Auth routes Ã¢â‚¬â€ exempt from JWT check (handled in requireAuth)
 	mux.HandleFunc("GET /api/auth/status", s.authStatus)
 	mux.HandleFunc("POST /api/auth/init", s.authInit)
 	mux.HandleFunc("POST /api/auth/login", s.authLogin)
@@ -953,8 +849,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	mux.HandleFunc("GET /api/settings/noise", s.noiseStatus) // current noise profile + per-host counters (no reset)
-	// Vulnerability IM push. Channels are "multi-instance + per-instance filter rules" resources, so they get their own group of
-	// REST endpoints instead of being stuffed into the flat /api/settings key-value store.
+	// Vulnerability IM push.
 	mux.HandleFunc("GET /api/notify/meta", s.notifyMeta)
 	mux.HandleFunc("GET /api/notify/channels", s.notifyListChannels)
 	mux.HandleFunc("POST /api/notify/channels", s.notifyCreateChannel)
@@ -977,8 +872,7 @@ func (s *Server) Handler() http.Handler {
 
 	// --- Admin API (PostgreSQL data source; new database & admin console plan) ---
 	mux.HandleFunc("DELETE /api/tasks/{id}", s.pgDeleteTask)
-	// Agents
-	// conversations (chat page)
+	// Agents conversations (chat page).
 	mux.HandleFunc("GET /api/conversations", s.pgListConversations)
 	mux.HandleFunc("POST /api/conversations", s.pgCreateConversation)
 	mux.HandleFunc("POST /api/conversations/delete/batch", s.pgDeleteConversationsBatch)
@@ -1028,7 +922,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/mcp/{id}", s.pgDeleteMCP)
 	mux.HandleFunc("GET /api/mcp/{id}/tools", s.pgMCPTools)
 	mux.HandleFunc("POST /api/mcp/{id}/refresh", s.pgRefreshMCP)
-	// asset sync — ScopeSentry data source
+	// asset sync Ã¢â‚¬â€ ScopeSentry data source
 	mux.HandleFunc("GET /api/sync/scopesentry/status", s.syncSSStatus)
 	mux.HandleFunc("POST /api/sync/scopesentry/datasource", s.syncSSDatasource)
 	mux.HandleFunc("GET /api/sync/scopesentry/projects", s.syncSSProjects)
@@ -1114,9 +1008,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
 	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage) // cumulative token usage of fallback approval
 
-	// /api/* goes through CORS + JWT; everything else is served by the embedded
-	// frontend (public — auth is enforced client-side and on the API). With the
-	// no-embed build the webui handler just 404s (run `next dev` separately).
+	// /api/* goes through CORS + JWT; everything else is served by the embedded frontend (public Ã¢â‚¬â€ auth is enforced....
 	api := cors(s.requireAuth(mux))
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
@@ -1131,9 +1023,7 @@ func (s *Server) Handler() http.Handler {
 
 // --- handlers ---
 
-// health answers without a token (requireAuth exempts it), but only a caller
-// with a valid token gets the service name and version; the web UI's top bar
-// reads the version, and sends its token.
+// health answers without a token (requireAuth exempts it), but only a caller with a valid token gets the service name a....
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if !s.sessionOK(extractToken(r)) {
 		writeJSON(w, 200, map[string]any{"ok": true})
@@ -1169,8 +1059,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		out["asset_counts"] = counts
 	}
 
-	// resolve the task: explicit ?task=<id> binds to that task (so a detail view
-	// never silently follows a globally-changed active task); empty = active.
+	// resolve the task: explicit ?task=<id> binds to that task (so a detail view never silently follows a globally-changed....
 	taskParam := r.URL.Query().Get("task")
 	t := s.m.ResolveTask(taskParam)
 	if t == nil {
@@ -1205,8 +1094,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 	paused := s.engine.IsPaused(t.ID)
 	activeCalls := s.engine.ActiveLLMCalls(t.ID)
 	running := s.engine.ReadyFor(t) && s.engine.Started(t.ID) && !paused
-	// A live event-driven engine with no work is healthy idle. Only a persisted
-	// running intent without any corresponding LLM call can be considered stalled.
+	// A live event-driven engine with no work is healthy idle.
 	stalled := running && activeCalls == 0 && inFlight > 0 && last > 0 && time.Now().Unix()-last > 120
 
 	// engine_mode follows the spec enum (exploring|paused|stalled|idle).
@@ -1244,11 +1132,10 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	list := s.m.List()
 	metrics, err := s.m.PG().TaskListMetricsAll()
 	if err != nil {
-		log.Printf("[tasks] list metrics query failed — metrics zeroed: %v", err)
+		log.Printf("[tasks] list metrics query failed Ã¢â‚¬â€ metrics zeroed: %v", err)
 	}
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
-	// company keeps the tasks scoped to that company (the sidebar switcher). A
-	// non-numeric id, or one no task is scoped to, returns an empty list.
+	// company keeps the tasks scoped to that company (the sidebar switcher).
 	companyParam := strings.TrimSpace(r.URL.Query().Get("company"))
 	companyID, companyErr := strconv.ParseInt(companyParam, 10, 64)
 	dtos := make([]TaskDTO, 0, len(list))
@@ -1264,14 +1151,10 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tasks": dtos, "active": active})
 }
 
-// applyTaskMetrics fills the aggregate DTO fields (tokens, goal progress,
-// running intents, findings, last activity) from the list-metrics query so the
-// detail and list endpoints report identical numbers. A zero metric leaves the
-// DTO zeroed, which is why callers log the query error instead of assuming it.
+// applyTaskMetrics fills the aggregate DTO fields (tokens, goal progress, running intents, findings, last activity) fro....
 func (s *Server) applyTaskMetrics(dto *TaskDTO, t *Task, metric db.TaskListMetrics) {
 	dto.Tokens = tokenTotalDTO(metric.Tokens)
-	// prefer the live in-memory heartbeat (fresher) and fall back to the
-	// persisted max activity time (survives restarts) for run-duration display.
+	// prefer the live in-memory heartbeat (fresher) and fall back to the persisted max activity time (survives restarts) fo....
 	dto.LastActivity = metric.LastActivity
 	if live := s.engine.LastActivity(t.ID); live > dto.LastActivity {
 		dto.LastActivity = live
@@ -1300,8 +1183,7 @@ func (s *Server) resolvedTaskStatus(t *Task) string {
 	case lifecycle.Paused || s.engine.IsPaused(t.ID):
 		return "paused"
 	case t.llmStateSnapshot().FailoverState == "chain_exhausted" && s.engine.Started(t.ID):
-		// LLM readiness is an execution dependency, not lifecycle state. Keeping
-		// an exhausted task running lets the user edit/reset its chain directly.
+		// LLM readiness is an execution dependency, not lifecycle state.
 		return "running"
 	case s.engine.ReadyFor(t) && s.engine.Started(t.ID):
 		return "running"
@@ -1322,8 +1204,7 @@ func (s *Server) setActive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "task not found")
 		return
 	}
-	// resume the engine for the opened task (idempotent — no-op if already running).
-	// Queued tasks: only set active for viewing; the engine is not started (the concurrency cap holds, reconcile fills freed slots).
+	// resume the engine for the opened task (idempotent Ã¢â‚¬â€ no-op if already running).
 	if t, ok := s.m.Task(req.ID); ok && !t.lifecycleSnapshot().Queued {
 		s.engine.Run(s.ctx, t)
 	}
@@ -1356,9 +1237,7 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, result)
 }
 
-// controlIntent pauses, resumes, or cancels one local worker intent. A running
-// worker is always stopped before state mutation/cleanup, preventing tool output
-// that arrives after the user action from recreating deleted blackboard records.
+// controlIntent pauses, resumes, or cancels one local worker intent.
 func (s *Server) controlIntent(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -1398,9 +1277,7 @@ func (s *Server) controlIntent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, result)
 }
 
-// rerunIntent re-runs an intent that did not succeed (blocked/exhausted/stopped): it is set back to open, the worker
-// re-claims it and runs from scratch (facts/findings/assets already written back to the graph are kept); a terminal/paused task is revived as a side effect.
-// Powers "click continue on an errored work" — one-click retry after network/LLM jitter caused a blocked state.
+// rerunIntent re-runs an intent that did not succeed (blocked/exhausted/stopped): it is set back to open, the worker re....
 func restoreRerunIntent(t *Task, before *db.Node) error {
 	if t == nil || before == nil {
 		return fmt.Errorf("missing intent rollback snapshot")
@@ -1453,8 +1330,7 @@ func (s *Server) rerunIntent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"id": t.ID, "reopened": iid, "queued": queued})
 }
 
-// rerunBlocked batch-reruns every blocked intent of this task (handy for one-click retry of the many blocked
-// intents one network/LLM disconnection leaves behind), setting them back to open and reviving the task; returns how many were reopened.
+// rerunBlocked batch-reruns every blocked intent of this task (handy for one-click retry of the many blocked intents on....
 func (s *Server) rerunBlocked(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -1559,8 +1435,7 @@ func (s *Server) setLLM(w http.ResponseWriter, r *http.Request) {
 		}
 		cfg.ContextWindowK = k
 	}
-	// A rotated token at the same gateway still uses that gateway's saved
-	// headers. Neither secret follows a changed endpoint or egress proxy.
+	// A rotated token at the same gateway still uses that gateway's saved headers.
 	s.cfgMu.Lock()
 	if sameLLMRoute(req.Provider, req.BaseURL, cfg.Proxy, s.llmCfg.Provider(), s.llmCfg.BaseURL, s.llmCfg.Proxy) {
 		if cfg.APIKey == "" && cfg.NeedsAPIKey() {
@@ -1613,19 +1488,14 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		SessionHeaderKey string `json:"session_header_key"` // non-empty = the test also sends this custom session header, with a one-off random session id as the value
 		UserAgent        string `json:"user_agent"`         // non-empty = the test overrides the User-Agent header with this value (mirrors production)
 		CustomHeaders    string `json:"custom_headers"`
-		// Which request key carries the output cap (openai format only): "" = max_tokens,
-		// "max_completion_tokens" = the newer key. Omitted (nil) = the stored profile's choice.
+		// Which request key carries the output cap (openai format only): "" = max_tokens, "max_completion_tokens" = the newer key.
 		MaxTokensField *string `json:"max_tokens_field"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	// A stored profile must be tested AS STORED: the list-view test button
-	// sends only profile_id, and ConfigFrom's defaults for an empty
-	// provider/base_url point at the canonical provider endpoint, sending this
-	// profile's key to the wrong host (the stored-key 401s). Fill whatever the
-	// form left empty from the row first; explicit form values still win.
+	// A stored profile must be tested AS STORED: the list-view test button sends only profile_id, and ConfigFrom's defaults....
 	var stored *db.LLMProfile
 	if req.ProfileID != nil {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
@@ -1665,19 +1535,14 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	cfg := agent.ConfigFrom(req.Provider, req.Model, req.BaseURL, req.APIKey, req.Proxy)
-	// mirror production: send the SAME thinking params so a provider that rejects the
-	// reasoning_effort/thinking field fails the test too (no false "test ok, run 400").
+	// mirror production: send the SAME thinking params so a provider that rejects the reasoning_effort/thinking field fails....
 	cfg.ThinkingType = req.ThinkingType
 	cfg.ReasoningEffort = req.ReasoningEffort
-	// Likewise, the streaming mode follows that profile's choice: endpoints supporting only one of the two channels must fail
-	// here already, instead of discovering mid-conversation that "the profile that passed the test cannot run at all".
+	// Likewise, the streaming mode follows that profile's choice: endpoints supporting only one of the two channels must fa....
 	if req.Streaming != nil {
 		cfg.Stream = *req.Streaming
 	}
-	// The output-cap key follows the profile as well: OpenAI reasoning models reject
-	// max_tokens with unsupported_parameter, so a profile set to max_completion_tokens
-	// must be tested with that key, or the test 400s while conversations would work.
-	// Same normalization as saving a profile: only openai + the known value survives.
+	// The output-cap key follows the profile as well: OpenAI reasoning models reject max_tokens with unsupported_parameter,....
 	if req.MaxTokensField != nil {
 		cfg.MaxTokensField = strings.TrimSpace(*req.MaxTokensField)
 	} else if stored != nil {
@@ -1686,23 +1551,18 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 	if cfg.Format != llm.FormatOpenAI || cfg.MaxTokensField != llm.MaxTokensFieldCompletion {
 		cfg.MaxTokensField = ""
 	}
-	// The custom session header name follows that profile too: when non-empty, the test request also sends it (value is a one-off random session id,
-	// see TestConnection). Endpoints like opencode zen that mandate x-opencode-session return
-	// 400 without it, so the test path must send it too — otherwise "chat works, test 400s".
+	// The custom session header name follows that profile too: when non-empty, the test request also sends it (value is a o....
 	cfg.SessionHeaderKey = req.SessionHeaderKey
-	// The custom session header name follows that profile regardless of format:
-	// when the form omits it, the stored profile's value is the fallback.
+	// The custom session header name follows that profile regardless of format: when the form omits it, the stored profile'....
 	if stored != nil && cfg.SessionHeaderKey == "" {
 		cfg.SessionHeaderKey = strings.TrimSpace(stored.SessionHeaderKey)
 	}
-	// The custom User-Agent follows the profile too, so the test request uses the
-	// exact UA a real conversation would; the form value wins, else the stored one.
+	// The custom User-Agent follows the profile too, so the test request uses the exact UA a real conversation would; the f....
 	cfg.UserAgent = strings.TrimSpace(req.UserAgent)
 	if stored != nil && cfg.UserAgent == "" {
 		cfg.UserAgent = strings.TrimSpace(stored.UserAgent)
 	}
-	// Same rule as saving a profile: a value with control characters or over the
-	// length cap never reaches the wire, not even from the test button.
+	// Same rule as saving a profile: a value with control characters or over the length cap never reaches the wire, not eve....
 	ua, err := agent.ValidateUserAgent(cfg.UserAgent)
 	if err != nil {
 		writeErr(w, 400, err.Error())
@@ -1720,15 +1580,10 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 	// Keyless formats (Ollama) skip the key resolution entirely.
 	if cfg.NeedsAPIKey() {
 		// API key resolution precedence: form input > the named profile's stored key > the global config's key.
-		// A stored profile's key is never sent back to the browser, so the form is empty when testing a stored profile and the key comes from the DB.
-		// Saved credentials follow only their saved endpoint and proxy. An HTTP
-		// proxy can observe a plaintext gateway request even when its URL is unchanged.
 		withheld := false
 		if stored != nil && cfg.APIKey == "" {
 			if sameLLMCredentialRoute(cfg, stored.Format, stored.BaseURL, stored.Proxy) {
-				// Trim like ConfigFrom does for form values: a key stored with
-				// surrounding whitespace runs fine in conversations (the runtime
-				// path re-trims) but would be sent raw here and fail auth.
+				// Trim like ConfigFrom does for form values: a key stored with surrounding whitespace runs fine in conversations (the r....
 				cfg.APIKey = strings.TrimSpace(stored.APIKey)
 			} else {
 				withheld = true
@@ -1758,9 +1613,7 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Retry params do [not] go into the connection test: the test has a 30s hard timeout, and stacking the configured retry counts/long intervals on top
-	// would only turn a perfectly usable endpoint into a "timeout failure". The test asks "does this endpoint work at all"; retry pacing
-	// is a runtime concern.
+	// Retry params do [not] go into the connection test: the test has a 30s hard timeout, and stacking the configured retry....
 	lat, reply, err := agent.TestConnection(r.Context(), cfg)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
@@ -1772,26 +1625,21 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// sameLLMEndpoint reports whether two provider/base URL pairs resolve to the same
-// endpoint after ConfigFrom's normalization (trimmed, endpoint suffix stripped;
-// an empty base URL means the provider's canonical host). A saved API key may only
-// be sent when the request's endpoint matches the one it was saved for.
+// sameLLMEndpoint reports whether two provider/base URL pairs resolve to the same endpoint after ConfigFrom's normaliza....
 func sameLLMEndpoint(provA, baseA, provB, baseB string) bool {
 	a := agent.ConfigFrom(provA, "", baseA, "", "")
 	b := agent.ConfigFrom(provB, "", baseB, "", "")
 	return a.Format == b.Format && a.BaseURL == b.BaseURL
 }
 
-// truncateReply clips a connection-test reply for display. A model told to answer
-// "OK" can still ramble (or think out loud); the UI only needs enough to show it
-// really said something. Rune-based so multibyte text never splits mid-character.
+// truncateReply clips a connection-test reply for display.
 func truncateReply(s string) string {
 	const max = 200
 	r := []rune(s)
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + "…"
+	return string(r[:max]) + "Ã¢â‚¬Â¦"
 }
 
 type createTaskReq struct {
@@ -1812,8 +1660,7 @@ type createTaskReq struct {
 	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // asset coverage feature; omitted/null = default on (true). false = disables coverage calculation/display/auto-accumulated scope + hides add_task_scope/list_untested_assets. company links are unaffected.
 	// InterceptRules: task-level asset interception/allow rules (entered at creation, stored in task_intercept_rules, never the global table).
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
-	// Credentials: test accounts declared at creation (#3). An empty password means
-	// "agent generates": the agent registers that account and records it back.
+	// Credentials: test accounts declared at creation (#3).
 	Credentials []taskCredentialReq `json:"credentials,omitempty"`
 }
 
@@ -1899,8 +1746,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[task] created task #%s description=%q goal=%q", t.ID, req.Description, req.Goal)
-	// Task credentials (#3): rows land after the task row commits; a bad entry
-	// fails the whole request so the UI never shows a half-configured task.
+	// Task credentials (#3): rows land after the task row commits; a bad entry fails the whole request so the UI never show....
 	if len(req.Credentials) > 0 {
 		taskNum, _ := strconv.ParseInt(t.ID, 10, 64)
 		for _, c := range req.Credentials {
@@ -1913,8 +1759,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// Shared post-create flow (seed + seed intent + background goal decomposition + engine.Run), reusing the same launchTask as spawn_task.
-	// launchTask is async internally and never blocks the UI — goal decomposition visibly proceeds in the background.
+	// Shared post-create flow (seed + seed intent + background goal decomposition + engine.Run), reusing the same launchTas....
 	s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
 	writeJSON(w, 201, taskDTO(t, s.resolvedTaskStatus(t)))
 }
@@ -1939,8 +1784,7 @@ func (s *Server) updateTaskLLMProfiles(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "task not found")
 		return
 	}
-	// Any lifecycle state (including terminal) may edit the chain: after the task ends, main-agent conversations still run on it,
-	// and not switching when the model is unavailable would lock interactions of finished tasks too.
+	// Any lifecycle state (including terminal) may edit the chain: after the task ends, main-agent conversations still run....
 	before := t.llmStateSnapshot()
 	var req struct {
 		LLMProfileIDs      []int64 `json:"llm_profile_ids"`
@@ -1964,10 +1808,7 @@ func (s *Server) updateTaskLLMProfiles(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	// Profile edits affect only subsequent LLM calls. Existing in-flight calls
-	// retain their provider. Concurrency reconciliation treats ActiveLLMCalls as a
-	// live slot and postpones an unavailable task's pause/queue transition until
-	// the call returns; a nudge lets an idle running task resume promptly.
+	// Profile edits affect only subsequent LLM calls.
 	t.Notify()
 	go s.reconcileConcurrency()
 	llmState := t.llmStateSnapshot()
@@ -1990,14 +1831,12 @@ var (
 	reDomain = regexp.MustCompile(`\b((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})(?::(\d{1,5}))?`)
 )
 
-// trimURLTail drops sentence punctuation that free text puts after a URL
-// ("Assess http://host:3000."). A closing bracket is dropped only when it has no
-// opener in the URL, so "http://[::1]" keeps its "]".
+// trimURLTail drops sentence punctuation that free text puts after a URL ("Assess http://host:3000.").
 func trimURLTail(s string) string {
 	for s != "" {
 		r, size := utf8.DecodeLastRuneInString(s)
 		switch r {
-		case '.', ',', ';', ':', '!', '?', '。', '，', '、', '；', '：', '！', '？', '”', '’':
+		case '.', ',', ';', ':', '!', '?', 'Ã£â‚¬â€š', 'Ã¯Â¼Å’', 'Ã£â‚¬Â', 'Ã¯Â¼â€º', 'Ã¯Â¼Å¡', 'Ã¯Â¼Â', 'Ã¯Â¼Å¸', 'Ã¢â‚¬Â', 'Ã¢â‚¬â„¢':
 		case ')', ']', '}', '>':
 			open := string("([{<"[strings.IndexRune(")]}>", r)])
 			if strings.Count(s, open) >= strings.Count(s, string(r)) {
@@ -2011,8 +1850,7 @@ func trimURLTail(s string) string {
 	return s
 }
 
-// parseTarget extracts a target (scheme, host, port) from free text, supporting
-// full URLs, IP[:port] and domain[:port]. ok=false when nothing parseable.
+// parseTarget extracts a target (scheme, host, port) from free text, supporting full URLs, IP[:port] and domain[:port].
 func parseTarget(text string) (scheme, host string, port int, ok bool) {
 	text = strings.TrimSpace(text)
 	if m := reURL.FindString(text); m != "" {
@@ -2103,24 +1941,17 @@ func (s *Server) seed(t *Task, text string) {
 			_ = as.SetTaskAssetSource(taskID, rootID, "task", "initialized from the task description or goal", nil)
 		}
 	}
-	// anchor the seeded assets to this task's begin root as lineage/provenance
-	// (the asset graph is global and shared; anchoring no longer gates reads).
+	// anchor the seeded assets to this task's begin root as lineage/provenance (the asset graph is global and shared; ancho....
 	if rootID > 0 {
 		if begin, _ := t.Store.OriginFactID(); begin > 0 {
 			_ = t.Store.Anchor(begin, rootID)
 		}
 	}
 	log.Printf("[seed] task %s: target site %s", t.ID, u)
-	// No Notify here: whether the first round fires is decided solely by engine.Run's HasActiveIntent (seed-intent tasks
-	// skip the first round). seed runs before Run; a Notify here would buffer into the channel and be consumed when plannerLoop
-	// starts, bypassing Run's gate → seed tasks would wrongly fire a first round.
+	// No Notify here: whether the first round fires is decided solely by engine.Run's HasActiveIntent (seed-intent tasks sk....
 }
 
-// seedFirstIntent writes ONE open intent (summary = description + goal) into the task's
-// frontier at creation, so a worker can claim and run it immediately without first
-// waiting a planner round. Mirrors a planner top-level intent: it links from the
-// origin fact (RelDerivedFrom) so it still traces back to a fact node. Best-effort —
-// a failure just falls back to the normal planner-driven flow.
+// seedFirstIntent writes ONE open intent (summary = description + goal) into the task's frontier at creation, so a work....
 func (s *Server) seedFirstIntent(t *Task) {
 	summary := fmt.Sprintf("Complete the task goal: %s (task: %s)", t.Goal, t.Description)
 	id, err := t.Store.AddIntent(map[string]any{"summary": summary}, 8, nil, "seed")
@@ -2143,7 +1974,7 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
 	metrics, err := s.m.PG().TaskListMetrics(t.ExpID)
 	if err != nil {
-		log.Printf("[tasks] detail metrics query failed for %s — metrics zeroed: %v", t.ID, err)
+		log.Printf("[tasks] detail metrics query failed for %s Ã¢â‚¬â€ metrics zeroed: %v", t.ID, err)
 	}
 	s.applyTaskMetrics(&dto, t, metrics)
 	// Best effort: only this task's blocker, not the whole relation table.
@@ -2165,7 +1996,7 @@ func (s *Server) taskCoverage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "asset store not enabled")
 		return
 	}
-	// Asset coverage off → short-circuits {enabled:false}; the frontend hides the coverage card/progress accordingly.
+	// Asset coverage off Ã¢â€ â€™ short-circuits {enabled:false}; the frontend hides the coverage card/progress accordingly.
 	if !t.CoverageEnabled {
 		writeJSON(w, 200, &db.Coverage{Enabled: false, ByType: []db.CoverageByType{}})
 		return
@@ -2186,8 +2017,7 @@ func (s *Server) taskCoverage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, cov)
 }
 
-// taskCoverageGraph returns the force-directed asset coverage graph for a task:
-// all in-scope assets (of every type) + the connecting root-domain/company nodes, each carrying tested/in_scope.
+// taskCoverageGraph returns the force-directed asset coverage graph for a task: all in-scope assets (of every type) + t....
 func (s *Server) taskCoverageGraph(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -2208,8 +2038,7 @@ func (s *Server) taskCoverageGraph(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, g)
 }
 
-// taskAssetRefs returns the intents / facts / findings in this task anchored to a
-// given asset id — powers the coverage-graph node drawer's "linked intents / linked facts".
+// taskAssetRefs returns the intents / facts / findings in this task anchored to a given asset id Ã¢â‚¬â€ powers the co....
 func (s *Server) taskAssetRefs(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -2333,14 +2162,11 @@ func (s *Server) frontier(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
-	// No task param → the global "Findings" page: read from the standalone findings table (findings survive task deletion).
-	// With a task param → that task only (task overview/Findings tab), read from exploration_nodes (nodes live as long as the task does).
+	// No task param Ã¢â€ â€™ the global "Findings" page: read from the standalone findings table (findings survive task del....
 	q := r.URL.Query()
 	taskParam := q.Get("task")
 	if taskParam == "" {
-		// With page/limit → server-side pagination {items,total,...}; without → a bare array (for dashboard aggregation,
-		// same compat policy as the intents endpoint). Filtering/sorting is pushed down to SQL uniformly, and the bare
-		// array honours the filters too: the dashboard narrows by the active company through asset_scope.
+		// With page/limit Ã¢â€ â€™ server-side pagination {items,total,...}; without Ã¢â€ â€™ a bare array (for dashboard aggre....
 		if q.Get("page") == "" && q.Get("limit") == "" {
 			fs, _ := s.m.pg.ListFindingsFiltered(findingFilterFromQuery(q), 500)
 			assets := s.resolveFindingAssets(fs)
@@ -2388,8 +2214,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 	assets := s.resolveAssetIDs(aidSet)
 	out := findingDTOsForTask(t, f, meta, assets)
 
-	// Related-task findings are a live, read-only view. Provenance metadata lets
-	// the task UI suppress mutation affordances while retaining stable ids.
+	// Related-task findings are a live, read-only view.
 	sources, err := t.Store.DirectSourceStores()
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -2424,8 +2249,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// normFilter maps the frontend's "all" sentinel (and empty) to "" so the DB layer
-// treats it as no filter.
+// normFilter maps the frontend's "all" sentinel (and empty) to "" so the DB layer treats it as no filter.
 func normFilter(v string) string {
 	if v == "all" {
 		return ""
@@ -2433,8 +2257,7 @@ func normFilter(v string) string {
 	return v
 }
 
-// resolveFindingAssets loads every asset anchored by the given findings, keyed by
-// id, so each finding DTO can render its assets' labels.
+// resolveFindingAssets loads every asset anchored by the given findings, keyed by id, so each finding DTO can render it....
 func (s *Server) resolveFindingAssets(fs []*db.DBFinding) map[int64]*db.Asset {
 	var ids []int64
 	for _, f := range fs {
@@ -2443,7 +2266,7 @@ func (s *Server) resolveFindingAssets(fs []*db.DBFinding) map[int64]*db.Asset {
 	return s.resolveAssetIDs(ids)
 }
 
-// resolveAssetIDs de-dupes ids and loads their asset rows into an id→asset map.
+// resolveAssetIDs de-dupes ids and loads their asset rows into an idÃ¢â€ â€™asset map.
 func (s *Server) resolveAssetIDs(ids []int64) map[int64]*db.Asset {
 	assets := map[int64]*db.Asset{}
 	seen := map[int64]bool{}
@@ -2467,8 +2290,7 @@ func (s *Server) resolveAssetIDs(ids []int64) map[int64]*db.Asset {
 	return assets
 }
 
-// findingStats serves the whole-table aggregates (stat cards + vuln-class filter)
-// for the paginated Findings page.
+// findingStats serves the whole-table aggregates (stat cards + vuln-class filter) for the paginated Findings page.
 func (s *Server) findingStats(w http.ResponseWriter, r *http.Request) {
 	// company narrows the cards to the sidebar's company, with the list's rule.
 	st, err := s.m.pg.FindingStatsForCompany(r.URL.Query().Get("company"))
@@ -2479,8 +2301,7 @@ func (s *Server) findingStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, st)
 }
 
-// getFinding returns one finding by its standalone-table id (DTO finding_id),
-// with anchored assets resolved for display.
+// getFinding returns one finding by its standalone-table id (DTO finding_id), with anchored assets resolved for display.
 func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 	id := int64(atoiDefault(r.PathValue("id"), 0))
 	if id <= 0 {
@@ -2516,12 +2337,6 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 }
 
 // findingsExport exports the Findings page's vulnerabilities.
-//
-//	scope   = filtered (keep the page filters) | all (everything) | selected (checked ids)
-//	format  = md-single (one combined .md) | md-zip (one .md per vulnerability, zipped)
-//	          | csv | json
-//	ids     = comma-separated finding ids (required when scope=selected)
-//	Filter params severity/status/report_state/vulnclass/task_id/q/sort match the list endpoint (used when scope=filtered).
 func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	scope := q.Get("scope")
@@ -2638,10 +2453,7 @@ func findingProvenanceInTask(contextTask *Task, findingTaskID *int64) (sourceTas
 	return "", false, false
 }
 
-// findingLineage returns the exploration sub-DAG from the task root to this
-// finding's node — the finding node + all its ancestors + edges among them — so
-// the detail page can show "how this finding was reached". Empty {nodes,edges}
-// when the finding has no node/task (e.g. the originating task was deleted).
+// findingLineage returns the exploration sub-DAG from the task root to this finding's node Ã¢â‚¬â€ the finding node +....
 func (s *Server) findingLineage(w http.ResponseWriter, r *http.Request) {
 	id := int64(atoiDefault(r.PathValue("id"), 0))
 	if id <= 0 {
@@ -2676,9 +2488,6 @@ func (s *Server) findingLineage(w http.ResponseWriter, r *http.Request) {
 }
 
 // patchFinding partially updates a finding: any subset of {status, severity}.
-// The id is the standalone findings-table id (DTO finding_id). Severity edits are
-// mirrored onto the originating exploration node so the per-task view stays in
-// sync. Returns the updated finding DTO.
 func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 	id := int64(atoiDefault(r.PathValue("id"), 0))
 	if id <= 0 {
@@ -2705,9 +2514,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "bad status: "+*body.Status)
 			return
 		}
-		// Use the notifying variant: the status update and the "status-change push event" land in the same transaction,
-		// avoiding a window where the status changed but the push event was lost. Event-registration failure does not affect the status update,
-		// so it is only logged, not reported to the caller.
+		// Use the notifying variant: the status update and the "status-change push event" land in the same transaction, avoidin....
 		from, found, notified, err := s.m.pg.SetFindingStatusWithNotify(r.Context(), id, *body.Status)
 		if err != nil {
 			writeErr(w, 500, err.Error())
@@ -2718,7 +2525,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !notified && from != *body.Status {
-			log.Printf("[notify] status-change event not registered finding=%d %s→%s (status was updated)", id, from, *body.Status)
+			log.Printf("[notify] status-change event not registered finding=%d %sÃ¢â€ â€™%s (status was updated)", id, from, *body.Status)
 		}
 	}
 	if body.ReportState != nil {
@@ -2785,15 +2592,10 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, findingFromDB(f, s.resolveAssetIDs(f.AssetIDs)))
 }
 
-// maxBulkFindingStatus caps one bulk status request. The UI acts on a page at a
-// time, so this is far above a normal selection and still bounds the work.
+// maxBulkFindingStatus caps one bulk status request.
 const maxBulkFindingStatus = 500
 
-// bulkPatchFindingStatus sets the same triage status on a batch of findings in
-// one transaction. Ids that do not exist are reported per id, not as a batch
-// failure, and the notification semantics are the single-row ones: one event per
-// finding whose status actually changed. The node payload mirror (#289) runs in
-// the same transaction, so the per-task view stays in sync.
+// bulkPatchFindingStatus sets the same triage status on a batch of findings in one transaction.
 func (s *Server) bulkPatchFindingStatus(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IDs    []int64 `json:"ids"`
@@ -2846,9 +2648,7 @@ func normalizeFindingIDs(ids []int64, capN int) []int64 {
 	return out
 }
 
-// bulkPatchFindingReportState sets the same report stage on a batch of findings
-// in one transaction. Same cap/dedupe/per-id result as bulk status, without
-// status-change notifications: report_state is a workflow stage, not a verdict.
+// bulkPatchFindingReportState sets the same report stage on a batch of findings in one transaction.
 func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IDs         []int64 `json:"ids"`
@@ -2885,7 +2685,6 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 }
 
 // deleteFinding removes a finding (findings row + originating exploration node).
-// id is the standalone findings-table id (DTO finding_id).
 func (s *Server) deleteFinding(w http.ResponseWriter, r *http.Request) {
 	id := int64(atoiDefault(r.PathValue("id"), 0))
 	if id <= 0 {
@@ -2913,8 +2712,7 @@ func (s *Server) intents(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	limit := min(atoiDefault(q.Get("limit"), 300), 500)
-	// No paging params → preserve the legacy bare-array response so existing callers
-	// (and the poll) keep working unchanged.
+	// No paging params Ã¢â€ â€™ preserve the legacy bare-array response so existing callers (and the poll) keep working unc....
 	if q.Get("before") == "" && q.Get("page") == "" {
 		in, err := t.Store.ListByKind(db.KindIntent, limit)
 		if err != nil {
@@ -2925,10 +2723,7 @@ func (s *Server) intents(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, taskNodeDTOs(in))
 		return
 	}
-	// Paged form: ?before=<id> (or ?page as a marker) → {items, has_more} so the
-	// worker session list can reach past the old fixed 300 boundary on scroll. It
-	// also includes immutable intent results from directly related tasks; those
-	// rows never participate in this task's frontier or claim path.
+	// Paged form: ?before=<id> (or ?page as a marker) Ã¢â€ â€™ {items, has_more} so the worker session list can reach past....
 	before := int64(atoiDefault(q.Get("before"), 0))
 	in, hasMore, err := taskIntentHistoryPage(t.Store, before, limit, false, 0)
 	if err != nil {
@@ -2967,9 +2762,7 @@ func inheritedIntentResult(state string) bool {
 	}
 }
 
-// inheritedGraphSnapshot exposes immutable source-task history without leaking
-// work that is still open or running. Edges are filtered with the nodes so the
-// response cannot contain dangling ids that reveal hidden live intent topology.
+// inheritedGraphSnapshot exposes immutable source-task history without leaking work that is still open or running.
 func inheritedGraphSnapshot(nodes []*db.Node, edges []db.Edge, sourceTaskID int64) ([]*db.Node, []db.Edge) {
 	visible := make(map[int64]struct{}, len(nodes))
 	filteredNodes := make([]*db.Node, 0, len(nodes))
@@ -2996,8 +2789,6 @@ func inheritedGraphSnapshot(nodes []*db.Node, edges []db.Edge, sourceTaskID int6
 }
 
 // taskIntentHistoryPage returns one newest-first page for an exploration.
-// A source may have many open/running intents, so keep paging until enough
-// historical results are collected instead of leaking its frontier into the UI.
 func taskIntentHistoryPage(store *db.ExplorationStore, before int64, limit int, inherited bool, sourceTaskID int64) ([]*db.Node, bool, error) {
 	if !inherited {
 		return store.ListByKindPage(db.KindIntent, before, limit)
@@ -3068,13 +2859,7 @@ func (s *Server) explorationGraph(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"nodes": taskNodeDTOs(nodes), "edges": edgeDTOs(edges)})
 }
 
-// explorationNodes serves the broadcast board: this task's own exploration nodes as a
-// paged time series (newest first unless ?order=asc), filterable by kind/state
-// and a payload substring. Inherited nodes are deliberately out of scope — the
-// board reports what this task is doing right now, and paging across the source
-// tasks' stores would make the cursor meaningless.
-// Response also carries the edges touching the page plus the neighbour nodes
-// they point at, so each row can state where it came from and what it produced.
+// explorationNodes serves the broadcast board: this task's own exploration nodes as a paged time series (newest first u....
 func (s *Server) explorationNodes(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page := atoiDefault(q.Get("page"), 1)
@@ -3142,10 +2927,7 @@ func (s *Server) explorationNodes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// nodeAnchoredAssets resolves the exploration_anchors of the given nodes into
-// display-ready asset labels, keyed by node id. Anchors are provenance decoration
-// for the broadcast board — a failure here must not cost the caller its page, so errors are
-// logged and degrade to "no assets".
+// nodeAnchoredAssets resolves the exploration_anchors of the given nodes into display-ready asset labels, keyed by node id.
 func (s *Server) nodeAnchoredAssets(t *Task, nodeIDs []int64) map[string][]FindingAssetDTO {
 	out := map[string][]FindingAssetDTO{}
 	anchors, err := t.Store.NodeAssets(nodeIDs)
@@ -3210,9 +2992,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor})
 }
 
-// parseActivitySession maps a stable session key (main | plan | intent:<ID>) to a
-// DB session filter. Goal Agent + Planner both live under worker="planner" (the
-// single Plan session); a Worker session is one intent, keyed by its node id.
+// parseActivitySession maps a stable session key (main | plan | intent:<ID>) to a DB session filter.
 func parseActivitySession(sess string) (db.ActivitySessionFilter, bool) {
 	switch {
 	case sess == "" || sess == "main":
@@ -3236,9 +3016,7 @@ func parseActivitySession(sess string) (db.ActivitySessionFilter, bool) {
 	return db.ActivitySessionFilter{}, false
 }
 
-// activitySessionStore resolves a worker session against the current task and
-// its direct sources. Planner/main always stay local; inherited intent sessions
-// are immutable history and use the source exploration only for reads.
+// activitySessionStore resolves a worker session against the current task and its direct sources.
 func activitySessionStore(t *Task, filter db.ActivitySessionFilter) (*db.ExplorationStore, int64, error) {
 	if filter.NodeID == nil {
 		return t.Store, 0, nil
@@ -3269,10 +3047,6 @@ func activitySessionStore(t *Task, filter db.ActivitySessionFilter) (*db.Explora
 }
 
 // activityHistory serves one reverse-paginated page of a session's activity history.
-// The latest page (no ?before) opens a session; ?before=<id> pulls the older page on
-// scroll-up. snapshot_cursor is the TASK-level max id at query time — the client uses
-// it to open the single task SSE at since=snapshot_cursor so history (id<=cursor) and
-// the live tail (id>cursor) meet with no gap and no overlap.
 func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
 	if t == nil {
@@ -3286,7 +3060,7 @@ func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad session")
 		return
 	}
-	if filter.Main && filter.MainSeg == nil { // bare "main" → the current segment
+	if filter.Main && filter.MainSeg == nil { // bare "main" Ã¢â€ â€™ the current segment
 		seg, err := t.Store.CurrentMainSeg()
 		if err != nil {
 			writeErr(w, 500, err.Error())
@@ -3305,8 +3079,7 @@ func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "session not found")
 		return
 	}
-	// The browser tails only this task's broadcaster. Keep the SSE join cursor
-	// local even when the opened worker transcript comes from a related task.
+	// The browser tails only this task's broadcaster.
 	snapshot, err := t.Store.ActivityMaxID()
 	if err != nil {
 		log.Printf("[activity/history] task=%s session=%s snapshot: %v", t.ID, sess, err)
@@ -3316,8 +3089,7 @@ func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 	var items []db.Activity
 	var hasMore bool
 	if sourceTaskID > 0 {
-		// Source sessions are readable only while the intent remains terminal. The
-		// DB query also removes model reasoning/accounting rows from inherited data.
+		// Source sessions are readable only while the intent remains terminal.
 		items, hasMore, err = store.ActivityPageForTerminalIntent(*filter.NodeID, before, limit)
 	} else {
 		items, hasMore, err = store.ActivityPage(filter, before, limit)
@@ -3345,8 +3117,7 @@ func (s *Server) activityHistory(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// tokenStats returns per-worker token usage (input/output/cache read/write) for a
-// task — main agent, planner, and each work#N.
+// tokenStats returns per-worker token usage (input/output/cache read/write) for a task Ã¢â‚¬â€ main agent, planner, an....
 func (s *Server) tokenStats(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
 	if t == nil {
@@ -3375,8 +3146,7 @@ func (s *Server) tokenStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"workers": stats, "sessions": sessions, "total": tokenTotalDTO(total)})
 }
 
-// tokenDailyStats returns global token consumption aggregated by calendar day
-// (UTC) across all tasks for the past ?days=N days (default 30).
+// tokenDailyStats returns global token consumption aggregated by calendar day (UTC) across all tasks for the past ?days....
 func (s *Server) tokenDailyStats(w http.ResponseWriter, r *http.Request) {
 	days := atoiDefault(r.URL.Query().Get("days"), 30)
 	if s.m.pg == nil {
@@ -3394,9 +3164,7 @@ func (s *Server) tokenDailyStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, buckets)
 }
 
-// conversationTokens returns per-conversation token summaries so the dashboard can
-// merge chat (conversation) usage into its per-profile / daily token stats — which
-// otherwise count only task (exploration) usage.
+// conversationTokens returns per-conversation token summaries so the dashboard can merge chat (conversation) usage into....
 func (s *Server) conversationTokens(w http.ResponseWriter, r *http.Request) {
 	if s.m.pg == nil {
 		writeJSON(w, 200, []any{})
@@ -3410,11 +3178,7 @@ func (s *Server) conversationTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, rows)
 }
 
-// streamActivity is the live SSE tail: it replays history after ?since=<seq>, then
-// pushes each newly appended activity for the task. The seq cursor makes history +
-// live join gap-free; on reconnect the client passes its last seq to catch any
-// dropped events. Optional ?intent=<id> scopes the stream to one worker session.
-// getLogs returns recent backend log lines (Seq > since), newest-last.
+// streamActivity is the live SSE tail: it replays history after ?since=<seq>, then pushes each newly appended activity....
 func (s *Server) getLogs(w http.ResponseWriter, r *http.Request) {
 	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
 	limit := atoiDefault(r.URL.Query().Get("limit"), 500)
@@ -3423,8 +3187,6 @@ func (s *Server) getLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 // getLogsHistory returns older log lines from the DB (before a given db_id).
-// GET /api/logs/history?before=<db_id>&limit=200
-// Returns {items:[LogLine], has_more: bool}.
 func (s *Server) getLogsHistory(w http.ResponseWriter, r *http.Request) {
 	if s.m.pg == nil {
 		writeJSON(w, 200, map[string]any{"items": []any{}, "has_more": false})
@@ -3462,8 +3224,7 @@ func (s *Server) getLogsHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": items, "has_more": len(rows) == limit})
 }
 
-// streamLogs is the live SSE tail of the backend log: replays history after
-// ?since=<seq>, then pushes each new line.
+// streamLogs is the live SSE tail of the backend log: replays history after ?since=<seq>, then pushes each new line.
 func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -3548,10 +3309,7 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			intentPtr = &n
 		}
 	}
-	// Cursor precedence: the browser's automatic reconnect sends Last-Event-ID (the
-	// last id it received) — trust it over the query so an auto-reconnect resumes
-	// exactly where it dropped. A fresh/manual connect has no header and passes
-	// since=<snapshot_cursor> from the history page instead.
+	// Cursor precedence: the browser's automatic reconnect sends Last-Event-ID (the last id it received) Ã¢â‚¬â€ trust it....
 	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
 	if le := r.Header.Get("Last-Event-ID"); le != "" {
 		if n, err := strconv.ParseInt(le, 10, 64); err == nil {
@@ -3564,26 +3322,18 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no") // disable proxy buffering
 
-	// Subscribe BEFORE replaying history so events in between aren't lost; dedup the
-	// overlap by skipping channel events whose id was already replayed.
+	// Subscribe BEFORE replaying history so events in between aren't lost; dedup the overlap by skipping channel events who....
 	ch, unsub := s.engine.Broadcaster().Subscribe(t.ID)
 	defer unsub()
 
-	// Emit a standard SSE id: line so the browser echoes it as Last-Event-ID on
-	// auto-reconnect (see cursor precedence above).
+	// Emit a standard SSE id: line so the browser echoes it as Last-Event-ID on auto-reconnect (see cursor precedence above).
 	sendSSE := func(a db.Activity) {
 		b, _ := json.Marshal(activityDTO(a))
 		fmt.Fprintf(w, "id: %d\ndata: %s\n\n", a.ID, b)
 		flusher.Flush()
 	}
 
-	// Compensate the DB backlog after `since` in batches until caught up. This is the
-	// gap between the history snapshot and the live tail — NOT the first-page history
-	// (that's the /activity/history endpoint). A long task can have far more than one
-	// batch, so loop instead of a single fixed read; on a query error log it and close
-	// so the client reconnects and retries from its last id (broadcast is lossy — the
-	// DB is the source of truth). The Broadcaster keeps buffering live events meanwhile;
-	// the id<=since skip below drops any that this replay already covered.
+	// Compensate the DB backlog after `since` in batches until caught up.
 	const replayBatch = 500
 	for {
 		items, cursor, err := t.Store.ActivityList(intentPtr, since, replayBatch)
@@ -3651,10 +3401,7 @@ func (s *Server) activityDetail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"detail": d})
 }
 
-// taskActivityDetail keeps the legacy local-task behavior (including thinking
-// rows), while inherited details are restricted to terminal worker intents.
-// This prevents a guessed global activity id from exposing source planner/main
-// or in-flight transcripts.
+// taskActivityDetail keeps the legacy local-task behavior (including thinking rows), while inherited details are restri....
 func taskActivityDetail(t *Task, seq int64) (string, error) {
 	return t.Store.ActivityDetailWithSources(seq)
 }
@@ -3668,8 +3415,7 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page := atoiDefault(q.Get("page"), 0)
 	size := atoiDefault(q.Get("size"), 100)
-	// company narrows the list to the hosts that company owns, so the page
-	// follows the sidebar switcher like every other asset-backed view.
+	// company narrows the list to the hosts that company owns, so the page follows the sidebar switcher like every other as....
 	hosts, err := s.companyHosts(int64(atoiDefault(q.Get("company"), 0)))
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -3692,8 +3438,7 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// getTrafficHosts returns distinct recorded hosts with counts, for the page's
-// target picker (pick a host → filter the list, then delete it).
+// getTrafficHosts returns distinct recorded hosts with counts, for the page's target picker (pick a host Ã¢â€ â€™ filte....
 func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3708,11 +3453,7 @@ func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"hosts": hosts})
 }
 
-// deleteTraffic removes recorded traffic for every host containing the query's
-// host substring (the page's host filter is substring-based, so what you
-// filtered is what gets deleted): index rows + each host's file tree, then
-// garbage-collects blobs no remaining exchange references. Empty host → 400.
-// Returns the number of exchanges deleted.
+// deleteTraffic removes recorded traffic for every host containing the query's host substring (the page's host filter i....
 func (s *Server) deleteTraffic(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3732,10 +3473,7 @@ func (s *Server) deleteTraffic(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"deleted": n})
 }
 
-// deleteTrafficHosts removes traffic for a set of EXACT hosts (JSON body
-// {"hosts": [...]}) — the batch path for the page's multi-select delete. Exact
-// match, so picking "api.example.com" never sweeps "api.example.com.cn".
-// Returns the number of exchanges deleted.
+// deleteTrafficHosts removes traffic for a set of EXACT hosts (JSON body {"hosts": [...]}) Ã¢â‚¬â€ the batch path for....
 func (s *Server) deleteTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3767,11 +3505,7 @@ func (s *Server) deleteTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"deleted": n})
 }
 
-// deleteAllTraffic purges every recorded exchange, then compacts the index so
-// the space is actually returned to the filesystem — an emptied index is the one
-// moment a full rewrite is cheap. Evidence already bound to a finding lives in
-// the evidence store and is deliberately left alone. Returns the number of
-// exchanges deleted and the bytes of index reclaimed.
+// deleteAllTraffic purges every recorded exchange, then compacts the index so the space is actually returned to the fil....
 func (s *Server) deleteAllTraffic(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3786,8 +3520,7 @@ func (s *Server) deleteAllTraffic(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"deleted": n, "reclaimed": reclaimed})
 }
 
-// getTrafficExchange returns the full raw request/response of one exchange,
-// read on demand from the traffic tree (bodies are not in the paged list).
+// getTrafficExchange returns the full raw request/response of one exchange, read on demand from the traffic tree (bodie....
 func (s *Server) getTrafficExchange(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3804,15 +3537,12 @@ func (s *Server) getTrafficExchange(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, err.Error())
 		return
 	}
-	// A WebSocket or SSE exchange carries its messages separately
-	// (GET /api/traffic/stream); stream_kind is "" for an ordinary exchange.
+	// A WebSocket or SSE exchange carries its messages separately (GET /api/traffic/stream); stream_kind is "" for an ordin....
 	count, kind, err := tr.StreamInfo(id)
 	if err != nil {
 		log.Printf("[traffic] stream info for %s: %v", id, err)
 	}
-	// The bodies alone do not say which exchange they belong to or when it was
-	// captured; the benchmark's R2 check needs both to credit a finding that
-	// references this exchange.
+	// The bodies alone do not say which exchange they belong to or when it was captured; the benchmark's R2 check needs bot....
 	out := map[string]any{"req": req, "resp": resp, "stream_count": count, "stream_kind": kind}
 	if meta, merr := tr.Meta(id); merr == nil {
 		out["id"], out["ts"] = meta.ID, meta.TS
@@ -3822,10 +3552,7 @@ func (s *Server) getTrafficExchange(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// getTrafficStream returns one page of a WebSocket/SSE exchange's messages in
-// order (limit 1..200, default 50). direction=c2s or s2c keeps one side of the
-// conversation (plus the meta limit marker); any other non-empty value is a 400.
-// total counts rows for pagination; message_total excludes meta limit markers.
+// getTrafficStream returns one page of a WebSocket/SSE exchange's messages in order (limit 1..200, default 50).
 func (s *Server) getTrafficStream(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3853,17 +3580,10 @@ func (s *Server) getTrafficStream(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-// maxReplayRequestBytes bounds the replay request body (JSON, with the payload
-// possibly base64-encoded); traffic.Replay applies its own body limit after
-// decoding.
+// maxReplayRequestBytes bounds the replay request body (JSON, with the payload possibly base64-encoded); traffic.Replay....
 const maxReplayRequestBytes = 16 << 20
 
-// replayTraffic sends an edited request through the recording proxy and returns
-// the response; the proxy records the exchange like any other.
-//
-// Operator-only: this is the equivalent of pointing a browser at the proxy, and
-// no agent tool exposes it. If an agent tool is ever added, it must go through
-// the target gate and the task's scope like every other outbound request.
+// replayTraffic sends an edited request through the recording proxy and returns the response; the proxy records the exc....
 func (s *Server) replayTraffic(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3926,10 +3646,7 @@ func (s *Server) replayTraffic(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// getTrafficBlob streams one oversized body by its sha256. Bodies past the inline
-// threshold are not carried by the exchange endpoint — it returns a preview plus
-// an "@blob sha256:<hash>" pointer — so this is how the UI fetches them whole.
-// Streamed rather than buffered: these are the bodies too large to hold in memory.
+// getTrafficBlob streams one oversized body by its sha256.
 func (s *Server) getTrafficBlob(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
@@ -3955,9 +3672,7 @@ func (s *Server) getTrafficBlob(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// getSettings returns the runtime app settings the UI toggles. The Brave API key
-// is returned as a boolean presence flag (brave_key_set), never the value itself,
-// so the UI can show "configured" without echoing the secret back.
+// getSettings returns the runtime app settings the UI toggles.
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.settingsPayload())
 }
@@ -3989,18 +3704,15 @@ func (s *Server) settingsPayload() map[string]any {
 		"workers":                  s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
 		"task_concurrency_enabled": concOn,                      // task concurrency cap switch (default off)
 		"task_concurrency_limit":   concLimit,                   // max simultaneously running tasks (default 5 when enabled)
-		// LLM failover pool. Default off; when on, agents on the global active profile automatically
-		// switch to the next profile when the current one is unavailable. bind_fallback only matters when the pool is on (default off).
+		// LLM failover pool.
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
 		"llm_pool_bind_fallback": s.m.LLMPoolBindFallback(),
 		// operation-constraint injection scope (default both on): splices this task's allow/deny constraints into the matching agents' system prompts.
 		"constraints_inject_planner": s.constraintInjectPlanner(),
 		"constraints_inject_worker":  s.constraintInjectWorker(),
-		// Experimental: noa model-driven context compaction (default off). When on, noa takes over context
-		// compaction for the platform's four agent kinds, replacing built-in compaction; read once per run, applies to runs started afterwards.
+		// Experimental: noa model-driven context compaction (default off).
 		"noa_compaction": s.m.NoaCompactionEnabled(),
-		// Vulnerability IM push global settings. Channels are standalone resources managed via /api/notify/*;
-		// only the three items that "apply to all channels" live here.
+		// Vulnerability IM push global settings.
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
 		"notify_public_base_url":     notifyPublicBaseURL(s.m.pg),
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
@@ -4019,7 +3731,6 @@ func notifyPublicBaseURL(pg *db.DB) string {
 }
 
 // notifyDigestIntervalMin reads the digest interval (minutes), falling back to the default when invalid or unset.
-// Echo the default instead of an empty string so the UI can fill the effective value into the input.
 func notifyDigestIntervalMin(pg *db.DB) int {
 	v, ok, _ := pg.GetSetting(settingNotifyDigestMinutes)
 	if !ok {
@@ -4046,17 +3757,13 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"python_interpreter": p})
 }
 
-// putSettings applies a settings change. Toggling traffic_capture rebuilds the
-// agents (applyLLM) so the new proxy/traffic-tools/prompt state takes hold — when
-// off, agents get no proxy config, no traffic tools, and no proxy prompt content.
+// putSettings applies a settings change.
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
 		LLMRecord           *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
-		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey/KeenableKey
-		// are optional — omit (null) to leave a stored key untouched, send "" to clear. The Keenable
-		// key is optional even when its backend is selected: empty uses the keyless public endpoint.
+		// Web search.
 		WebSearchEnabled *bool   `json:"web_search_enabled"`
 		WebSearchBackend *string `json:"web_search_backend"`
 		BraveKey         *string `json:"brave_search_api_key"`
@@ -4069,25 +3776,19 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// task concurrency cap: max simultaneously "running" tasks. Off = unlimited; on, new tasks beyond the cap queue and start automatically as slots free up.
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
-		// LLM failover pool switch + the "fall back to the pool chain even when a bound profile fails" switch. Both need the
-		// provider chain rebuilt to take effect, via the changed → applyLLM path below.
+		// LLM failover pool switch + the "fall back to the pool chain even when a bound profile fails" switch.
 		LLMPoolEnabled      *bool `json:"llm_pool_enabled"`
 		LLMPoolBindFallback *bool `json:"llm_pool_bind_fallback"`
 		// operation-constraint injection scope switches (default both on); take effect immediately (planner/worker read them every round), no agent rebuild needed.
 		ConstraintsInjectPlanner *bool `json:"constraints_inject_planner"`
 		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
-		// Triage profile: an llm_profiles row serving the decision-model (/v1/systemone)
-		// contract, used for closed-list judgements (report_finding dedup). 0/null-safe:
-		// omit = keep, 0 = off. Read per agent run, so it applies to runs started afterwards.
+		// Triage profile: an llm_profiles row serving the decision-model (/v1/systemone) contract, used for closed-list judgeme....
 		TriageProfileID *int64 `json:"triage_profile_id"`
-		// Suppression threshold for a duplicate answer (0..1). Lower catches more real
-		// duplicates and risks suppressing a distinct one; the caller is told to
-		// re-register in that case, which is what makes the low end affordable.
+		// Suppression threshold for a duplicate answer (0..1).
 		TriageMinConfidence *float64 `json:"triage_min_confidence"`
 		// Experimental: noa context compaction switch (default off); read per run, applies to runs started afterwards, no agent rebuild needed.
 		NoaCompaction *bool `json:"noa_compaction"`
-		// Vulnerability IM push global settings. The delivery engine re-reads all three every round, so changes
-		// take effect immediately with no agent rebuild or restart.
+		// Vulnerability IM push global settings.
 		NotifyEnabled    *bool   `json:"notify_enabled"`
 		NotifyBaseURL    *string `json:"notify_public_base_url"`
 		NotifyDigestMins *int    `json:"notify_digest_interval_min"`
@@ -4115,10 +3816,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		egress.SetProfile(noise)
 	}
-	// Triage settings are checked before either is stored. A profile id that does
-	// not exist resolves to "off" at run time, which reads as a broken dedup rather
-	// than as a rejected setting; a threshold outside 0..1 is silently ignored by
-	// the agent. Reject both here instead of storing them.
+	// Triage settings are checked before either is stored.
 	if req.TriageProfileID != nil {
 		if *req.TriageProfileID < 0 {
 			writeErr(w, 400, "triage_profile_id must be >= 0 (0 turns the duplicate check off)")
@@ -4178,8 +3876,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.NotifyBaseURL != nil {
-		// Trim trailing slashes uniformly: backlinks are joined with fmt.Sprintf("%s/function/..."),
-		// and a trailing slash would produce double-slash paths like "//function/...".
+		// Trim trailing slashes uniformly: backlinks are joined with fmt.Sprintf("%s/function/..."), and a trailing slash would....
 		base := trimTrailingSlash(strings.TrimSpace(*req.NotifyBaseURL))
 		if base != "" && !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 			writeErr(w, 400, "backlink base URL must start with http:// or https://")
@@ -4244,7 +3941,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		// Reconcile immediately: turning off releases all queued tasks, raising the cap backfills starts — no need to wait for the next tick.
+		// Reconcile immediately: turning off releases all queued tasks, raising the cap backfills starts Ã¢â‚¬â€ no need to wait for the next tick.
 		go s.reconcileConcurrency()
 	}
 	if req.PythonInterp != nil {
@@ -4266,7 +3963,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, err.Error())
 			return
 		}
-		changed = true // the provider chain itself changes shape → rebuild
+		changed = true // the provider chain itself changes shape Ã¢â€ â€™ rebuild
 	}
 	if req.LLMPoolBindFallback != nil {
 		if err := s.m.SetLLMPoolBindFallback(*req.LLMPoolBindFallback); err != nil {
@@ -4276,8 +3973,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		changed = true
 	}
 	if req.LLMPoolEnabled != nil || req.LLMPoolBindFallback != nil {
-		// Pinned tasks' planner/worker and per-profile chat agents hold providers
-		// built under the OLD switch state — drop them so they pick up the new one.
+		// Pinned tasks' planner/worker and per-profile chat agents hold providers built under the OLD switch state Ã¢â‚¬â€ dro....
 		s.invalidateProfileAgents()
 	}
 	if req.AgentTrafficBinding != nil {
@@ -4299,7 +3995,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		changed = true // capture-off egress is baked into agents at build time → rebuild
+		changed = true // capture-off egress is baked into agents at build time Ã¢â€ â€™ rebuild
 	}
 	if req.WebSearchEnabled != nil || req.WebSearchBackend != nil || req.BraveKey != nil || req.TavilyKey != nil || req.KeenableKey != nil || req.WebSearchProxy != nil {
 		// Fill unspecified fields from current state so a partial PUT doesn't reset them.
@@ -4331,11 +4027,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.settingsPayload())
 }
 
-// testWebSearch runs a real "test" search with the given (or currently saved)
-// backend/proxy/key to verify the config can actually reach a search backend —
-// mirroring testLLM. Backend/proxy come from the request (so the form's unsaved
-// edits are tested); empty API keys fall back to stored values so the user need
-// not retype them. Always 200 with {ok, error?, count?, backend?}.
+// testWebSearch runs a real "test" search with the given (or currently saved) backend/proxy/key to verify the config ca....
 func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Backend     string `json:"web_search_backend"`
@@ -4344,7 +4036,7 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 		TavilyKey   string `json:"tavily_search_api_key"`
 		KeenableKey string `json:"keenable_search_api_key"`
 	}
-	// Empty body is fine — fall back entirely to the saved config below.
+	// Empty body is fine Ã¢â‚¬â€ fall back entirely to the saved config below.
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
 		writeErr(w, 400, err.Error())
 		return
@@ -4353,9 +4045,7 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Backend) != "" {
 		backend = req.Backend
 	}
-	// Proxy is taken from the form as-is (empty = direct), so testing reflects exactly
-	// what's shown — including an intentional "clear proxy to test direct" before saving.
-	// The masked placeholder the form shows for a saved proxy means the saved one.
+	// Proxy is taken from the form as-is (empty = direct), so testing reflects exactly what's shown Ã¢â‚¬â€ including an i....
 	proxy := strings.TrimSpace(req.Proxy)
 	if isMaskedSecret(proxy) {
 		proxy = storedProxy
@@ -4373,12 +4063,10 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.KeenableKey) != "" {
 		keenableKey = req.KeenableKey
 	}
-	cfg := actool.WebSearchConfig{Backend: backend, BraveAPIKey: braveKey, TavilyAPIKey: tavilyKey, KeenableAPIKey: keenableKey, KeenableTitle: agent.KeenableSearchTitle, Proxy: proxy}
+	cfg := tool.WebSearchConfig{Backend: backend, BraveAPIKey: braveKey, TavilyAPIKey: tavilyKey, KeenableAPIKey: keenableKey, KeenableTitle: agent.KeenableSearchTitle, Proxy: proxy}
 	// Hard cap so a slow/blocked proxy can't hang the request.
 	wall := 30 * time.Second
-	// deepseek's credentials are not in the form; they come from the currently active LLM profile. Each search also runs one
-	// model inference, so the generic 30s cap is tight — relaxed just for it. We don't pre-judge whether the profile works: this test
-	// exists precisely for the user to confirm, and a real failure's error below says more than any pre-check.
+	// deepseek's credentials are not in the form; they come from the currently active LLM profile.
 	probeQuery := "test"
 	if strings.TrimSpace(backend) == deepSeekWebSearchBackend {
 		cfg.DeepSeekBaseURL, cfg.DeepSeekAPIKey, cfg.DeepSeekModel = s.m.deepSeekSearchCreds()
@@ -4388,7 +4076,7 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), wall)
 	defer cancel()
-	results, err := actool.WebSearchProbe(ctx, cfg, probeQuery, 3)
+	results, err := tool.WebSearchProbe(ctx, cfg, probeQuery, 3)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error(), "backend": backend})
 		return
@@ -4400,8 +4088,7 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "count": len(results), "backend": backend})
 }
 
-// mainSessions lists the task's main-agent conversation segments (newest-first) and
-// the current one. The frontend renders these as switchable sessions under Main Agent.
+// mainSessions lists the task's main-agent conversation segments (newest-first) and the current one.
 func (s *Server) mainSessions(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
 	if t == nil {
@@ -4420,9 +4107,7 @@ func (s *Server) mainSessions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"sessions": list, "current": current})
 }
 
-// newMainSession starts a fresh main-agent conversation segment. Only the segment
-// counter advances — the task's exploration graph, assets and goal are untouched, so
-// the main agent continues over the same task with a clean transcript/context.
+// newMainSession starts a fresh main-agent conversation segment.
 func (s *Server) newMainSession(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
 	if t == nil {
@@ -4451,8 +4136,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, errTaskChatDeleting.Error())
 		return
 	}
-	// Note: a paused task does not block main-agent conversations. The main-agent orchestration session is independent of the
-	// planner/worker pause; chat continues while paused (pausing only aborts the turn in flight — see control()).
+	// Note: a paused task does not block main-agent conversations.
 	var req struct {
 		Message     string           `json:"message"`
 		Attachments []chatAttachment `json:"attachments,omitempty"` // files uploaded via method 1 (paths relative to the task work dir)
@@ -4478,17 +4162,13 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"reply": reply, "mode": "rule"})
 }
 
-// taskChatTurn is one human message to a task's main agent, from the web chat
-// or from a chat bridge. Both write into the same main-agent conversation.
+// taskChatTurn is one human message to a task's main agent, from the web chat or from a chat bridge.
 type taskChatTurn struct {
 	Message      string           // the text shown in the transcript
 	AgentMessage string           // the text the agent receives (with mention snapshots); "" = Message
 	Attachments  []chatAttachment // files uploaded via method 1
 	Seg          *int             // target main-session segment; nil = newest segment
-	// Done, when set, is called once an LLM turn has ended and the task is
-	// free for the next message, with the agent's final answer or the reason
-	// the turn ended without one. Rule mode does not call it: startTaskChat
-	// returns that reply directly.
+	// Done, when set, is called once an LLM turn has ended and the task is free for the next message, with the agent's fina....
 	Done func(answer string, err error)
 }
 
@@ -4497,19 +4177,13 @@ var (
 	errTaskChatBusy     = errors.New("the main agent is still processing the previous message, please wait")
 )
 
-// startTaskChat admits one turn for t's main agent. With an LLM it starts the
-// turn in the background and returns mode "llm"; the steps and the answer
-// stream to the web UI as activity, and turn.Done receives the answer. Without
-// one it answers with the rule handler and returns mode "rule" and the reply.
-// It fails with errTaskChatDeleting or errTaskChatBusy.
+// startTaskChat admits one turn for t's main agent.
 func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, err error) {
 	agentMessage := turn.AgentMessage
 	if agentMessage == "" {
 		agentMessage = turn.Message
 	}
-	// Admission is serialized with deletion's chat cancellation. Mark every chat
-	// turn busy before its first activity/file write, including rule-mode turns.
-	// If deletion wins the race, the second barrier check rejects this request.
+	// Admission is serialized with deletion's chat cancellation.
 	s.chatMu.Lock()
 	if s.engine.IsDeleting(t.ID) {
 		s.chatMu.Unlock()
@@ -4525,10 +4199,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 	s.chatCancel[t.ID] = cancel
 	s.chatMu.Unlock()
 
-	// The turn belongs to whichever main-agent segment the user is chatting in (any
-	// segment is interactive, like the top-level chat conversations). Stamp every
-	// mainagent row with it so this turn's transcript + activity land in that segment.
-	// Missing seg (older clients) falls back to the newest segment.
+	// The turn belongs to whichever main-agent segment the user is chatting in (any segment is interactive, like the top-le....
 	mainSeg := 0
 	if turn.Seg != nil && *turn.Seg >= 0 {
 		mainSeg = *turn.Seg
@@ -4537,11 +4208,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 	}
 	segPtr := &mainSeg
 
-	// Persist + broadcast the human turn so the main-agent orchestration session survives page
-	// reloads and updates live: the conversation lives in the activity stream as
-	// worker="mainagent" (the per-task activity table, replayed via SSE). With
-	// attachments, the activity's Detail carries {text, attachments} so the transcript
-	// renders attachment cards.
+	// Persist + broadcast the human turn so the main-agent orchestration session survives page reloads and updates live: th....
 	humanTurn := userActivityWithAttachments("manager", turn.Message, turn.Attachments)
 	humanTurn.MainSeg = segPtr
 	s.engine.emitActivity(t, humanTurn)
@@ -4550,11 +4217,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 		ma = s.agentsForTask(t).main
 	}
 	if ma != nil {
-		// Run the agent on a per-turn cancellable ctx (NOT the request context): the turn can
-		// take minutes (multi-tool loop), and binding it to the request lifecycle meant
-		// a page reload / proxy timeout cancelled it mid-run ("context canceled"). The
-		// steps + final answer stream back live via SSE (worker="mainagent"), so the
-		// handler returns immediately and the browser never needs to hold the request.
+		// Run the agent on a per-turn cancellable ctx (NOT the request context): the turn can take minutes (multi-tool loop), a....
 		go func() {
 			var answer string
 			var turnErr error
@@ -4564,17 +4227,14 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 					turn.Done(answer, turnErr)
 				}
 			}()
-			// emit every step (thinking/tool_use/tool_result/text/result) so the main
-			// agent session shows its work live, like worker/planner. The final answer
-			// is the captured "result" step — no separate reply emit (would duplicate).
+			// emit every step (thinking/tool_use/tool_result/text/result) so the main agent session shows its work live, like worke....
 			emit := func(rec db.Activity) {
 				rec.MainSeg = segPtr
 				s.engine.emitActivity(t, rec)
 			}
 			maTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
-			resume := func() { s.reviveTask(t) } // set_goals added a goal → pulls the task back to running
-			// Splice the list of [absolute paths] of uploaded attachments into the message sent to the agent; it uses them to open files via Read/Bash.
-			// mainDir = the main agent's run directory (its CWD, tasks/<id>/main), the same call as chatUpload's target dir and the agent itself.
+			resume := func() { s.reviveTask(t) } // set_goals added a goal Ã¢â€ â€™ pulls the task back to running
+			// Splice the list of [absolute paths] of uploaded attachments into the message sent to the agent; it uses them to open....
 			mainDir := agent.EnsureRunDir(s.m.dir, maTaskID, 0)
 			agentMsg := composeAgentMessage(agentMessage, turn.Attachments, mainDir)
 			// Tag the turn for the target gate: the task, the "mainagent" lane and the approval scope.
@@ -4592,8 +4252,7 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 				if ctx.Err() == nil {
 					s.engine.emitActivity(t, db.Activity{Worker: "manager", Kind: "text", IsError: true, Summary: "(main agent error: " + err.Error() + ")", MainSeg: segPtr})
 				} else {
-					// Stopped by the user, paused with the task, or the server
-					// is shutting down: report why rather than the bare cancel.
+					// Stopped by the user, paused with the task, or the server is shutting down: report why rather than the bare cancel.
 					turnErr = context.Cause(ctx)
 				}
 			}
@@ -4625,8 +4284,6 @@ func (s *Server) finishTaskChat(taskID string, cancel context.CancelCauseFunc) {
 }
 
 // taskChatStatus reports the authoritative state of the task's main-agent turn.
-// Activity timestamps are not a reliable proxy because a tool or LLM call may run
-// for minutes without emitting an intermediate frame.
 func (s *Server) taskChatStatus(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.PathValue("id"))
 	if t == nil {
@@ -4640,8 +4297,6 @@ func (s *Server) taskChatStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // stopChat aborts the in-flight main-agent turn for a task (manual stop button).
-// Mirrors pgStopConversation: cancels only the current turn; planner/workers are
-// unaffected and continue running. The user can send a new message immediately.
 func (s *Server) stopChat(w http.ResponseWriter, r *http.Request) {
 	t := s.m.ResolveTask(r.PathValue("id"))
 	if t == nil {
@@ -4693,17 +4348,7 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	if t.CoverageEnabled {
 		ledger, _ = s.m.Assets().CoverageLedger(taskID)
 	}
-	// The exploration node payload carries only name/summary/evidence/severity/
-	// vulnclass. Everything the report says about proof strength (poe level,
-	// verification state and note, counterevidence, confidence rationale, both
-	// evidence versions, the reporter-written body) lives on the standalone findings
-	// row, joined by node_id, and one report-only query fetches all of it. The
-	// findings list keeps its own lean meta query: folding report bodies into it
-	// would fetch multi-KB text for rows that never render it.
-	//
-	// A lookup failure is not an absence. The report is generated on demand and can
-	// be retried, so a failed read fails loudly instead of rendering every finding as
-	// "not assessed" — a database error must never become a claim about the finding.
+	// The exploration node payload carries only name/summary/evidence/severity/ vulnclass.
 	quality := map[int64]db.FindingQuality{} // pg-less deployments have no standalone rows at all
 	if s.m.pg != nil {
 		var err error
@@ -4739,14 +4384,7 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 
 // --- utils ---
 
-// cors answers browser preflight only for the console's own origin, plus the
-// loopback console that `next dev` serves on another port. The API previously
-// sent Access-Control-Allow-Origin: * on every response; with no
-// Allow-Credentials and a Content-Type-only allow-list that could not grant a
-// cross-origin session, but it was still the wrong default for an authenticated
-// API. The loopback exception only reflects a loopback Origin against a
-// loopback target, so a remote page cannot read the API through it. sameOrigin
-// is the same check requireAuth applies to cookie sessions and stays strict.
+// cors answers browser preflight only for the console's own origin, plus the loopback console that `next dev` serves on....
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")

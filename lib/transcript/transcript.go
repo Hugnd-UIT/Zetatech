@@ -1,25 +1,9 @@
-// Package transcript persists a conversation to an append-only JSONL log on
-// disk and reconstructs it for resume. The main session is written to
-// <dir>/<sessionID>.jsonl; each
-// subagent is written to its own sidechain file under
-// <dir>/<sessionID>/subagents/agent-<agentID>.jsonl, so subagent tokens are
-// counted and stored separately (aggregate them offline if needed).
-//
-// The log is the full-fidelity history: every user/assistant/tool message is
-// recorded as it is born. When compaction inserts a boundary, the post-boundary
-// working set — the boundary marker, the summary, and the kept recent tail — is
-// ALSO persisted as messages, so a cold-start resume restores the COMPACTED view
-// (via llm.MessagesForAPI, which slices from the last boundary) instead of
-// replaying raw history and re-summarizing. The kept tail
-// is re-recorded after the boundary (it also exists earlier as births); only the
-// post-boundary copy reaches the model. Lightweight working-set edits that do not
-// add a boundary (MicroCompact tool-result clearing) stay ephemeral and
-// are not persisted. A separate Type=="boundary" record is written for
-// observability and is skipped during reconstruction.
+// Package transcript persists a conversation to an append-only JSONL log on disk and reconstructs it for resume.
 package transcript
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -66,8 +50,7 @@ func (s *Store) AgentPath(sessionID, agentID string) string {
 	return filepath.Join(s.dir, sessionID, "subagents", "agent-"+agentID+".jsonl")
 }
 
-// Append writes records to path as JSONL, creating parent directories. It is
-// safe for concurrent use within the process.
+// Append writes records to path as JSONL, creating parent directories.
 func (s *Store) Append(path string, recs ...Record) error {
 	if len(recs) == 0 {
 		return nil
@@ -98,8 +81,7 @@ func (s *Store) Append(path string, recs ...Record) error {
 	return w.Flush()
 }
 
-// Load reads all records from a transcript file. A missing file yields no
-// records and no error (a fresh session).
+// Load reads all records from a transcript file.
 func (s *Store) Load(path string) ([]Record, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -127,8 +109,6 @@ func (s *Store) Load(path string) ([]Record, error) {
 }
 
 // Messages reconstructs the raw conversation and cumulative usage from records.
-// Boundary records are skipped — the working set is rebuilt by compaction on the
-// next turn, not replayed from disk.
 func Messages(recs []Record) ([]llm.Message, llm.Usage) {
 	var msgs []llm.Message
 	var total llm.Usage
@@ -152,10 +132,7 @@ func LastUUID(recs []Record) string {
 	return recs[len(recs)-1].UUID
 }
 
-// Writer binds a Store, a file path, and a session/agent identity, assigning a
-// UUID and parent link to each record. It satisfies harness.Recorder. Append
-// errors are retained (see Err) rather than panicking, so a failing disk
-// degrades to in-memory operation instead of crashing the agent loop.
+// Writer binds a Store, a file path, and a session/agent identity, assigning a UUID and parent link to each record.
 type Writer struct {
 	store       *Store
 	path        string
@@ -169,8 +146,7 @@ type Writer struct {
 	err  error
 }
 
-// NewWriter returns a Writer for a fresh transcript file. agentID == "" writes
-// the main session file; a non-empty agentID writes a subagent sidechain.
+// NewWriter returns a Writer for a fresh transcript file.
 func (s *Store) NewWriter(sessionID, agentID string) *Writer {
 	w := &Writer{store: s, sessionID: sessionID, agentID: agentID, now: time.Now}
 	if agentID == "" {
@@ -182,8 +158,7 @@ func (s *Store) NewWriter(sessionID, agentID string) *Writer {
 	return w
 }
 
-// ResumeWriter returns a Writer that continues an existing main-session file,
-// chaining new records after lastUUID.
+// ResumeWriter returns a Writer that continues an existing main-session file, chaining new records after lastUUID.
 func (s *Store) ResumeWriter(sessionID, lastUUID string) *Writer {
 	w := s.NewWriter(sessionID, "")
 	w.last = lastUUID
@@ -215,8 +190,7 @@ func (w *Writer) write(r Record) {
 	w.last = r.UUID
 }
 
-// RecordMessage persists a conversation message. usage is attributed to this
-// turn (zero for non-assistant messages).
+// RecordMessage persists a conversation message.
 func (w *Writer) RecordMessage(m llm.Message, usage llm.Usage) {
 	rec := Record{Type: "message", Message: &m}
 	if usage != (llm.Usage{}) {
@@ -247,3 +221,18 @@ func NewSessionID() string { return newID() }
 
 // NewAgentID returns a fresh subagent identifier.
 func NewAgentID() string { return newID() }
+
+type ctxKey int
+
+const sessionIDKey ctxKey = 0
+
+// WithSessionID attaches the active session id to ctx for subagent sidechain logging.
+func WithSessionID(ctx context.Context, sessionID string) context.Context {
+	return context.WithValue(ctx, sessionIDKey, sessionID)
+}
+
+// SessionIDFrom returns the session id carried on ctx, or "" if none.
+func SessionIDFrom(ctx context.Context) string {
+	v, _ := ctx.Value(sessionIDKey).(string)
+	return v
+}

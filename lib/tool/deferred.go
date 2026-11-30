@@ -11,12 +11,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
 )
 
-// Deferred tools: a mechanism to keep a tool callable while withholding its schema
-// from the model's tool list (saving context tokens). Only the tool NAME surfaces
-// (via RenderDeferredToolsBlock, placed by the host in the cached system prompt).
-// The model discovers a deferred tool's schema with SearchExtraTools, then invokes
-// it with ExecuteExtraTool. Both access tools stay in the model's list (never
-// deferred). See docs/mcp-deferred-tools-方案设计.md.
+// Deferred tools: a mechanism to keep a tool callable while withholding its schema from the model's tool list (saving c....
 
 // Fixed names of the two always-loaded access tools.
 const (
@@ -24,11 +19,7 @@ const (
 	ExecuteExtraToolName = "ExecuteExtraTool"
 )
 
-// UnlockSet is a session-scoped, concurrency-safe set of deferred-tool names that
-// are currently callable via ExecuteExtraTool. Globally-available deferred tools
-// are seeded at construction; skill-gated ones are added at runtime when their
-// skill loads. Withholding the schema (deferred) is separate from gating the call
-// (unlock): a name may be listed yet locked until its skill is invoked.
+// UnlockSet is a session-scoped, concurrency-safe set of deferred-tool names that are currently callable via ExecuteExt....
 type UnlockSet struct {
 	mu    sync.RWMutex
 	names map[string]bool
@@ -71,10 +62,7 @@ func (s *UnlockSet) List() []string {
 	return out
 }
 
-// RenderDeferredToolsBlock renders the <available-deferred-tools> block: the given
-// tool names (one per line, sorted) plus the fixed usage instruction. Returns "" if
-// names is empty. Hosts place this in the CACHED system-prompt prefix (a SystemPrompt
-// segment before DynamicBoundary) — see design doc §2.1 / C1.
+// RenderDeferredToolsBlock renders the <available-deferred-tools> block: the given tool names (one per line, sorted) pl....
 func RenderDeferredToolsBlock(names []string) string {
 	if len(names) == 0 {
 		return ""
@@ -88,7 +76,7 @@ func RenderDeferredToolsBlock(names []string) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("</available-deferred-tools>\n")
-	b.WriteString("IMPORTANT: The tools listed above are deferred — they are NOT in your tool list. ")
+	b.WriteString("IMPORTANT: The tools listed above are deferred â€” they are NOT in your tool list. ")
 	b.WriteString("To use one you MUST first discover it via " + SearchExtraToolsName +
 		" (returns its schema), then invoke it via " + ExecuteExtraToolName + ".\n")
 	b.WriteString("Tool priority: use core tools for core tasks (e.g. bash/curl for HTTP); " +
@@ -96,9 +84,7 @@ func RenderDeferredToolsBlock(names []string) string {
 	return b.String()
 }
 
-// NewSearchExtraTools builds the always-loaded discovery tool. deferred is the set
-// of tool names whose schemas are withheld; the tool searches those names in reg
-// and returns each match's name + description + params schema.
+// NewSearchExtraTools builds the always-loaded discovery tool.
 func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 	deferredSet := make(map[string]bool, len(deferred))
 	for _, n := range deferred {
@@ -144,10 +130,7 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 					matches = append(matches, t)
 				}
 			}
-			// addByQuery resolves one query token: exact full-name first, then
-			// case-insensitive suffix match against each deferred tool name so that
-			// short MCP tool names like "list_projects" also find
-			// "mcp__scopesentry__list_projects".
+			// addByQuery resolves one query token: exact full-name first, then case-insensitive suffix match against each deferred....
 			addByQuery := func(token string) {
 				token = strings.TrimSpace(token)
 				if token == "" {
@@ -175,16 +158,14 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 					addByQuery(part)
 				}
 			} else {
-				// Multi-token keyword search: every space-separated token must appear
-				// in the normalised haystack (__ replaced by space for MCP tool names).
+				// Multi-token keyword search: every space-separated token must appear in the normalised haystack (__ replaced by space....
 				tokens := strings.Fields(strings.ToLower(q))
 				for _, name := range ordered {
 					t, ok := reg.Get(name)
 					if !ok {
 						continue
 					}
-					// normalise __ → space so "scopesentry list_projects" finds
-					// "mcp__scopesentry__list_projects".
+					// normalise __ â†’ space so "scopesentry list_projects" finds "mcp__scopesentry__list_projects".
 					haystack := strings.ReplaceAll(
 						strings.ToLower(t.Name()+" "+t.Description()), "__", " ")
 					allMatch := true
@@ -214,10 +195,7 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 	})
 }
 
-// NewExecuteExtraTool builds the always-loaded invoker for deferred tools. It runs
-// the named tool from reg, but only if it is currently in the unlock set. Schema is
-// validated before the call. unlock may be nil (then every registry tool is
-// callable — no gating).
+// NewExecuteExtraTool builds the always-loaded invoker for deferred tools.
 func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
 	return Build(Spec{
 		Name: ExecuteExtraToolName,
@@ -257,7 +235,7 @@ func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
 			}
 			if unlock != nil && !unlock.Has(args.ToolName) {
 				return Errorf("Error: tool " + args.ToolName +
-					" is not unlocked in this session — load the skill that provides it first."), nil
+					" is not unlocked in this session â€” load the skill that provides it first."), nil
 			}
 			params := args.Params
 			if len(params) == 0 {

@@ -6,9 +6,7 @@ import (
 	"strings"
 )
 
-// Truncation defaults. These bound how much of a large tool result survives;
-// head and tail together usually carry the command and its verdict, which is
-// what a later reader actually needs.
+// Truncation defaults.
 const (
 	truncateMinOutputTokens = 1000
 	truncateKeepPrefixChars = 2000
@@ -23,15 +21,6 @@ type TruncateResult struct {
 }
 
 // TruncateLargeToolOutputs is the mechanical last resort.
-//
-// Everything else in noa depends on the model choosing to compress. This does
-// not: when the context is about to overflow, the largest tool results are cut
-// down regardless. It is the only thing standing between an uncooperative model
-// and a request the provider rejects outright.
-//
-// It rewrites only what is SENT. The stored history keeps the originals, so the
-// next projection sees full text again, message identity is unchanged, and the
-// truncation lifts by itself once usage falls back.
 func TruncateLargeToolOutputs(msgs []CoreMessage, tokenCount int, cfg Config, count TokenCountFn) TruncateResult {
 	if count == nil {
 		count = DefaultCountTokens
@@ -45,8 +34,7 @@ func TruncateLargeToolOutputs(msgs []CoreMessage, tokenCount int, cfg Config, co
 	if tokenCount < threshold {
 		return res
 	}
-	// Aim below the threshold, not at it: landing exactly on the line would
-	// trigger again next turn for a handful of tokens.
+	// Aim below the threshold, not at it: landing exactly on the line would trigger again next turn for a handful of tokens.
 	target := int(float64(threshold) * 0.9)
 
 	protectRecent := max(cfg.PreserveRecentMessages, 0)
@@ -109,7 +97,7 @@ func truncateBody(s string, tokens int) string {
 	r := []rune(s)
 	head := string(r[:truncateKeepPrefixChars])
 	tail := string(r[len(r)-truncateKeepSuffixChars:])
-	return fmt.Sprintf("%s\n\n...%s — original ~%d tokens]...\n\n%s",
+	return fmt.Sprintf("%s\n\n...%s â€” original ~%d tokens]...\n\n%s",
 		head, TruncationMarker, tokens, tail)
 }
 

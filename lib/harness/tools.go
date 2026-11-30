@@ -9,9 +9,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
-// rawInputTool is the optional opt-out from schema validation. Discovered by
-// assertion rather than declared on tool.CoreTool, so hosts implementing that
-// interface are unaffected.
+// rawInputTool is the optional opt-out from schema validation.
 type rawInputTool interface{ AcceptsRawInput() bool }
 
 func acceptsRawInput(t tool.CoreTool) bool {
@@ -19,12 +17,7 @@ func acceptsRawInput(t tool.CoreTool) bool {
 	return ok && r.AcceptsRawInput()
 }
 
-// execOne resolves, permission-checks, and runs a single tool call, returning a
-// tool_result block and any extra messages the tool injects after its result
-// (Result.Extra — e.g. the Skill tool's instructions message). It never panics;
-// failures become error results. It is safe to call from the streaming
-// executor's goroutines (read-only access to loop config; permission/hook
-// callbacks are the host's responsibility to make safe).
+// execOne resolves, permission-checks, and runs a single tool call, returning a tool_result block and any extra message....
 func (l *loop) execOne(use llm.ContentBlock, emitProgress func(tool.ProgressInfo)) (llm.ContentBlock, []llm.Message) {
 	t, ok := l.in.Tools.Get(use.Name)
 	if !ok {
@@ -33,11 +26,6 @@ func (l *loop) execOne(use llm.ContentBlock, emitProgress func(tool.ProgressInfo
 	input := use.Input
 
 	// Schema validation (FR-04.5).
-	//
-	// A tool may opt out by reporting AcceptsRawInput: it parses its own
-	// arguments and would rather repair a malformed call than have it rejected
-	// here, where the only possible answer is a generic error. The schema is
-	// still advertised to the model either way — see tool.Spec.RawInput.
 	if !acceptsRawInput(t) {
 		if err := tool.ValidateInput(t.InputSchema(), input); err != nil {
 			return llm.ToolResultText(use.ID, "Error: invalid tool input: "+err.Error(), true), nil
@@ -92,24 +80,16 @@ func (l *loop) execOne(use llm.ContentBlock, emitProgress func(tool.ProgressInfo
 		Tasks:          l.in.Tasks,
 		Env:            l.in.BashEnv,
 	}
-	// Framing adds bytes after the cap; hold them back from the head budget
-	// (tools that Capture themselves see the same reduced cap).
+	// Framing adds bytes after the cap; hold them back from the head budget (tools that Capture themselves see the same red....
 	if l.in.UntrustedOutputBoundary {
 		tc.MaxOutputChars = boundaryCap(tool.MaxOutput(tc), boundaryReserve(l.in.ToolOutputDir))
 	}
-	// toolCtx carries the run's MaxDuration deadline, so a tool that overruns the
-	// wall-clock budget is interrupted here (the turn loop then enters wrap-up). During
-	// the wrap-up phase toolCtx is the live parent ctx, so settlement tools run freely.
+	// toolCtx carries the run's MaxDuration deadline, so a tool that overruns the wall-clock budget is interrupted here (th....
 	res, err := t.Call(l.toolCtx, input, tc)
 	if err != nil {
 		res = tool.Errorf("Error: " + err.Error())
 	}
-	// Global output cap at the single post-tool choke point: EVERY tool —
-	// built-in, MCP, custom, host — is bounded here regardless of whether it
-	// remembered to Capture itself, so no tool can overflow the context window
-	// (the failure mode that motivated this net). CaptureOnce is idempotent:
-	// output a tool already spilled/truncated carries a marker and is left
-	// untouched, so this never double-truncates or double-spills.
+	// Global output cap at the single post-tool choke point: EVERY tool â€” built-in, MCP, custom, host â€” is bounded here....
 	res = capOutput(tc, res, l.in.UntrustedOutputBoundary)
 
 	if l.in.Hooks != nil {
@@ -124,11 +104,7 @@ func (l *loop) execOne(use llm.ContentBlock, emitProgress func(tool.ProgressInfo
 	return llm.ContentBlock{Type: llm.BlockToolResult, ToolUseID: use.ID, Content: content, IsError: res.IsError}, res.Extra
 }
 
-// capOutput runs every text block of a tool result through the idempotent
-// output cap (tool.CaptureOnce). Non-text blocks pass through untouched. It is
-// the one place that guarantees no tool's output — however constructed — can
-// blow past the context budget. When boundary is set, each text block is then
-// framed as untrusted data (see wrapUntrusted) under one fresh nonce per call.
+// capOutput runs every text block of a tool result through the idempotent output cap (tool.CaptureOnce).
 func capOutput(tc *tool.ToolContext, res tool.Result, boundary bool) tool.Result {
 	for i, b := range res.Content {
 		if b.Type == llm.BlockText {

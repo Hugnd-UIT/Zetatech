@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,16 +12,11 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
+	"github.com/Hugnd-UIT/Zetatech/db"
+	"github.com/Hugnd-UIT/Zetatech/egress"
 )
 
-// triageClient builds the advisory triage client from the configured profile, or
-// nil when triage is off. The profile's base_url must serve the decision-model
-// contract at <base_url>/systemone; the model is the profile's model. Built per
-// agent run (cheap: one settings read + one profile read), so toggling the setting
-// takes effect on the next run without an agent rebuild.
-//
-// Fail-open by design: an unreadable setting, a missing profile or a profile with
-// no base_url/model returns nil, and report_finding behaves exactly as before.
+// triageClient builds the advisory triage client from the configured profile, or nil when triage is off.
 func (s *Server) triageClient() agent.TriageClient {
 	id := s.triageProfileID()
 	if id <= 0 {
@@ -41,12 +37,7 @@ func (s *Server) triageClient() agent.TriageClient {
 	return &agent.SystemOneClient{BaseURL: p.BaseURL, APIKey: p.APIKey, Model: p.Model, HTTP: client}
 }
 
-// triageHTTPClient builds the HTTP client for the decision endpoint under the same
-// endpoint guard the model-list path uses (ZETATECH_LLM_PRIVATE_ENDPOINTS, private and
-// metadata addresses refused, redirects not followed). A triage profile is a stored
-// base_url: without the guard, pointing it at an internal host makes the server dial
-// that host on every report_finding. A refused base_url returns nil and triage stays
-// off — the same fail-open path as every other triage failure.
+// triageHTTPClient builds the HTTP client for the decision endpoint under the same endpoint guard the model-list path u....
 func (s *Server) triageHTTPClient(baseURL string) *http.Client {
 	g := newModelURLGuard(s)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -72,9 +63,7 @@ func (s *Server) triageHTTPClient(baseURL string) *http.Client {
 	}
 }
 
-// applyTriageThreshold pushes the stored threshold into the agent package. Called on
-// boot and on a settings change; an unreadable or out-of-range value keeps the current
-// threshold. 0 is in range and means "back to the default" (SetTriageMinConfidence).
+// applyTriageThreshold pushes the stored threshold into the agent package.
 func (s *Server) applyTriageThreshold() {
 	if s.m.pg == nil {
 		return
@@ -118,4 +107,25 @@ func (s *Server) triageProfileID() int64 {
 		return 0
 	}
 	return id
+}
+
+// startupNoiseProfile is the noise profile to apply at startup: the stored noise_profile setting when there is a valid....
+func startupNoiseProfile(pg *db.DB) egress.Profile {
+	v, ok, err := pg.GetSetting(settingNoiseProfile)
+	if err != nil {
+		log.Printf("[egress] read %s setting: %v; using ZETATECH_NOISE_PROFILE", settingNoiseProfile, err)
+	}
+	if ok {
+		if p, valid := egress.ProfileByName(v); valid {
+			return p
+		}
+		log.Printf("[egress] stored %s=%q is not off, quiet, balanced or aggressive; using ZETATECH_NOISE_PROFILE", settingNoiseProfile, v)
+	}
+	return egress.ProfileFromEnv()
+}
+
+// noiseStatus returns the current noise profile and the per-host counters of its governor, read without starting a new....
+func (s *Server) noiseStatus(w http.ResponseWriter, r *http.Request) {
+	g := egress.Current()
+	writeJSON(w, 200, map[string]any{"profile": g.Profile().Name, "hosts": g.Snapshot()})
 }

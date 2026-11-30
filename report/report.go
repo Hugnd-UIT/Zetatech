@@ -1,5 +1,4 @@
-// Package report renders a deliverable Markdown report from the exploration
-// graph: confirmed findings (with severity/evidence) (docs §15 P5).
+// Package report renders a deliverable Markdown report from the exploration graph: confirmed findings (with severity/ev....
 package report
 
 import (
@@ -21,17 +20,7 @@ type Input struct {
 	Findings    []*db.Node
 	Coverage    *db.CoverageLedger // nil when the task's coverage feature is off
 
-	// Quality carries the standalone findings-row data (poe level, verification
-	// state, the two attestations, both evidence versions and the reporter-written
-	// body) keyed by finding node id, from the report's single quality lookup. The
-	// exploration node payload has none of it; without this map every finding would
-	// render as an unqualified claim.
-	//
-	// Three states, deliberately distinct: an empty but non-nil map means the task
-	// has no standalone rows (nothing was assessed); a nil map means the lookup
-	// failed, which says nothing about the findings themselves; an entry means the
-	// row exists. Collapsing failure into absence would turn a database error into a
-	// statement about the finding.
+	// Quality carries the standalone findings-row data (poe level, verification state, the two attestations, both evidence....
 	Quality map[int64]db.FindingQuality
 }
 
@@ -66,7 +55,7 @@ var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, ""
 // Markdown renders the report.
 func Markdown(in Input) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Unnamed task"))
+	fmt.Fprintf(&b, "# Penetration Test Report â€” %s\n\n", nz(in.Title, "Unnamed task"))
 	fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(unspecified)"))
 	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
 
@@ -107,8 +96,7 @@ func Markdown(in Input) string {
 				fmt.Fprintf(&b, "**PoC / Evidence:**\n\n```\n%s\n```\n\n", f.PoC)
 			}
 			b.WriteString(qualityNarrative(f.Q)) // why it holds / what failed, only when written
-			// The same warning, from the same helper, that the findings export prints: a
-			// report written against older evidence is stale on both surfaces or on neither.
+			// The same warning, from the same helper, that the findings export prints: a report written against older evidence is s....
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
 			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
 		}

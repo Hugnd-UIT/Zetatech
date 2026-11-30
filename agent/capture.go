@@ -9,21 +9,21 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/db"
 	"github.com/Hugnd-UIT/Zetatech/intercept"
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/harness"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
-	"github.com/Hugnd-UIT/Zetatech/sidequestion"
+	"github.com/Hugnd-UIT/Zetatech/question"
 )
 
 // captureRun drives one agent turn and emits coalesced Activity records.
-func captureRun(ctx context.Context, opts agentcore.Options, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
-	session := agentcore.NewSession(opts)
+func captureRun(ctx context.Context, opts agent.Options, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
+	session := agent.NewSession(opts)
 	defer session.Close()
 	return captureRunSession(ctx, session, input, emit)
 }
 
 // captureRunSession runs input on an existing session and emits coalesced Activity records.
-func captureRunSession(ctx context.Context, session *agentcore.Session, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
+func captureRunSession(ctx context.Context, session *agent.Session, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
@@ -172,7 +172,7 @@ func captureRunSession(ctx context.Context, session *agentcore.Session, input st
 		case harness.KindResult:
 			if ev.Terminal != nil {
 				if ev.Terminal.Reason != harness.ReasonAbortedStreaming {
-					sidequestion.Finish(ctx, ev.Terminal.Messages)
+					question.Finish(ctx, ev.Terminal.Messages)
 				}
 				reply = ev.Terminal.Text
 				reason = ev.Terminal.Reason
@@ -242,7 +242,7 @@ func firstLine(s string, max int) string {
 		s = head
 	}
 	if utf8.RuneCountInString(s) > max {
-		s = string([]rune(s)[:max]) + "…"
+		s = string([]rune(s)[:max]) + "Ã¢â‚¬Â¦"
 	}
 	return s
 }

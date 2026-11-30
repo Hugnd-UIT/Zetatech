@@ -8,11 +8,11 @@ import (
 
 	"github.com/Hugnd-UIT/Zetatech/agent"
 	"github.com/Hugnd-UIT/Zetatech/db"
-	actool "github.com/Hugnd-UIT/Zetatech/lib/tool"
+	"github.com/Hugnd-UIT/Zetatech/lib/tool"
 )
 
 // hasSkillTool reports whether the packed tool set contains the Skill meta-tool.
-func hasSkillTool(tools []actool.CoreTool) bool {
+func hasSkillTool(tools []tool.CoreTool) bool {
 	for _, t := range tools {
 		if t.Name() == "Skill" {
 			return true
@@ -24,7 +24,7 @@ func hasSkillTool(tools []actool.CoreTool) bool {
 // TestAssembleVisibleSkill verifies a filesystem skill made visible to an agent is
 // packed into that agent's tool set (as the single Skill meta-tool) via the wired
 // ToolAugment hook. Skills live on disk under skillDir; visibility is a per-agent
-// (agent × skill_name) row keyed by the skill's directory name.
+// (agent Ã— skill_name) row keyed by the skill's directory name.
 func TestAssembleVisibleSkill(t *testing.T) {
 	dsn, _, err := db.DSN()
 	if err != nil {
@@ -64,7 +64,7 @@ func TestAssembleVisibleSkill(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pg.SetAgentSkillVisibility(ag.ID, orig) })
 
-	// before: skill not visible → no Skill meta-tool
+	// before: skill not visible â†’ no Skill meta-tool
 	extra, _, cleanup := agent.ToolAugment()(context.Background(), "planner")
 	cleanup()
 	if hasSkillTool(extra) {

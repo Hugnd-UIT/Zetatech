@@ -2,33 +2,24 @@ package llm
 
 import "encoding/json"
 
-// Compact boundaries make context compaction non-destructive: the full
-// conversation is retained in the message array, a boundary marker is inserted,
-// and only the messages from the last boundary onward are sent to the model
-// (the boundary marker itself is never sent — it only marks position).
+// Compact boundaries make context compaction non-destructive: the full conversation is retained in the message array, a....
 
-// BlockCompactBoundary marks a compaction point. A message consisting solely of
-// this block is a boundary marker; the summary that follows is a normal message.
+// BlockCompactBoundary marks a compaction point.
 const BlockCompactBoundary BlockType = "compact_boundary"
 
-// BoundaryMeta is the structured payload of a compact boundary. It records
-// why compaction ran and what it condensed, for diagnostics, analytics, and
-// transcript replay.
+// BoundaryMeta is the structured payload of a compact boundary.
 type BoundaryMeta struct {
-	// Trigger is what caused compaction: "auto" (proactive threshold),
-	// "reactive" (recovery from a prompt-too-long error), or "manual".
+	// Trigger is what caused compaction: "auto" (proactive threshold), "reactive" (recovery from a prompt-too-long error),....
 	Trigger string `json:"trigger,omitempty"`
 	// PreTokens is the token count just before compaction.
 	PreTokens int `json:"pre_tokens"`
 	// MessagesSummarized is how many messages were condensed into the summary.
 	MessagesSummarized int `json:"messages_summarized,omitempty"`
-	// ActiveSkills names the invoked skills re-injected verbatim after this
-	// boundary (diagnostics; the instructions themselves ride in the messages).
+	// ActiveSkills names the invoked skills re-injected verbatim after this boundary (diagnostics; the instructions themsel....
 	ActiveSkills []string `json:"active_skills,omitempty"`
 }
 
-// BoundaryMessage builds a compact-boundary marker carrying its metadata. It
-// carries no model-visible text (the marker is stripped before the API call).
+// BoundaryMessage builds a compact-boundary marker carrying its metadata.
 func BoundaryMessage(meta BoundaryMeta) Message {
 	payload, _ := json.Marshal(meta)
 	return Message{Role: RoleUser, Content: []ContentBlock{{
@@ -37,9 +28,7 @@ func BoundaryMessage(meta BoundaryMeta) Message {
 	}}}
 }
 
-// ParseBoundaryMeta extracts the metadata from a boundary marker. It accepts
-// both the structured object form and the legacy bare-integer form (which
-// encoded only the pre-compaction token count).
+// ParseBoundaryMeta extracts the metadata from a boundary marker.
 func ParseBoundaryMeta(m Message) (BoundaryMeta, bool) {
 	if !IsBoundaryMarker(m) {
 		return BoundaryMeta{}, false
@@ -71,9 +60,7 @@ func LastBoundaryIndex(msgs []Message) int {
 	return -1
 }
 
-// MessagesAfterBoundary returns the slice from the last boundary marker onward
-// (boundary marker included), or all messages if there is no boundary. This is
-// the post-compaction "working set"; everything before it is retained history.
+// MessagesAfterBoundary returns the slice from the last boundary marker onward (boundary marker included), or all messa....
 func MessagesAfterBoundary(msgs []Message) []Message {
 	i := LastBoundaryIndex(msgs)
 	if i < 0 {
@@ -82,11 +69,7 @@ func MessagesAfterBoundary(msgs []Message) []Message {
 	return msgs[i:]
 }
 
-// MessagesForAPI returns the messages actually sent to the model: the working
-// set after the last boundary, with boundary markers stripped (they are
-// position markers, not content) and any tool block left unpaired by the
-// boundary cut dropped (PairToolBlocks). The summary that follows a boundary is
-// kept.
+// MessagesForAPI returns the messages actually sent to the model: the working set after the last boundary, with boundar....
 func MessagesForAPI(msgs []Message) []Message {
 	working := MessagesAfterBoundary(msgs)
 	out := make([]Message, 0, len(working))
@@ -99,17 +82,7 @@ func MessagesForAPI(msgs []Message) []Message {
 	return PairToolBlocks(out)
 }
 
-// PairToolBlocks drops tool blocks left unpaired within msgs: a tool_result
-// whose tool_use is absent, or a tool_use whose tool_result is absent. The
-// working set is sliced at the last boundary, and that cut can fall inside a
-// tool exchange — leaving the post-boundary view starting with a tool_result
-// whose tool_use was summarized away (or ending with a tool_use whose result
-// is beyond the tail). Sent verbatim, the first makes the gateway 400 ("a
-// message with role 'tool' must be a response to a preceding message with
-// 'tool_calls'"). Well-formed histories have no unpaired blocks and pass through
-// unchanged; this also repairs a resumed transcript that already baked in an
-// orphan from an earlier compaction. Drops (not synthesizes), matching the
-// summarizer's pairForReplay.
+// PairToolBlocks drops tool blocks left unpaired within msgs: a tool_result whose tool_use is absent, or a tool_use who....
 func PairToolBlocks(msgs []Message) []Message {
 	useIDs := make(map[string]bool)
 	resIDs := make(map[string]bool)

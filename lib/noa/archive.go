@@ -6,22 +6,14 @@ import (
 )
 
 // Archiver writes a block's original content to durable storage.
-//
-// The interface keeps this package pure: noa decides WHAT to archive and
-// renders it, the host decides WHERE and performs the I/O. Unit tests use an
-// in-memory implementation.
 type Archiver interface {
-	// Write stores content for a block and returns its absolute path and the
-	// path relative to the archive root. It must be atomic: a partially written
-	// archive is worse than none, because the block that points at it will claim
-	// the originals are recoverable.
+	// Write stores content for a block and returns its absolute path and the path relative to the archive root.
 	Write(tier Tier, blockID, startRef, endRef string, content []byte) (abs, rel string, err error)
 	// Remove deletes an archive, used to roll back a failed batch.
 	Remove(abs string) error
 }
 
-// ArchiveEntry is one item in a tier-2/3 archive: either an absorbed block's
-// summary, or a loose message that was swept up with it.
+// ArchiveEntry is one item in a tier-2/3 archive: either an absorbed block's summary, or a loose message that was swept....
 type ArchiveEntry struct {
 	// Block is set for an absorbed lower-tier block.
 	Block *CompressionBlock
@@ -36,27 +28,19 @@ type ArchiveRenderInput struct {
 	BlockID   string
 	Tier      Tier
 	SessionID string
-	// CreatedAt is an RFC3339 timestamp supplied by the caller — this package
-	// does not read the clock.
+	// CreatedAt is an RFC3339 timestamp supplied by the caller â€” this package does not read the clock.
 	CreatedAt string
 	StartRef  string
 	EndRef    string
 	Topic     string
 	Summary   string
-	// Entries are in VIEW ORDER: absorbed block summaries and loose messages
-	// interleaved exactly as the model saw them, so a reader sees the shape of
-	// the conversation rather than a regrouped digest.
+	// Entries are in VIEW ORDER: absorbed block summaries and loose messages interleaved exactly as the model saw them, so....
 	Entries []ArchiveEntry
 	// OriginalTokens is the cost of what this archive replaces.
 	OriginalTokens int
 }
 
 // RenderArchive produces the markdown for one archive file.
-//
-// Content is written verbatim — no truncation, ever. Tool output is already
-// bounded upstream by the host's capture layer, and the archive is the only
-// path back to the originals: shortening it here would make the guarantee a
-// lie.
 func RenderArchive(in ArchiveRenderInput) []byte {
 	var b strings.Builder
 
@@ -94,7 +78,7 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 	}
 	b.WriteString("---\n\n")
 
-	fmt.Fprintf(&b, "# Archive %s · Tier %d · %s–%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
+	fmt.Fprintf(&b, "# Archive %s Â· Tier %d Â· %sâ€“%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
 	if s := strings.TrimSpace(in.Summary); s != "" {
 		b.WriteString("**Summary** (the version currently in effect in the context):\n\n")
 		for _, line := range strings.Split(s, "\n") {
@@ -106,9 +90,7 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 	}
 	b.WriteString("---\n\n")
 
-	// Tier 1 archives hold raw messages at level 2; tier 2/3 archives hold block
-	// entries at level 2 and demote loose messages to level 3, so the hierarchy
-	// stays readable.
+	// Tier 1 archives hold raw messages at level 2; tier 2/3 archives hold block entries at level 2 and demote loose messag....
 	msgLevel := "##"
 	if blockCount > 0 {
 		msgLevel = "###"
@@ -124,11 +106,9 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 	return []byte(b.String())
 }
 
-// writeBlockEntry renders an absorbed block: its summary plus both forms of the
-// path to its own archive. The relative one is for a human following links; the
-// absolute one is what a Read tool needs.
+// writeBlockEntry renders an absorbed block: its summary plus both forms of the path to its own archive.
 func writeBlockEntry(b *strings.Builder, blk CompressionBlock) {
-	fmt.Fprintf(b, "## %s · Tier %d · %s–%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
+	fmt.Fprintf(b, "## %s Â· Tier %d Â· %sâ€“%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
 	if blk.Topic != "" {
 		fmt.Fprintf(b, "**%s**\n\n", blk.Topic)
 	}
@@ -161,28 +141,27 @@ func writeMessageEntry(b *strings.Builder, m CoreMessage, ref, level string) {
 	}
 	switch m.ContentType {
 	case CTReasoning:
-		fmt.Fprintf(b, "%s %s · %s · thinking\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s Â· %s Â· thinking\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	case CTToolCall:
-		fmt.Fprintf(b, "%s %s · %s · tool_use · %s\n\n", level, label, m.Role, m.ToolName)
+		fmt.Fprintf(b, "%s %s Â· %s Â· tool_use Â· %s\n\n", level, label, m.Role, m.ToolName)
 		writeFenced(b, m.Text, "json")
 	case CTToolResult:
 		name := m.ToolName
 		if name == "" {
 			name = "tool"
 		}
-		fmt.Fprintf(b, "%s %s · tool_result · %s\n\n", level, label, name)
+		fmt.Fprintf(b, "%s %s Â· tool_result Â· %s\n\n", level, label, name)
 		writeFenced(b, m.Text, "")
 	default:
-		fmt.Fprintf(b, "%s %s · %s\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s Â· %s\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	}
 }
 
-// writeFenced wraps body in a code fence long enough to survive any fence the
-// body itself contains — tool output frequently includes markdown.
+// writeFenced wraps body in a code fence long enough to survive any fence the body itself contains â€” tool output freq....
 func writeFenced(b *strings.Builder, body, lang string) {
 	fence := "```"
 	for strings.Contains(body, fence) {
@@ -199,8 +178,7 @@ func writeFenced(b *strings.Builder, body, lang string) {
 	b.WriteString("\n\n")
 }
 
-// ArchiveFileName is the archive's basename: block id first so it is unique,
-// then the ref span so a human can locate it by eye.
+// ArchiveFileName is the archive's basename: block id first so it is unique, then the ref span so a human can locate it....
 func ArchiveFileName(blockID, startRef, endRef string) string {
 	return fmt.Sprintf("%s_%s-%s.md", blockID, startRef, endRef)
 }

@@ -6,10 +6,7 @@ import (
 	"strings"
 )
 
-// ValidateInput checks a raw JSON input against a minimal subset of JSON Schema
-// sufficient for tool inputs: object type, required properties, and per-property
-// primitive type checks (string/number/integer/boolean/array/object). It never
-// panics; a non-nil error means the input is invalid (FR-04.5, NFR-07).
+// ValidateInput checks a raw JSON input against a minimal subset of JSON Schema sufficient for tool inputs: object type....
 func ValidateInput(schema map[string]any, raw json.RawMessage) error {
 	if schema == nil {
 		return nil
@@ -43,7 +40,7 @@ func validateValue(schema map[string]any, v any, path string) error {
 		for key, val := range m {
 			ps, ok := props[key].(map[string]any)
 			if !ok {
-				continue // unknown property — tolerate
+				continue // unknown property â€” tolerate
 			}
 			if err := validateValue(ps, val, join(path, key)); err != nil {
 				return err

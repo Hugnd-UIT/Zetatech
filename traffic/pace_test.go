@@ -15,12 +15,12 @@ import (
 	"time"
 
 	"github.com/Hugnd-UIT/Zetatech/egress"
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 // startProxy runs a real recording proxy on a free loopback port and returns it
 // with its sink and URL. extra addons run after the recording sink.
-func startProxy(t *testing.T, extra ...mproxy.Addon) (*Traffic, *sink, string) {
+func startProxy(t *testing.T, extra ...proxy.Addon) (*Traffic, *sink, string) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -74,12 +74,12 @@ func proxyClient(t *testing.T, tr *Traffic, proxyURL string) *http.Client {
 
 // probe records the ClientConn of each request the proxy sees, after the sink.
 type probe struct {
-	mproxy.BaseAddon
+	proxy.BaseAddon
 	mu   sync.Mutex
 	conn map[string]string // "METHOD url" -> ClientConn.Id
 }
 
-func (p *probe) Requestheaders(f *mproxy.Flow) {
+func (p *probe) Requestheaders(f *proxy.Flow) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.conn == nil {
@@ -235,20 +235,20 @@ func TestSinkStripsAndMarks(t *testing.T) {
 	t.Cleanup(func() { egress.SetProfile(prev) })
 	egress.SetProfile(egress.Profile{Name: "off"})
 	s := &sink{}
-	flow := func(method, auth string, conn *mproxy.ClientConn) *mproxy.Flow {
+	flow := func(method, auth string, conn *proxy.ClientConn) *proxy.Flow {
 		u, _ := url.Parse("http://a.example/")
 		h := http.Header{}
 		if auth != "" {
 			h.Set("Proxy-Authorization", auth)
 		}
-		return &mproxy.Flow{Request: &mproxy.Request{Method: method, URL: u, Header: h}, ConnContext: &mproxy.ConnContext{ClientConn: conn}}
+		return &proxy.Flow{Request: &proxy.Request{Method: method, URL: u, Header: h}, ConnContext: &proxy.ConnContext{ClientConn: conn}}
 	}
-	f := flow(http.MethodGet, "Basic dXNlcjpwYXNz", &mproxy.ClientConn{}) // user:pass, not the marker
+	f := flow(http.MethodGet, "Basic dXNlcjpwYXNz", &proxy.ClientConn{}) // user:pass, not the marker
 	s.Requestheaders(f)
 	if f.Request.Header.Get("Proxy-Authorization") != "" || markedCount(s) != 0 {
 		t.Fatalf("foreign credentials: header %q, marks %d", f.Request.Header.Get("Proxy-Authorization"), markedCount(s))
 	}
-	conn := &mproxy.ClientConn{}
+	conn := &proxy.ClientConn{}
 	conn.Id[0] = 1
 	f = flow(http.MethodConnect, "Basic YXJ0ZXgtcGFjZTphcnRleC1wYWNl", conn) // artex-pace:artex-pace
 	s.Requestheaders(f)

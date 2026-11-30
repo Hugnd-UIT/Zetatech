@@ -1,10 +1,4 @@
-// Package rewrite is the engine of the capture proxy's rewrite rules: the rule
-// model, its validation, an immutable compiled snapshot, and the transformation
-// of one request or one response. It depends on neither the proxy, the traffic
-// index nor the database.
-//
-// Rules fail open and are not a security control: a rule that errors leaves the
-// message as it was.
+// Package rewrite is the engine of the capture proxy's rewrite rules: the rule model, its validation, an immutable comp....
 package rewrite
 
 import (
@@ -19,8 +13,7 @@ import (
 	"strings"
 )
 
-// Limits. The save-time ones make Validate fail; the run-time ones skip the
-// rule or fail it open.
+// Limits.
 const (
 	MaxBodySize    = 1 << 20 // run time: a larger body skips every rule that reads or rewrites it
 	MaxPatternSize = 1 << 10 // save time: a regex
@@ -51,15 +44,13 @@ const (
 	ActionSetStatus     = "set_status" // response
 )
 
-// HeaderMatcher matches a header by name. An empty ValueRegex tests presence;
-// otherwise one value of the header must match.
+// HeaderMatcher matches a header by name.
 type HeaderMatcher struct {
 	Name       string `json:"name"`
 	ValueRegex string `json:"value_regex,omitempty"`
 }
 
-// Matchers are combined with AND; an absent matcher is true. In the response
-// phase the request matchers see the request as it was sent to the target.
+// Matchers are combined with AND; an absent matcher is true.
 type Matchers struct {
 	Methods       []string        `json:"methods,omitempty"`         // case-insensitive
 	Host          string          `json:"host,omitempty"`            // host name without port: exact, or "*.suffix"
@@ -71,9 +62,7 @@ type Matchers struct {
 	RespBodyRegex string          `json:"resp_body_regex,omitempty"` // response
 }
 
-// Action is one step of a rule. Value is the new value (set_*) or the
-// replacement template (replace_*, regexp.Expand syntax: $1, ${name}).
-// Sensitive keeps Value out of the API, the trace and the rule snapshot.
+// Action is one step of a rule.
 type Action struct {
 	Type      string `json:"type"`
 	Name      string `json:"name,omitempty"`  // header actions
@@ -82,8 +71,7 @@ type Action struct {
 	Sensitive bool   `json:"sensitive,omitempty"`
 }
 
-// Rule is one rewrite rule. Within a rule the actions run in a fixed order:
-// method and URL, delete_header, set_header and replace_header, body, status.
+// Rule is one rewrite rule.
 type Rule struct {
 	ID       int64    `json:"id"`
 	Name     string   `json:"name"`
@@ -95,8 +83,7 @@ type Rule struct {
 	Note     string   `json:"note"`
 }
 
-// Validate reports the first reason a rule cannot be saved. The message never
-// contains an action value.
+// Validate reports the first reason a rule cannot be saved.
 func Validate(r Rule) error {
 	_, err := compileRule(r)
 	return err
@@ -236,8 +223,7 @@ func (c *compiledRule) compileMatchers(m Matchers) (err error) {
 	return err
 }
 
-// compileHost accepts an exact host name or a suffix glob "*.example.com",
-// which does not match example.com itself. No other wildcard, no port.
+// compileHost accepts an exact host name or a suffix glob "*.example.com", which does not match example.com itself.
 func compileHost(h string) (host string, glob bool, err error) {
 	h = strings.ToLower(strings.TrimSpace(h))
 	if strings.HasPrefix(h, "*.") {
@@ -282,8 +268,7 @@ func compileHeaderMatchers(field string, in []HeaderMatcher) ([]headerMatcher, e
 	return out, nil
 }
 
-// parseStatus reads a code ("404") or a class ("4xx"), the syntax of the
-// traffic list's status filter.
+// parseStatus reads a code ("404") or a class ("4xx"), the syntax of the traffic list's status filter.
 func parseStatus(s string) (statusRange, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if len(s) != 3 || s[0] < '1' || s[0] > '5' {
@@ -360,8 +345,7 @@ func requiredPattern(expr string) (*regexp.Regexp, error) {
 	return compilePattern("regex", expr)
 }
 
-// headerTarget refuses the headers a rule must not write: the framing and
-// destination ones net/http owns, and the hop-by-hop ones.
+// headerTarget refuses the headers a rule must not write: the framing and destination ones net/http owns, and the hop-b....
 func headerTarget(name string) (string, error) {
 	if !validToken(name) {
 		return "", errors.New("invalid header name")
@@ -401,8 +385,7 @@ func validToken(s string) bool {
 	return true
 }
 
-// parsePathQuery parses a path and query. Only those two parts of a URL are
-// ever rewritten, so a rule cannot change the scheme, the host or the port.
+// parsePathQuery parses a path and query.
 func parsePathQuery(s string) (*url.URL, bool) {
 	if !strings.HasPrefix(s, "/") {
 		return nil, false
@@ -411,8 +394,7 @@ func parsePathQuery(s string) (*url.URL, bool) {
 	return u, err == nil
 }
 
-// bodyAllowedForStatus is net/http's unexported rule: 1xx, 204 and 304
-// responses carry no body.
+// bodyAllowedForStatus is net/http's unexported rule: 1xx, 204 and 304 responses carry no body.
 func bodyAllowedForStatus(status int) bool {
 	return !(status >= 100 && status <= 199) && status != 204 && status != 304
 }

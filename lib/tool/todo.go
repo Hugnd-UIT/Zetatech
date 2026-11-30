@@ -25,8 +25,7 @@ type Todo struct {
 	Status  TodoStatus `json:"status"`
 }
 
-// TodoStore holds the current todo list across tool calls. It is safe for
-// concurrent reads; the host can inspect progress via List.
+// TodoStore holds the current todo list across tool calls.
 type TodoStore struct {
 	mu    sync.Mutex
 	items []Todo
@@ -48,12 +47,11 @@ func (s *TodoStore) set(items []Todo) {
 	s.mu.Unlock()
 }
 
-// Tool returns the TodoWrite tool bound to this store. The agent uses it to
-// plan and track multi-step work; each call replaces the whole list.
+// Tool returns the TodoWrite tool bound to this store.
 func (s *TodoStore) Tool() CoreTool {
 	return Build(Spec{
 		Name:        "TodoWrite",
-		Description: "Records and updates a structured todo list for the current task. Use it to plan multi-step work and to mark progress — replace the whole list each call, marking exactly one item in_progress while working.",
+		Description: "Records and updates a structured todo list for the current task. Use it to plan multi-step work and to mark progress â€” replace the whole list each call, marking exactly one item in_progress while working.",
 		Prompt:      "status is one of: pending, in_progress, completed. Keep the list current: mark a task completed as soon as it's done; don't batch completions.",
 		Schema: map[string]any{
 			"type": "object",
@@ -85,9 +83,7 @@ func (s *TodoStore) Tool() CoreTool {
 				return Result{}, err
 			}
 			s.set(in.Todos)
-			// Ack only — the list itself is visible in the model's own tool_use
-			// input and is re-surfaced on demand via the todo system-reminder
-			// (harness). Mirrors claude-code's TodoWrite result.
+			// Ack only â€” the list itself is visible in the model's own tool_use input and is re-surfaced on demand via the todo s....
 			return Text(todoAck), nil
 		},
 	})
@@ -95,8 +91,7 @@ func (s *TodoStore) Tool() CoreTool {
 
 const todoAck = "Todos have been modified successfully. Keep the todo list current and continue with the tasks."
 
-// RenderTodoReminder renders the todo list for the system-reminder body, one
-// numbered item per line ("N. [status] content"). Returns "" for an empty list.
+// RenderTodoReminder renders the todo list for the system-reminder body, one numbered item per line ("N.
 func RenderTodoReminder(todos []Todo) string {
 	if len(todos) == 0 {
 		return ""

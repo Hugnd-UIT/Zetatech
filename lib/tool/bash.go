@@ -14,9 +14,7 @@ import (
 	"github.com/Hugnd-UIT/Zetatech/lib/permission"
 )
 
-// catastrophicBash matches a small set of irreversibly destructive commands
-// that are hard-denied regardless of mode (NFR-10). This is a safety floor, not
-// a full sandbox — hosts should still gate Bash via CanUseTool.
+// catastrophicBash matches a small set of irreversibly destructive commands that are hard-denied regardless of mode (NF....
 var catastrophicBash = []*regexp.Regexp{
 	regexp.MustCompile(`\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rf][a-zA-Z]*\s+(-[a-zA-Z]+\s+)*/(\s|$)`), // rm -rf /
 	regexp.MustCompile(`:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;`),                               // fork bomb
@@ -24,19 +22,17 @@ var catastrophicBash = []*regexp.Regexp{
 	regexp.MustCompile(`\bdd\b[^\n]*\bof=/dev/(sd|nvme|hd)`),                                       // overwrite a disk
 }
 
-// disallowedAutoBackground lists commands that must never be silently moved to
-// the background on timeout.
+// disallowedAutoBackground lists commands that must never be silently moved to the background on timeout.
 var disallowedAutoBackground = []string{"sleep"}
 
-// NewBash builds the Bash tool: run a shell command with a timeout, optionally in
-// the background.
+// NewBash builds the Bash tool: run a shell command with a timeout, optionally in the background.
 func NewBash() CoreTool {
 	props := map[string]any{
 		"command":    map[string]any{"type": "string", "description": "The shell command to execute."},
 		"timeout_ms": map[string]any{"type": "integer", "description": "Timeout in ms (default 120000, max 600000)."},
 	}
 	desc := "Executes a shell command in the working directory and returns combined stdout and stderr. Use for running tests, builds, package managers, and git. Prefer the dedicated file tools for file work."
-	prompt := "The command runs through the shell, so you are not limited to one command: chain steps with && or ;, use pipes, and pass multi-line scripts or heredocs. For anything beyond a simple one-liner — loops, parsing, string/JSON handling, HTTP logic, computation — prefer writing a short script (Python, Node, shell, etc.) and executing it (e.g. via a heredoc or by writing a file then running it) rather than forcing everything into a single command. A timeout (default 120s, max 600s) applies. Avoid commands needing interactive input."
+	prompt := "The command runs through the shell, so you are not limited to one command: chain steps with && or ;, use pipes, and pass multi-line scripts or heredocs. For anything beyond a simple one-liner â€” loops, parsing, string/JSON handling, HTTP logic, computation â€” prefer writing a short script (Python, Node, shell, etc.) and executing it (e.g. via a heredoc or by writing a file then running it) rather than forcing everything into a single command. A timeout (default 120s, max 600s) applies. Avoid commands needing interactive input."
 	if !BackgroundTasksDisabled() {
 		props["run_in_background"] = map[string]any{
 			"type":        "boolean",
@@ -99,8 +95,7 @@ func runBash(ctx context.Context, input json.RawMessage, tc *ToolContext) (Resul
 	return runBashSync(ctx, tc, in.Command, timeout)
 }
 
-// runBashManaged runs the command through the task manager, supporting explicit
-// background launch and timeout auto-backgrounding.
+// runBashManaged runs the command through the task manager, supporting explicit background launch and timeout auto-back....
 func runBashManaged(ctx context.Context, tc *ToolContext, command string, timeout time.Duration, explicitBG bool) (Result, error) {
 	spec := SpawnSpec{Command: command, Kind: KindBash, WorkingDir: tc.WorkingDir, Description: short(command), Env: tc.Env}
 
@@ -150,8 +145,7 @@ func runBashManaged(ctx context.Context, tc *ToolContext, command string, timeou
 	return Errorf(Capture(tc, out) + fmt.Sprintf("\n\n[command timed out after %s]", timeout)), nil
 }
 
-// runBashSync is the original blocking implementation, used when no task manager
-// is available (background execution disabled).
+// runBashSync is the original blocking implementation, used when no task manager is available (background execution dis....
 func runBashSync(ctx context.Context, tc *ToolContext, command string, timeout time.Duration) (Result, error) {
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -189,8 +183,7 @@ func runBashSync(ctx context.Context, tc *ToolContext, command string, timeout t
 	return Text(out), nil
 }
 
-// autoBackgroundAllowed reports whether a timed-out command may be moved to the
-// background instead of being killed.
+// autoBackgroundAllowed reports whether a timed-out command may be moved to the background instead of being killed.
 func autoBackgroundAllowed(command string) bool {
 	fields := strings.Fields(command)
 	if len(fields) == 0 {

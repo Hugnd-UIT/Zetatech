@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Hugnd-UIT/Zetatech/lib/agentcore"
+	"github.com/Hugnd-UIT/Zetatech/lib/agent"
 	"github.com/Hugnd-UIT/Zetatech/lib/harness"
 	"github.com/Hugnd-UIT/Zetatech/lib/llm"
-	"github.com/Hugnd-UIT/Zetatech/lib/noaadapter"
+	"github.com/Hugnd-UIT/Zetatech/lib/noa-adapter"
 )
 
 // A worker whose protected context exceeds a tiny NOA window ends with
@@ -45,7 +45,7 @@ func (p *countingProvider) Complete(context.Context, llm.CompletionRequest) (llm
 }
 
 // withNoaEnable swaps the noaadapter.Enable seam for the duration of a test.
-func withNoaEnable(t *testing.T, fn func(*agentcore.Options, noaadapter.Options) error) {
+func withNoaEnable(t *testing.T, fn func(*agent.Options, noaadapter.Options) error) {
 	t.Helper()
 	prev := noaEnable
 	noaEnable = fn
@@ -55,15 +55,15 @@ func withNoaEnable(t *testing.T, fn func(*agentcore.Options, noaadapter.Options)
 func TestEnableNoaUsesConfiguredWindow(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		compaction func() *agentcore.Options
+		compaction func() *agent.Options
 		want       int
 	}{
-		{"configured", func() *agentcore.Options { return &agentcore.Options{Compaction: compactionConfig(32000)} }, 32000},
-		{"default", func() *agentcore.Options { return &agentcore.Options{} }, defaultWindowK * 1000},
+		{"configured", func() *agent.Options { return &agent.Options{Compaction: compactionConfig(32000)} }, 32000},
+		{"default", func() *agent.Options { return &agent.Options{} }, defaultWindowK * 1000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got noaadapter.Options
-			withNoaEnable(t, func(opts *agentcore.Options, o noaadapter.Options) error {
+			withNoaEnable(t, func(opts *agent.Options, o noaadapter.Options) error {
 				got = o
 				return noaadapter.Enable(opts, o)
 			})
@@ -136,10 +136,10 @@ func TestNoaBudgetRefusesIrreducibleRequestBeforeTransport(t *testing.T) {
 }
 
 func TestEnableNoaFailureKeepsBuiltInCompaction(t *testing.T) {
-	withNoaEnable(t, func(*agentcore.Options, noaadapter.Options) error { return errors.New("archive dir unusable") })
+	withNoaEnable(t, func(*agent.Options, noaadapter.Options) error { return errors.New("archive dir unusable") })
 	inner := &countingProvider{}
 	compaction := compactionConfig(32000)
-	opts := &agentcore.Options{Compaction: compaction, Provider: inner}
+	opts := &agent.Options{Compaction: compaction, Provider: inner}
 	var warns []string
 	enableNoa(opts, func() bool { return true }, t.TempDir(), "noa-fail", func(m string) { warns = append(warns, m) })
 

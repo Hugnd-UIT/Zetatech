@@ -20,36 +20,30 @@ type CompressRange struct {
 // ApplyInput is one Compress tool call, resolved against the current view.
 type ApplyInput struct {
 	Ranges []CompressRange
-	// Messages is the view the model was looking at — the same array its refs
-	// were resolved against. Re-deriving it here would risk a different array
-	// and therefore a misaligned range.
+	// Messages is the view the model was looking at â€” the same array its refs were resolved against.
 	Messages []CoreMessage
 	State    CompressionState
 	Config   Config
 	// CallID is the tool_use id of this Compress call.
 	CallID string
-	// Archiver persists the originals. Required: a block may not exist without
-	// its archive.
+	// Archiver persists the originals.
 	Archiver Archiver
 	// CreatedAt is an RFC3339 timestamp; this package does not read the clock.
 	CreatedAt string
-	// Now is the block's creation time as a Unix timestamp, supplied for the
-	// same reason.
+	// Now is the block's creation time as a Unix timestamp, supplied for the same reason.
 	Now int64
 	// CountTokens overrides the built-in estimator.
 	CountTokens TokenCountFn
 }
 
-// ApplyResult reports what happened. Errors and warnings are model-facing: they
-// are how it learns to correct a malformed request.
+// ApplyResult reports what happened.
 type ApplyResult struct {
 	State            CompressionState
 	BlocksCreated    []CompressionBlock
 	TokensCompressed int
 	Errors           []string
 	Warnings         []string
-	// SurvivingBlockIDs are higher-tier blocks that stayed active inside a
-	// requested range. Reported so the model understands why they remain.
+	// SurvivingBlockIDs are higher-tier blocks that stayed active inside a requested range.
 	SurvivingBlockIDs []string
 }
 
@@ -65,15 +59,6 @@ type rangeEntry struct {
 func jsLen(s string) int { return utf8.RuneCountInString(s) }
 
 // ApplyCompression turns one Compress call into blocks.
-//
-// Order matters and is enforced by the structure below:
-//
-//	resolve boundaries → detect in-batch overlap → the atomic size gate
-//	→ build each block in memory → write every archive → only then mutate state
-//
-// The archive write happens BEFORE any state change so a failed write leaves
-// nothing behind: a block whose originals were never persisted would claim
-// recoverability it cannot deliver.
 func ApplyCompression(in ApplyInput) ApplyResult {
 	ensureMaps(&in.State)
 	res := ApplyResult{State: in.State}
@@ -106,9 +91,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 		}
 	}
 
-	// ---- Stage B: in-batch overlap. First come, first served; a later range
-	// that starts inside an accepted one is skipped rather than silently
-	// double-covering the same messages.
+	// ---- Stage B: in-batch overlap.
 	order := make([]int, 0, len(entries))
 	for i, e := range entries {
 		if e.err == nil {
@@ -123,7 +106,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 		if entries[i].resolved.StartIndex <= acceptedMax {
 			entries[i].skipped = true
 			res.Warnings = append(res.Warnings, fmt.Sprintf(
-				"Skipped range (%s..%s) — overlaps an earlier range in the batch; the earlier range takes precedence. Keep ranges disjoint.",
+				"Skipped range (%s..%s) â€” overlaps an earlier range in the batch; the earlier range takes precedence. Keep ranges disjoint.",
 				entries[i].req.StartRef, entries[i].req.EndRef))
 			continue
 		}
@@ -173,8 +156,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 		return res
 	}
 
-	// ---- Stage E: persist. Any failure rolls the whole batch back, including
-	// the archives already written.
+	// ---- Stage E: persist.
 	var writtenPaths []string
 	for i := range built {
 		b := &built[i].block
@@ -184,7 +166,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 				_ = in.Archiver.Remove(p)
 			}
 			res.Errors = append(res.Errors, fmt.Sprintf(
-				"Failed to archive %s: %v. No blocks were created — the originals must be on disk before they leave the context.",
+				"Failed to archive %s: %v. No blocks were created â€” the originals must be on disk before they leave the context.",
 				b.BlockID, err))
 			return ApplyResult{State: in.State, Errors: res.Errors, Warnings: res.Warnings}
 		}
@@ -206,9 +188,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 	working.Stats.CompressionCount += len(res.BlocksCreated)
 	working.Stats.TokensCompressed += res.TokensCompressed
 
-	// Clearing the growth baselines is not bookkeeping tidiness: without it the
-	// next turn compares against the pre-compression figure, decides the context
-	// grew, and replays the nudge the model just acted on.
+	// Clearing the growth baselines is not bookkeeping tidiness: without it the next turn compares against the pre-compress....
 	working.Nudge.LastPerMessageNudgeTokens = 0
 	working.Nudge.LastNudgeShownTokens = 0
 	working.Nudge.LastShownByTier = map[Tier]int{}
@@ -218,10 +198,6 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 }
 
 // checkSizeGate enforces the per-batch character floor atomically.
-//
-// Rejecting the batch whole rather than range-by-range is deliberate: a model
-// that gets a partial success has no way to tell which half landed, and tends
-// to resubmit the entire batch.
 func checkSizeGate(entries []rangeEntry, in ApplyInput, count TokenCountFn,
 	unknownCount, consumedCount, resolvable int) (string, bool) {
 	minChars := in.Config.Compress.MinCompressRange
@@ -236,8 +212,7 @@ func checkSizeGate(entries []rangeEntry, in ApplyInput, count TokenCountFn,
 			continue
 		}
 		if e.resolved.Kind == BoundaryBlock {
-			// Block ranges compress summaries, which are short by construction;
-			// holding them to a raw-content floor would make tier 2/3 unreachable.
+			// Block ranges compress summaries, which are short by construction; holding them to a raw-content floor would make tier....
 			hasBlockBoundary = true
 			continue
 		}
@@ -251,19 +226,18 @@ func checkSizeGate(entries []rangeEntry, in ApplyInput, count TokenCountFn,
 		return "", false
 	}
 
-	// Which rejection text the model gets matters — it is the only signal it has
-	// about what to do differently.
+	// Which rejection text the model gets matters â€” it is the only signal it has about what to do differently.
 	switch {
 	case resolvable == 0 && consumedCount == 0 && unknownCount > 0:
 		return fmt.Sprintf(
-			"None of the %d requested range(s) resolved — every ref is unknown to this session. "+
+			"None of the %d requested range(s) resolved â€” every ref is unknown to this session. "+
 				"Refs are per-session snapshots, assigned once when a message is first rendered; no compression "+
 				"reassigns them, so an unknown ref cannot have come from an earlier compression here. "+
 				"Use the refs shown in the <noa-ref> tags of the current context. %s",
 			len(in.Ranges), refGateDiagnostics(in.State, len(in.Ranges), unknownCount)), true
 	case consumedCount > 0:
 		return fmt.Sprintf(
-			"Every requested range is already compressed — its content is covered by an active block. %s %s",
+			"Every requested range is already compressed â€” its content is covered by an active block. %s %s",
 			liveHint(in.State), refGateDiagnostics(in.State, len(in.Ranges), unknownCount)), true
 	default:
 		n := 0
@@ -279,8 +253,7 @@ func checkSizeGate(entries []rangeEntry, in ApplyInput, count TokenCountFn,
 	}
 }
 
-// refGateDiagnostics gives the model concrete numbers instead of leaving it to
-// guess how far off its refs were.
+// refGateDiagnostics gives the model concrete numbers instead of leaving it to guess how far off its refs were.
 func refGateDiagnostics(state CompressionState, requested, unknown int) string {
 	highest := HighestUsedIndex(state.MessageRefs)
 	return fmt.Sprintf("[diagnostics: session highest ref=%s, unknown ranges in request=%d/%d, session history=%d compression(s), %d block(s)]",
@@ -305,8 +278,7 @@ func findMessage(msgs []CoreMessage, id string) *CoreMessage {
 	return nil
 }
 
-// buildBlock turns one resolved range into a block and its archive content,
-// without touching durable state.
+// buildBlock turns one resolved range into a block and its archive content, without touching durable state.
 func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in ApplyInput,
 	count TokenCountFn, preExisting map[string]bool) (CompressionBlock, []byte, []string, []string, error) {
 
@@ -315,8 +287,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	msgs := in.Messages
 	cfg := in.Config
 
-	// (1) Widen so no tool exchange or reasoning run is cut in half. Block
-	// ranges already sit on summary anchors, so only message ranges need it.
+	// (1) Widen so no tool exchange or reasoning run is cut in half.
 	start, end := r.StartIndex, r.EndIndex
 	messageIDs := r.MessageIDs
 	nested := r.NestedBlockIDs
@@ -341,8 +312,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	tier := DecideTier(adjusted, *state, cfg)
 	surviving = tier.SurvivingBlockIDs
 
-	// (3) Effective coverage: the range itself plus everything the absorbed
-	// blocks already covered.
+	// (3) Effective coverage: the range itself plus everything the absorbed blocks already covered.
 	effective := map[string]bool{}
 	for _, id := range messageIDs {
 		effective[id] = true
@@ -400,8 +370,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 			len(hitProtected), strings.Join(hitProtected, ", ")))
 	}
 
-	// (6) Turn integrity: never leave a visible tool call whose reasoning run
-	// was compressed away.
+	// (6) Turn integrity: never leave a visible tool call whose reasoning run was compressed away.
 	kept, withdrawn := WithdrawSplitTurns(msgs, direct)
 	if len(withdrawn) > 0 {
 		direct = kept
@@ -422,17 +391,16 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	// (7) Everything in the range is already covered.
 	if r.Kind != BoundaryBlock && len(direct) == 0 && len(consumedBlocks) > 0 {
 		return CompressionBlock{}, nil, warnings, surviving, fmt.Errorf(
-			"Range contains no new content — it is already covered by blocks %s..%s. "+
+			"Range contains no new content â€” it is already covered by blocks %s..%s. "+
 				"To consolidate them, pass their block ids as startId/endId instead.",
 			consumedBlocks[0].BlockID, consumedBlocks[len(consumedBlocks)-1].BlockID)
 	}
 
-	// (8) The terminal-tier guard: absorbing terminal blocks into another
-	// terminal block with no new content reclaims nothing.
+	// (8) The terminal-tier guard: absorbing terminal blocks into another terminal block with no new content reclaims nothing.
 	if IsTerminalRewrite(tier, len(direct), cfg) {
 		maxT := cfg.Tiers.MaxTier
 		return CompressionBlock{}, nil, warnings, surviving, fmt.Errorf(
-			"Tier %d is the terminal layer — re-summarizing T%d blocks into another T%d block reclaims nothing. "+
+			"Tier %d is the terminal layer â€” re-summarizing T%d blocks into another T%d block reclaims nothing. "+
 				"Compress a lower tier, or include new uncompressed messages in the range.", maxT, maxT, maxT)
 	}
 
@@ -491,12 +459,11 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	return blk, content, warnings, surviving, nil
 }
 
-// validateSummary enforces the summary bounds. The messages are model-facing
-// corrections, so they say what to do, not just what went wrong.
+// validateSummary enforces the summary bounds.
 func validateSummary(req CompressRange, cfg Config, directCount, consumedCount int) error {
 	s := strings.TrimSpace(req.Summary)
 	if s == "" {
-		return fmt.Errorf("Summary is empty — provide a meaningful summary of the compressed range.")
+		return fmt.Errorf("Summary is empty â€” provide a meaningful summary of the compressed range.")
 	}
 	n := jsLen(s)
 	if n < cfg.Compress.MinSummaryLength {
@@ -508,17 +475,16 @@ func validateSummary(req CompressRange, cfg Config, directCount, consumedCount i
 		maxChars = *req.SummaryMaxChars
 	}
 	if n > maxChars {
-		return fmt.Errorf("Summary too long (%d chars, max %d). Strip noise — keep critical paths, decisions, errors, and code references. "+
-			"Or pass summaryMaxChars to increase the limit — don't lose critical info just to fit.", n, maxChars)
+		return fmt.Errorf("Summary too long (%d chars, max %d). Strip noise â€” keep critical paths, decisions, errors, and code references. "+
+			"Or pass summaryMaxChars to increase the limit â€” don't lose critical info just to fit.", n, maxChars)
 	}
 	if directCount == 0 && consumedCount == 0 {
-		return fmt.Errorf("Range contains no compressible messages — all are already covered by active blocks or protected.")
+		return fmt.Errorf("Range contains no compressible messages â€” all are already covered by active blocks or protected.")
 	}
 	return nil
 }
 
-// archiveEntries renders the range in VIEW ORDER: absorbed block summaries and
-// loose messages interleaved exactly as the model saw them.
+// archiveEntries renders the range in VIEW ORDER: absorbed block summaries and loose messages interleaved exactly as th....
 func archiveEntries(msgs []CoreMessage, start, end int, direct map[string]bool,
 	consumed []CompressionBlock, state CompressionState) []ArchiveEntry {
 
@@ -534,8 +500,7 @@ func archiveEntries(msgs []CoreMessage, start, end int, direct map[string]bool,
 				blk := b
 				out = append(out, ArchiveEntry{Block: &blk})
 			}
-			// A summary of a block we did NOT absorb (higher tier) is skipped:
-			// it stays active, so its content is not ours to archive.
+			// A summary of a block we did NOT absorb (higher tier) is skipped: it stays active, so its content is not ours to archive.
 			continue
 		}
 		if !direct[m.ID] {
@@ -547,8 +512,7 @@ func archiveEntries(msgs []CoreMessage, start, end int, direct map[string]bool,
 	return out
 }
 
-// sortedByRef orders ids by their ref number, so archives and block spans read
-// chronologically. Ids without a ref sort last, stably.
+// sortedByRef orders ids by their ref number, so archives and block spans read chronologically.
 func sortedByRef(set map[string]bool, refs MessageRefMap) []string {
 	out := make([]string, 0, len(set))
 	for id := range set {
@@ -572,9 +536,7 @@ func refIndexOf(id string, refs MessageRefMap) int {
 	return n
 }
 
-// refSpan reports the block's ACTUAL coverage, derived from the ids it ended up
-// with rather than the refs the model asked for. Reporting the request would
-// let the model's ledger drift from what was really compressed.
+// refSpan reports the block's ACTUAL coverage, derived from the ids it ended up with rather than the refs the model ask....
 func refSpan(ids []string, refs MessageRefMap) (string, string) {
 	lo, hi := "", ""
 	loN, hiN := MaxRefIndex+1, -1
