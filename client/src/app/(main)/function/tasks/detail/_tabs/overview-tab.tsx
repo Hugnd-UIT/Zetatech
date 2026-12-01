@@ -751,7 +751,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <CoinsIcon className="size-4 text-amber-500" /> {t("LLM token usage")}
+            <CoinsIcon className="size-4 text-amber-500" /> {t("LLM usage")}
             <span className="text-muted-foreground text-xs font-normal">
               {totals.calls > 0
                 ? t("(per model, {count} calls in total)", { count: totals.calls })
@@ -772,7 +772,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
                   <span className="font-semibold">{formatTokens(totals.output)}</span>
                 </span>
                 <span className="tabular-nums">
-                  <span className="text-muted-foreground">{t("Cache read")} </span>
+                  <span className="text-muted-foreground">{t("Cache hits")} </span>
                   <span className="font-semibold">{formatTokens(totals.cacheRead)}</span>
                 </span>
                 <span className="tabular-nums">
@@ -789,7 +789,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
                       <th className="py-1.5 pr-3 text-right font-medium">{t("Calls")}</th>
                       <th className="py-1.5 pr-3 text-right font-medium">{t("Input")}</th>
                       <th className="py-1.5 pr-3 text-right font-medium">{t("Output")}</th>
-                      <th className="py-1.5 pr-3 text-right font-medium">{t("Cache read")}</th>
+                      <th className="py-1.5 pr-3 text-right font-medium">{t("Cache hits")}</th>
                       <th className="py-1.5 text-right font-medium">{t("Hit rate")}</th>
                     </tr>
                   </thead>
@@ -1058,7 +1058,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Stat label={t("Open intents")} value={open.length} icon={ShieldCheckIcon} sub={t("frontier open")} />
-        <Stat label={t("Confirmed findings")} value={ownFindings.length} icon={BugIcon} sub={t("this task")} />
+        <Stat label={t("Findings")} value={ownFindings.length} icon={BugIcon} sub={t("this task")} />
         <Stat
           label={t("Total intents")}
           value={intents.length}

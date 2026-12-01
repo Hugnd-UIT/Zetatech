@@ -77,7 +77,7 @@ export default function SetupPage() {
         <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
             <h2 className="text-2xl font-medium tracking-tight">
-              {closed ? t("Cannot confirm initialization state") : t("Set initial password")}
+              {closed ? t("Cannot confirm initialization state") : t("Setup")}
             </h2>
             <p className="mx-auto max-w-xl text-muted-foreground">
               {closed
@@ -85,7 +85,7 @@ export default function SetupPage() {
                     "The backend or database is temporarily unavailable. To avoid overwriting a password already set on this instance, setup is temporarily closed — restore the service and try again.",
                   )
                 : t(
-                    "First time using ZETATECH? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)",
+                    "First time using ZETATECH? Enter the token, then set a password for the account",
                   )}
             </p>
           </div>
@@ -100,12 +100,12 @@ export default function SetupPage() {
           ) : (
             <form onSubmit={submit} className="flex flex-col gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="setup-token">{t("Setup token")}</Label>
+                <Label htmlFor="setup-token">{t("Token")}</Label>
                 <Input
                   id="setup-token"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
-                  placeholder={t("Printed in the server log at startup")}
+                  placeholder={t("Get token in server logs")}
                   autoFocus
                   autoComplete="off"
                 />
@@ -118,7 +118,7 @@ export default function SetupPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t("At least 12 characters")}
+                  placeholder={t("Enter the password")}
                   autoComplete="new-password"
                 />
               </div>
@@ -142,11 +142,11 @@ export default function SetupPage() {
                 className="w-full"
                 disabled={loading || !token.trim() || !password || !confirm}
               >
-                {loading ? t("Saving...") : t("Set password and sign in")}
+                {loading ? t("Saving...") : t("Sign in")}
               </Button>
 
               <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                {t("Traffic capture is off by default. Enable it in System settings after setup if you need provable HTTP findings — captured traffic is required for findings to prove goals.")}
+                {t("Traffic capture is off by default. Enable it in system settings after setup if you need provable HTTP findings — captured traffic is required for findings to prove goals.")}
               </p>
             </form>
           )}

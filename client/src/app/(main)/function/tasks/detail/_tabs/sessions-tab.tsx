@@ -1558,7 +1558,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {t("Input {input} · Output {output} · Cache read {cacheRead} · Cache write {cacheWrite}", {
+                  {t("Input {input} · Output {output} · Cache hits {cacheRead} · Cache write {cacheWrite}", {
                     input: taskTokens.input_tokens.toLocaleString(intlLocale),
                     output: taskTokens.output_tokens.toLocaleString(intlLocale),
                     cacheRead: taskTokens.cache_read_tokens.toLocaleString(intlLocale),
@@ -1751,7 +1751,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {t("Input {input} · Output {output} · Cache read {cacheRead} · Cache write {cacheWrite}", {
+                      {t("Input {input} · Output {output} · Cache hits {cacheRead} · Cache write {cacheWrite}", {
                         input: activeTokens.input_tokens.toLocaleString(intlLocale),
                         output: activeTokens.output_tokens.toLocaleString(intlLocale),
                         cacheRead: activeTokens.cache_read_tokens.toLocaleString(intlLocale),

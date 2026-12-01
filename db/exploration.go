@@ -100,7 +100,7 @@ type Activity struct {
 	Detail    string          `json:"-"` // full blob; lazy-loaded, omitted from list payloads
 	Metadata  json.RawMessage `json:"metadata,omitempty"`
 	CreatedAt time.Time       `json:"created_at"`
-	// Token usage — set only on the terminal kind='result' record; nil elsewhere.
+	// Usage — set only on the terminal kind='result' record; nil elsewhere.
 	InputTokens      *int  `json:"input_tokens,omitempty"`
 	OutputTokens     *int  `json:"output_tokens,omitempty"`
 	CacheReadTokens  *int  `json:"cache_read_tokens,omitempty"`

@@ -177,7 +177,7 @@ function mockReport(_task?: string): string {
 
 ## Overview
 - Scope: acme.com (incl. www / admin / api / shop / vpn subdomains)
-- Confirmed findings: 6 (High 3 · Medium 3 · Low 2)
+- Findings: 6 (High 3 · Medium 3 · Low 2)
 - Engine mode: exploring
 
 ## Key findings

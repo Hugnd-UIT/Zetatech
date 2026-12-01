@@ -66,7 +66,7 @@ For each confirmed root cause, grep the whole codebase for the same pattern; eve
 ## Recording
 
 - Inventory, dispositions, and the sweep table land as artifacts in the task work dir; key conclusions become facts so later intents inherit them.
-- Confirmed findings go through report_finding, each with its PoC, measured impact, and proof basis.
+- Findings go through report_finding, each with its PoC, measured impact, and proof basis.
 - Zero confirmed findings is a valid outcome: deliver the coverage statement (which classes were hunted, by which method, across which surfaces, with what result).
 
 ---

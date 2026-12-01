@@ -837,7 +837,7 @@ function ProfileSheet({
               [
                 ["input", t("Input price")],
                 ["output", t("Output price")],
-                ["cacheRead", t("Cache read price")],
+                ["cacheRead", t("Cache hits price")],
                 ["cacheWrite", t("Cache write price")],
               ] as const
             ).map(([key, label]) => (

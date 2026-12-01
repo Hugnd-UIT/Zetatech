@@ -324,7 +324,7 @@ function Judge() {
               <Stat label={t("Approval calls")} value={usage.calls.toLocaleString(intlLocale)} />
               <Stat label={t("Input tokens")} value={formatTokens(usage.input_tokens)} />
               <Stat label={t("Output tokens")} value={formatTokens(usage.output_tokens)} />
-              <Stat label={t("Cache read")} value={formatTokens(usage.cache_read_tokens)} />
+              <Stat label={t("Cache hits")} value={formatTokens(usage.cache_read_tokens)} />
               <Stat label={t("Cache write")} value={formatTokens(usage.cache_write_tokens)} />
             </div>
 

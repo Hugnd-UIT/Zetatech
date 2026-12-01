@@ -43,7 +43,7 @@ import { useActiveCompany } from "@/stores/company/company-store";
 const chartConfig = {
   input: { label: t("Input"), color: "hsl(217 91% 60%)" },
   output: { label: t("Output"), color: "hsl(263 70% 60%)" },
-  cacheRead: { label: t("Cache read"), color: "hsl(160 60% 45%)" },
+  cacheRead: { label: t("Cache hits"), color: "hsl(160 60% 45%)" },
 } satisfies ChartConfig;
 
 function ago(ts?: string | number): string {
@@ -437,7 +437,7 @@ export default function DashboardPage() {
       <div>
         <div>
           <h1 className="text-lg font-semibold tracking-tight">{t("Overview")}</h1>
-          <p className="text-xs text-muted-foreground">{t("System-wide status · live refresh")}</p>
+          <p className="text-xs text-muted-foreground">{t("System status · live")}</p>
         </div>
       </div>
 
@@ -445,7 +445,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <TargetIcon className="size-3" /> {t("Active tasks")}
+              <TargetIcon className="size-3" /> {t("Tasks")}
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-semibold tabular-nums">{taskMap.running ?? 0}</span>
@@ -469,7 +469,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <BugIcon className="size-3" /> {t("Confirmed findings")}
+              <BugIcon className="size-3" /> {t("Findings")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{findings.length}</div>
           </CardHeader>
@@ -484,7 +484,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <NetworkIcon className="size-3" /> {t("Asset nodes")}
+              <NetworkIcon className="size-3" /> {t("Assets")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{assetTotal}</div>
           </CardHeader>
@@ -494,7 +494,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <ActivityIcon className="size-3" /> {t("Traffic exchanges")}
+              <ActivityIcon className="size-3" /> {t("Traffic")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{traffic.length}</div>
           </CardHeader>
@@ -515,14 +515,14 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <ZapIcon className="size-3" /> {t("Token usage")}
+              <ZapIcon className="size-3" /> {t("Usage")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">
               {formatTokens(shown.input + shown.output) || "—"}
             </div>
           </CardHeader>
           <CardContent className="text-[10px] text-muted-foreground">
-            {t("In {input} (incl. cache {cache}) · Out {output}", {
+            {t("In {input} · Cache {cache} · Out {output}", {
               input: formatTokens(shown.input),
               cache: formatTokens(shown.cacheRead),
               output: formatTokens(shown.output),
@@ -535,7 +535,7 @@ export default function DashboardPage() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <ZapIcon className="size-3.5 text-muted-foreground" />
-            {t("LLM token usage")}
+            {t("LLM usage")}
             <div className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
               {(
                 [
@@ -568,7 +568,7 @@ export default function DashboardPage() {
               ))}
             </div>
             <span className="text-[10px] font-normal text-muted-foreground">
-              {source === "new" ? "llm_usage" : "activity"}
+              {source === "new" ? "llm usage" : "activity"}
             </span>
           </div>
 
@@ -624,7 +624,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
           <div className="flex flex-col gap-4">
             <div>
-              <div className="text-[10px] text-muted-foreground">{t("Total (input+output)")}</div>
+              <div className="text-[10px] text-muted-foreground">{t("Total")}</div>
               <div className="mt-0.5 text-3xl font-bold tabular-nums tracking-tight">
                 {formatTokens(shown.input + shown.output) || "—"}
               </div>
@@ -638,7 +638,7 @@ export default function DashboardPage() {
                 const total = shown.input + shown.output;
                 return [
                   {
-                    label: t("Input (uncached)"),
+                    label: t("Input"),
                     value: shown.input - shown.cacheRead,
                     color: chartConfig.input.color!,
                     text: "text-blue-400",
